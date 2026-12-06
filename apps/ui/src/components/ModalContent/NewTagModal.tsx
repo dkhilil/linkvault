@@ -51,7 +51,9 @@ export default function NewTagModal({ onClose }: Props) {
 
   return (
     <Modal toggleModal={onClose}>
-      <p className="text-xl font-thin">{t("create_new_tag")}</p>
+      <p className="text-xl font-semibold tracking-tight">
+        {t("create_new_tag")}
+      </p>
 
       <Separator className="my-3" />
 

@@ -362,7 +362,7 @@ const renderItem = (
         <div
           className={cn(
             currentPath === `/collections/${collection.id}`
-              ? "bg-primary/20 is-active"
+              ? "bg-primary/10 is-active"
               : droppableActive
                 ? "select-none"
                 : "hover:bg-neutral/20",

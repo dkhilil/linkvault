@@ -100,7 +100,7 @@ function LinkList({
           <div className="w-[calc(100%-56px)] ml-2">
             {show.name && (
               <div className="flex gap-1 mr-20">
-                <p className="truncate text-primary">
+                <p className="truncate font-medium text-base-content group-hover:text-primary duration-100">
                   {unescapeString(link.name)}
                 </p>
                 {show.preserved_formats &&
@@ -113,7 +113,7 @@ function LinkList({
               </div>
             )}
 
-            <div className="mt-1 flex flex-col sm:flex-row sm:items-center gap-2 text-xs text-neutral">
+            <div className="mt-1 flex flex-col sm:flex-row sm:items-center gap-2 font-mono text-[11px] text-neutral">
               <div className="flex items-center gap-x-3 text-neutral flex-wrap">
                 {show.link && (
                   <LinkTypeBadge

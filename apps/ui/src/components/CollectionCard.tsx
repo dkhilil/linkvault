@@ -137,13 +137,9 @@ export default function CollectionCard({
       <Link
         to={`/collections/${collection.id}`}
         style={{
-          backgroundImage: `linear-gradient(45deg, ${collection.color}30 10%, ${
-            user?.theme === "dark" ? "oklch(var(--b2))" : "oklch(var(--b2))"
-          } 50%, ${
-            user?.theme === "dark" ? "oklch(var(--b2))" : "oklch(var(--b2))"
-          } 100%)`,
+          backgroundImage: `linear-gradient(45deg, ${collection.color}30 10%, oklch(var(--b2)) 50%)`,
         }}
-        className="card card-compact shadow-md hover:shadow-none transition-shadow duration-200 border border-neutral-content"
+        className="card card-compact hover:border-neutral transition-colors duration-200 border border-neutral-content"
       >
         <div className="card-body flex flex-col justify-between min-h-[9rem]">
           <div className="flex justify-between">

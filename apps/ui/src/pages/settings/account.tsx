@@ -156,7 +156,7 @@ export default function Page() {
     <>
       <div className="flex items-center gap-2">
         <i className="bi-person text-primary text-2xl"></i>
-        <p className="capitalize text-3xl font-thin inline">
+        <p className="capitalize text-3xl font-semibold tracking-tight inline">
           {t("accountSettings")}
         </p>
       </div>
@@ -224,7 +224,7 @@ export default function Page() {
 
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="metal" size="sm" className="text-sm">
+                  <Button variant="default" size="sm" className="text-sm">
                     <i className="bi-pencil-square text-md"></i>
                     {t("edit")}
                   </Button>
@@ -290,7 +290,7 @@ export default function Page() {
         <div>
           <div className="flex items-center gap-2">
             <i className="bi-arrow-down-up text-primary text-2xl"></i>
-            <p className="capitalize text-3xl font-thin inline">
+            <p className="capitalize text-3xl font-semibold tracking-tight inline">
               {t("import_export")}
             </p>
           </div>
@@ -317,7 +317,7 @@ export default function Page() {
 
         <div>
           <div className="flex items-center gap-2 w-full rounded-md h-8">
-            <p className="text-red-500 dark:text-red-500 truncate w-full pr-7 text-3xl font-thin">
+            <p className="text-red-500 dark:text-red-500 truncate w-full pr-7 text-3xl font-semibold tracking-tight">
               {t("delete_account")}
             </p>
           </div>

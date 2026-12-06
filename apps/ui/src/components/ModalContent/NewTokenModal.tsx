@@ -79,7 +79,9 @@ export default function NewTokenModal({ onClose }: Props) {
     <Modal toggleModal={onClose}>
       {newToken ? (
         <div className="flex flex-col justify-center space-y-4">
-          <p className="text-xl font-thin">{t("access_token_created")}</p>
+          <p className="text-xl font-semibold tracking-tight">
+            {t("access_token_created")}
+          </p>
           <p>{t("token_creation_notice")}</p>
           <div className="relative">
             <div className="w-full hide-scrollbar overflow-x-auto whitespace-nowrap rounded-md p-2 bg-base-200 border-neutral-content border-solid border flex items-center gap-2 justify-between pr-14">
@@ -92,7 +94,9 @@ export default function NewTokenModal({ onClose }: Props) {
         </div>
       ) : (
         <>
-          <p className="text-xl font-thin">{t("create_access_token")}</p>
+          <p className="text-xl font-semibold tracking-tight">
+            {t("create_access_token")}
+          </p>
 
           <Separator className="my-3" />
 
@@ -114,7 +118,7 @@ export default function NewTokenModal({ onClose }: Props) {
 
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="metal" className="whitespace-nowrap w-32">
+                  <Button variant="default" className="whitespace-nowrap w-32">
                     {getLabel(token.expires)}
                   </Button>
                 </DropdownMenuTrigger>

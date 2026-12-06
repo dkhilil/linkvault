@@ -853,6 +853,20 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@fontsource-variable/jetbrains-mono@npm:^5.2.0":
+  version: 5.3.1
+  resolution: "@fontsource-variable/jetbrains-mono@npm:5.3.1"
+  checksum: 10c0/e313eeae23b6d27a61305ed928c425e2d359517f73c2d2a8e391accc6d26b9a8ea29bdec69bebe1157ba7eba52e94bb71aac8f7dce620cde3eba059177a85bec
+  languageName: node
+  linkType: hard
+
+"@fontsource-variable/space-grotesk@npm:^5.2.0":
+  version: 5.3.1
+  resolution: "@fontsource-variable/space-grotesk@npm:5.3.1"
+  checksum: 10c0/414d3cf0c62f7f87f02f10738992c4a5ecd1a8bb0b11b7ff57c20d8ecb1c05b1aa88d6468fb073eb86fbdbfeaf7eede5ab6284df2c6b71ca4a19672c7fdb7a42
+  languageName: node
+  linkType: hard
+
 "@fontsource/bentham@npm:^5.2.0":
   version: 5.3.0
   resolution: "@fontsource/bentham@npm:5.3.0"
@@ -1684,6 +1698,8 @@ __metadata:
     "@dnd-kit/sortable": "npm:^10.0.0"
     "@dnd-kit/utilities": "npm:^3.2.2"
     "@fontsource-variable/caveat": "npm:^5.2.0"
+    "@fontsource-variable/jetbrains-mono": "npm:^5.2.0"
+    "@fontsource-variable/space-grotesk": "npm:^5.2.0"
     "@fontsource/bentham": "npm:^5.2.0"
     "@headlessui/react": "npm:^1.7.15"
     "@linkwarden/lib": "npm:*"

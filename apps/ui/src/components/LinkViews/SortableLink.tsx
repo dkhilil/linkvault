@@ -74,7 +74,7 @@ export default function SortableLink({
       </div>
 
       {sortable.isDragging && (
-        <div className="absolute inset-0 rounded-xl border-2 border-dashed border-primary bg-primary/5 pointer-events-none" />
+        <div className="absolute inset-0 rounded-lg border-2 border-dashed border-primary bg-primary/5 pointer-events-none" />
       )}
     </div>
   );

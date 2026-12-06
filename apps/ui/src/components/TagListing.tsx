@@ -46,7 +46,7 @@ export default function TagListing({ tags, active }: TagListingProps) {
             <div
               className={cn(
                 active === `/tags/${e.id}`
-                  ? "bg-primary/20"
+                  ? "bg-primary/10"
                   : droppableActive
                     ? "select-none"
                     : "hover:bg-neutral/20",

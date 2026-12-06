@@ -81,7 +81,7 @@ export default function VerificationCodeInput({
             <div
               key={index}
               className={cn(
-                "flex flex-1 aspect-square items-center justify-center rounded-xl border border-neutral-content bg-base-100 p-px text-2xl font-semibold transition-colors duration-100",
+                "flex flex-1 aspect-square items-center justify-center rounded-lg border border-neutral-content bg-base-100 p-px text-2xl font-semibold transition-colors duration-100",
                 active && "border-2 border-primary bg-primary/10 p-0"
               )}
             >

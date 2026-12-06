@@ -113,7 +113,7 @@ export default function EditCollectionSharingModal({
 
   return (
     <Modal toggleModal={onClose}>
-      <p className="text-xl font-thin">
+      <p className="text-xl font-semibold tracking-tight">
         {permissions === true && !isPublicRoute
           ? t("share_and_collaborate")
           : t("team")}
@@ -207,9 +207,9 @@ export default function EditCollectionSharingModal({
 
         {collection?.members[0]?.user && (
           <>
-            <div className="flex flex-col divide-y divide-neutral-content border border-neutral-content rounded-xl bg-base-200">
+            <div className="flex flex-col divide-y divide-neutral-content border border-neutral-content rounded-lg bg-base-200">
               <div
-                className="relative p-3 bg-base-200 rounded-xl flex gap-2 justify-between"
+                className="relative p-3 bg-base-200 rounded-lg flex gap-2 justify-between"
                 title={`@${collectionOwner.username} is the owner of this collection`}
               >
                 <div className={"flex items-center justify-between w-full"}>
@@ -270,7 +270,7 @@ export default function EditCollectionSharingModal({
                     <>
                       <div
                         key={e.userId}
-                        className="relative p-3 bg-base-200 rounded-xl flex gap-2 justify-between border-none"
+                        className="relative p-3 bg-base-200 rounded-lg flex gap-2 justify-between border-none"
                       >
                         <div className="flex items-center">
                           <ProfilePhoto

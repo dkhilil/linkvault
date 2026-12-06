@@ -316,7 +316,7 @@ export default function Page() {
 
 const TagCardSkeleton = () => {
   return (
-    <div className="rounded-xl p-2">
+    <div className="rounded-lg p-2">
       <div className="flex gap-3 flex-col">
         <div className="skeleton h-5 w-3/4"></div>
         <div className="flex justify-between items-center mt-auto">

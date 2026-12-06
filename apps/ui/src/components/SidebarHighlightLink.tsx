@@ -39,9 +39,16 @@ export default function SidebarHighlightLink({
           >
             <div
               className={cn(
-                active ? "bg-primary/20" : "hover:bg-neutral/20",
+                active
+                  ? "bg-primary/10 text-base-content"
+                  : "text-base-content/75 hover:text-base-content hover:bg-base-content/5",
+                active &&
+                  !sidebarIsCollapsed &&
+                  "shadow-[inset_2px_0_0_0_oklch(var(--p))]",
                 "group transition-colors cursor-pointer flex items-center gap-2 capitalize",
-                sidebarIsCollapsed ? "rounded-md h-8 w-8" : "rounded-lg px-3"
+                sidebarIsCollapsed
+                  ? "rounded-md h-8 w-8"
+                  : "rounded-md px-3 py-0.5"
               )}
             >
               {sidebarIsCollapsed ? (
@@ -83,7 +90,9 @@ export default function SidebarHighlightLink({
                 </span>
               )}
               {!sidebarIsCollapsed && (
-                <p className="truncate w-full font-bold text-xs">{title}</p>
+                <p className="truncate w-full font-medium text-[13px]">
+                  {title}
+                </p>
               )}
             </div>
           </Link>

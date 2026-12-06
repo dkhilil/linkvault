@@ -80,7 +80,7 @@ export default function Forgot() {
 
               <Button
                 type="submit"
-                variant="accent"
+                variant="primary"
                 size="full"
                 disabled={submitLoader}
               >

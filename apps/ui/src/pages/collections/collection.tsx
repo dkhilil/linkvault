@@ -9,7 +9,6 @@ import { useLocation, useParams } from "react-router";
 import React, { useCallback, useEffect, useState } from "react";
 import ProfilePhoto from "@/components/ProfilePhoto";
 import usePermissions from "@/hooks/usePermissions";
-import useTheme from "@/hooks/useTheme";
 import NoLinksFound from "@/components/NoLinksFound";
 import getPublicUserData from "@/lib/client/getPublicUserData";
 import EditCollectionModal from "@/components/ModalContent/EditCollectionModal";
@@ -85,7 +84,6 @@ export default function Page() {
   }, [id, collections]);
 
   const { data: user } = useUser();
-  const theme = useTheme();
 
   const [collectionOwner, setCollectionOwner] = useState<
     Partial<AccountSettings>
@@ -204,9 +202,7 @@ export default function Page() {
     <div
       className="p-5 flex gap-3 flex-col"
       style={{
-        backgroundImage: `linear-gradient(${activeCollection?.color}20 0%, ${
-          theme === "dark" ? "#262626" : "#f3f4f6"
-        } 13rem, ${theme === "dark" ? "#171717" : "#ffffff"} 100%)`,
+        backgroundImage: `linear-gradient(${activeCollection?.color}20 0%, oklch(var(--b1)) 13rem)`,
       }}
     >
       {activeCollection && (
@@ -228,7 +224,7 @@ export default function Page() {
               />
             )}
 
-            <p className="sm:text-3xl text-2xl w-full py-1 break-words hyphens-auto font-thin">
+            <p className="sm:text-3xl text-2xl w-full py-1 break-words hyphens-auto font-semibold tracking-tight">
               {activeCollection?.name}
             </p>
           </div>

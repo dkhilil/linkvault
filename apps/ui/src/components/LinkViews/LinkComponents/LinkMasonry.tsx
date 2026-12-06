@@ -75,7 +75,7 @@ function LinkMasonry({
     <div
       ref={setNodeRef}
       className={cn(
-        "border border-solid border-neutral-content bg-base-200 shadow-md hover:shadow-none duration-100 rounded-xl relative group",
+        "border border-solid border-neutral-content bg-base-200 hover:border-neutral duration-100 rounded-lg relative group",
         isSelected && "border-primary bg-base-300"
       )}
       onClick={() =>
@@ -88,7 +88,7 @@ function LinkMasonry({
     >
       <div ref={ref}>
         <div
-          className="rounded-xl cursor-pointer"
+          className="rounded-lg cursor-pointer"
           onClick={() =>
             !editMode &&
             openLink(link, user, () => setLinkModal(true), setScriptWarningUrl)
@@ -98,14 +98,14 @@ function LinkMasonry({
         >
           {show.image && formatAvailable(link, "preview") && (
             <div>
-              <div className="relative rounded-t-xl overflow-hidden">
+              <div className="relative rounded-t-lg overflow-hidden">
                 {formatAvailable(link, "preview") ? (
                   <img
                     src={`/api/v1/archives/${link.id}?format=${ArchivedFormat.jpeg}&preview=true&updatedAt=${link.updatedAt}`}
                     width={1280}
                     height={720}
                     alt=""
-                    className={`rounded-t-xl select-none object-cover z-10 ${imageHeightClass} w-full shadow opacity-80 scale-105`}
+                    className={`rounded-t-lg select-none object-cover z-10 ${imageHeightClass} w-full shadow opacity-80 scale-105`}
                     style={show.icon ? { filter: "blur(1px)" } : undefined}
                     draggable="false"
                     onError={(e) => {
@@ -120,7 +120,7 @@ function LinkMasonry({
                   ></div>
                 )}
                 {show.icon && (
-                  <div className="absolute top-0 left-0 right-0 bottom-0 rounded-t-xl flex items-center justify-center rounded-md">
+                  <div className="absolute top-0 left-0 right-0 bottom-0 rounded-t-lg flex items-center justify-center rounded-md">
                     <LinkIcon link={link} />
                   </div>
                 )}
@@ -132,7 +132,7 @@ function LinkMasonry({
 
           <div className="p-3 flex flex-col gap-2 h-full min-h-14">
             {show.name && (
-              <div className="hyphens-auto w-full text-primary text-sm">
+              <div className="hyphens-auto w-full text-sm font-medium text-base-content group-hover:text-primary duration-100">
                 {unescapeString(link.name)}
                 {show.preserved_formats &&
                   link.type === "url" &&
@@ -180,7 +180,7 @@ function LinkMasonry({
             <div>
               <Separator className="mb-1" />
 
-              <div className="flex flex-wrap justify-between items-center text-xs text-neutral px-3 pb-1 w-full gap-x-2">
+              <div className="flex flex-wrap justify-between items-center font-mono text-[11px] text-neutral px-3 pb-1 w-full gap-x-2">
                 {!isPublicRoute && show.collection && collection && (
                   <div className="cursor-pointer truncate">
                     <LinkCollection
@@ -197,7 +197,7 @@ function LinkMasonry({
         </div>
 
         {/* Overlay on hover */}
-        <div className="absolute pointer-events-none top-0 left-0 right-0 bottom-0 bg-base-100 bg-opacity-0 group-hover:bg-opacity-20 group-focus-within:opacity-20 rounded-xl duration-100"></div>
+        <div className="absolute pointer-events-none top-0 left-0 right-0 bottom-0 bg-base-100 bg-opacity-0 group-hover:bg-opacity-20 group-focus-within:opacity-20 rounded-lg duration-100"></div>
         <LinkActions
           link={link}
           linkModal={linkModal}

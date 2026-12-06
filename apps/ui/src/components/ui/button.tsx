@@ -4,23 +4,20 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center focus:outline-none outline-none justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium ring-offset-background duration-150 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 select-none",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium duration-150 active:translate-y-px disabled:pointer-events-none disabled:opacity-50 select-none",
   {
     variants: {
       variant: {
         default:
-          "bg-neutral-content text-neutral-content-foreground hover:bg-neutral-content/90",
-        primary: "bg-primary text-primary-foreground hover:bg-primary/90",
-        accent:
-          "bg-accent text-white hover:bg-accent/90 border border-violet-400",
+          "border border-neutral-content bg-base-200 text-base-content hover:border-neutral hover:bg-base-300",
+        primary:
+          "bg-primary text-primary-foreground font-semibold hover:bg-primary/85",
         destructive: "bg-destructive text-white hover:bg-destructive/90",
         outline:
-          "border border-base-content bg-background hover:bg-base-content hover:text-base-100",
+          "border border-neutral-content bg-transparent hover:border-neutral hover:bg-base-300",
         secondary:
           "bg-secondary text-secondary-foreground hover:bg-secondary/80",
-        metal:
-          "bg-neutral-content text-base-content hover:bg-neutral-content/80 border border-neutral/30",
-        ghost: "hover:bg-base-content/20",
+        ghost: "hover:bg-base-content/10",
         simple: "bg-base-200 hover:bg-base-300",
         link: "text-primary underline-offset-4 hover:underline",
       },

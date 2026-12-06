@@ -46,7 +46,7 @@ export default function BulkDeleteTagsModal({
 
   return (
     <Modal toggleModal={onClose}>
-      <p className="text-xl font-thin text-red-500">
+      <p className="text-xl font-semibold tracking-tight text-red-500">
         {selectedTags.length === 1
           ? t("delete_tag")
           : t("delete_tags", { count: selectedTags.length })}

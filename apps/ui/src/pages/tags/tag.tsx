@@ -147,7 +147,7 @@ export default function Page() {
         links={links}
       >
         <div className="flex gap-3 items-center">
-          <div className="flex gap-2 items-center font-thin">
+          <div className="flex gap-2 items-center font-semibold tracking-tight">
             <i className="bi-hash text-primary text-3xl" />
 
             {renameTag ? (

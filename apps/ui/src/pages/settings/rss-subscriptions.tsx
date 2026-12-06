@@ -28,7 +28,7 @@ export default function Page() {
     <>
       <div className="flex items-center gap-2">
         <i className="bi-rss text-primary text-2xl"></i>
-        <p className="capitalize text-3xl font-thin inline">
+        <p className="capitalize text-3xl font-semibold tracking-tight inline">
           {t("rss_subscriptions")}
         </p>
       </div>

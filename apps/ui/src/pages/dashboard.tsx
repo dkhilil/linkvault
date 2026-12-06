@@ -73,10 +73,7 @@ export default function Page() {
     <>
       <div className="p-3 flex flex-col gap-3 grow">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-2xl drop-shadow">
-            <i className="bi-house-fill text-primary" />
-            <p className="font-thin">{t("dashboard")}</p>
-          </div>
+          <PageHeader icon="bi-house" title={t("dashboard")} />
           <div className="flex items-center gap-2">
             <DashboardLayoutDropdown />
             <ViewDropdown
@@ -111,7 +108,7 @@ export default function Page() {
           ))
         ) : (
           <div className="h-full flex flex-col gap-4">
-            <div className="xl:flex flex flex-col sm:grid grid-cols-2 gap-4 xl:flex-row xl:justify-evenly xl:w-full">
+            <div className="grid grid-cols-2 xl:grid-cols-4 gap-px">
               <div className="skeleton h-20 w-full"></div>
               <div className="skeleton h-20 w-full"></div>
               <div className="skeleton h-20 w-full"></div>
@@ -165,7 +162,7 @@ const Section = ({
   switch (sectionData.type) {
     case "STATS":
       return (
-        <div className="xl:flex flex flex-col sm:grid grid-cols-2 gap-3 xl:flex-row xl:justify-evenly xl:w-full">
+        <div className="grid grid-cols-2 xl:grid-cols-4 gap-px overflow-hidden rounded-lg border border-neutral-content bg-neutral-content">
           <DashboardItem
             name={numberOfLinks === 1 ? t("link") : t("links")}
             value={numberOfLinks}
@@ -204,7 +201,7 @@ const Section = ({
             </div>
             <Link
               to="/links"
-              className="flex items-center text-sm text-black/75 dark:text-white/75 gap-2 cursor-pointer"
+              className="flex items-center text-sm text-neutral hover:text-primary gap-2 cursor-pointer"
             >
               {t("view_all")}
               <i className="bi-chevron-right text-sm"></i>
@@ -219,7 +216,7 @@ const Section = ({
               isLoading={dashboardData.isLoading}
             />
           ) : (
-            <div className="grow flex flex-col gap-2 justify-center border border-solid border-neutral-content w-full mx-auto p-10 rounded-xl bg-base-200 bg-gradient-to-tr from-neutral-content/70 to-50% to-base-200">
+            <div className="grow flex flex-col gap-2 justify-center border border-solid border-neutral-content w-full mx-auto p-10 rounded-lg bg-base-200 dot-grid">
               <p className="text-center text-xl">
                 {t("view_added_links_here")}
               </p>
@@ -257,7 +254,7 @@ const Section = ({
             </div>
             <Link
               to="/links/pinned"
-              className="flex items-center text-sm text-black/75 dark:text-white/75 gap-2 cursor-pointer"
+              className="flex items-center text-sm text-neutral hover:text-primary gap-2 cursor-pointer"
             >
               {t("view_all")}
               <i className="bi-chevron-right text-sm "></i>
@@ -280,7 +277,7 @@ const Section = ({
                 isLoading={dashboardData.isLoading}
               />
             ) : (
-              <div className="grow flex flex-col gap-2 justify-center border border-solid border-neutral-content w-full mx-auto p-10 rounded-xl bg-base-200 bg-gradient-to-tr from-neutral-content/70 to-50% to-base-200">
+              <div className="grow flex flex-col gap-2 justify-center border border-solid border-neutral-content w-full mx-auto p-10 rounded-lg bg-base-200 dot-grid">
                 <i className="bi-pin mx-auto text-6xl text-primary"></i>
                 <p className="text-center text-xl">
                   {t("pin_favorite_links_here")}
@@ -310,18 +307,16 @@ const Section = ({
                     />
                   ) : (
                     <i
-                      className={`bi-folder-fill text-primary text-2xl drop-shadow`}
+                      className="bi-folder-fill text-sm leading-none"
                       style={{ color: collection.color || "#0ea5e9" }}
                     ></i>
                   )}
-                  <div>
-                    <p className="capitalize font-thin">{collection.name}</p>
-                  </div>
+                  <p className="eyebrow">{collection.name}</p>
                 </div>
               </div>
               <Link
                 to={`/collections/${collection.id}`}
-                className="flex items-center text-sm text-black/75 dark:text-white/75 gap-2 cursor-pointer whitespace-nowrap"
+                className="flex items-center text-sm text-neutral hover:text-primary gap-2 cursor-pointer whitespace-nowrap"
               >
                 {t("view_all")}
                 <i className="bi-chevron-right text-sm"></i>
@@ -348,7 +343,7 @@ const Section = ({
                   isLoading={dashboardData.isLoading}
                 />
               ) : (
-                <div className="grow flex flex-col gap-2 justify-center border border-solid border-neutral-content w-full mx-auto p-10 rounded-xl bg-base-200 bg-gradient-to-tr from-neutral-content/70 to-50% to-base-200 min-h-72">
+                <div className="grow flex flex-col gap-2 justify-center border border-solid border-neutral-content w-full mx-auto p-10 rounded-lg bg-base-200 dot-grid min-h-72">
                   <i className="bi-folder mx-auto text-6xl text-primary"></i>
                   <p className="text-center text-xl">
                     {t("no_link_in_collection")}

@@ -95,7 +95,9 @@ export default function UploadFileModal({ onClose }: Props) {
   return (
     <Modal toggleModal={onClose}>
       <div className="flex gap-2 items-start">
-        <p className="text-xl font-thin">{t("upload_file")}</p>
+        <p className="text-xl font-semibold tracking-tight">
+          {t("upload_file")}
+        </p>
       </div>
 
       <Separator className="my-3" />

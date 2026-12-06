@@ -16,7 +16,7 @@ export default function DangerousLinkWarningModal({ onClose, url }: Props) {
 
   return (
     <Modal toggleModal={onClose}>
-      <p className="text-xl font-thin text-red-500">
+      <p className="text-xl font-semibold tracking-tight text-red-500">
         {t("script_link_warning_title")}
       </p>
       <Separator className="mb-3 mt-1" />

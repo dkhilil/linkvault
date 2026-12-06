@@ -186,7 +186,7 @@ export default function Page() {
     <>
       <div className="flex items-center gap-2">
         <i className="bi-palette text-primary text-2xl"></i>
-        <p className="capitalize text-3xl font-thin inline">
+        <p className="capitalize text-3xl font-semibold tracking-tight inline">
           {t("preferences")}
         </p>
       </div>
@@ -224,7 +224,7 @@ export default function Page() {
             ].map(({ theme, label, icon, bgColor, textColor, activeColor }) => (
               <div
                 key={theme}
-                className={`w-full text-center outline-solid outline-neutral-content outline h-20 duration-100 rounded-xl flex items-center justify-center cursor-pointer select-none ${bgColor} ${
+                className={`w-full text-center outline-solid outline-neutral-content outline h-20 duration-100 rounded-lg flex items-center justify-center cursor-pointer select-none ${bgColor} ${
                   account.theme === theme ? "outline-primary" : ""
                 }`}
                 onClick={() => {
@@ -260,7 +260,7 @@ export default function Page() {
               ].map((color) => (
                 <div
                   key={color}
-                  className="relative rounded-xl h-10 w-20 cursor-pointer"
+                  className="relative rounded-lg h-10 w-20 cursor-pointer"
                   style={{ backgroundColor: `oklch(var(${color}))` }}
                   onClick={() => updateSettings({ color })}
                 >
@@ -276,7 +276,7 @@ export default function Page() {
         <div>
           <div className="flex items-center gap-2">
             <i className="bi-archive text-primary text-2xl"></i>
-            <p className="capitalize text-3xl font-thin inline">
+            <p className="capitalize text-3xl font-semibold tracking-tight inline">
               {t("archive_settings")}
             </p>
           </div>
@@ -393,7 +393,7 @@ export default function Page() {
         <div>
           <div className="flex items-center gap-2">
             <i className="bi-link-45deg text-primary text-2xl"></i>
-            <p className="capitalize text-3xl font-thin inline">
+            <p className="capitalize text-3xl font-semibold tracking-tight inline">
               {t("link_settings")}
             </p>
           </div>
@@ -525,7 +525,7 @@ export default function Page() {
           <div>
             <div className="flex items-center gap-2">
               <i className="bi-shield-check text-primary text-2xl"></i>
-              <p className="capitalize text-3xl font-thin inline">
+              <p className="capitalize text-3xl font-semibold tracking-tight inline">
                 {t("privacy")}
               </p>
             </div>

@@ -44,9 +44,9 @@ export default function Modal({
       >
         <Drawer.Portal>
           <Drawer.Overlay className="fixed inset-0 bg-black/40 z-40" />
-          <Drawer.Content className="flex flex-col rounded-t-xl h-[90%] mt-24 fixed bottom-0 left-0 right-0 z-50">
+          <Drawer.Content className="flex flex-col rounded-t-lg h-[90%] mt-24 fixed bottom-0 left-0 right-0 z-50">
             <div
-              className="p-4 bg-base-100 rounded-t-xl flex-1 border-neutral-content border-t overflow-y-auto"
+              className="p-4 bg-base-100 rounded-t-lg flex-1 border-neutral-content border-t overflow-y-auto"
               data-testid="mobile-modal-container"
             >
               <div
@@ -63,7 +63,7 @@ export default function Modal({
   } else {
     return ReactDOM.createPortal(
       <div
-        className="overflow-y-auto pt-2 sm:py-2 fixed top-0 bottom-0 right-0 left-0 bg-black bg-opacity-10 backdrop-blur-sm flex justify-center items-center fade-in z-40"
+        className="overflow-y-auto pt-2 sm:py-2 fixed top-0 bottom-0 right-0 left-0 bg-black/50 backdrop-blur-sm flex justify-center items-center fade-in z-40"
         data-testid="modal-outer"
       >
         <ClickAwayHandler
@@ -73,7 +73,7 @@ export default function Modal({
           }`}
         >
           <div
-            className="slide-up mt-auto sm:m-auto relative border-neutral-content rounded-t-xl sm:rounded-xl border-t sm:border shadow-xl p-5 bg-base-100 overflow-y-auto sm:overflow-y-visible"
+            className="slide-up mt-auto sm:m-auto relative border-neutral-content rounded-t-lg sm:rounded-lg border-t sm:border shadow-xl p-5 bg-base-100 overflow-y-auto sm:overflow-y-visible"
             data-testid="modal-container"
           >
             {dismissible && !hideCloseButton && (

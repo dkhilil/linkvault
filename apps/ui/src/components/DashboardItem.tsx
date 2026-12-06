@@ -1,4 +1,5 @@
-export default function dashboardItem({
+// One cell of the dashboard stats strip.
+export default function DashboardItem({
   name,
   value,
   icon,
@@ -8,16 +9,12 @@ export default function dashboardItem({
   icon: string;
 }) {
   return (
-    <div className="flex items-center justify-between w-full rounded-xl border border-neutral-content p-3 bg-gradient-to-tr from-neutral-content/70 to-50% to-base-200">
-      <div className="w-14 aspect-square flex justify-center items-center bg-primary/20 rounded-xl select-none">
-        <i className={`${icon} text-primary text-3xl drop-shadow`}></i>
+    <div className="flex flex-col gap-2 bg-base-200 px-4 py-3.5">
+      <div className="flex items-center justify-between gap-2">
+        <p className="eyebrow truncate">{name}</p>
+        <i className={`${icon} text-neutral text-base leading-none`}></i>
       </div>
-      <div className="ml-4 flex flex-col justify-center">
-        <p className="text-neutral text-xs tracking-wider text-right">{name}</p>
-        <p className="font-thin text-4xl text-primary mt-0.5 text-right">
-          {value || 0}
-        </p>
-      </div>
+      <p className="num text-3xl text-base-content">{value || 0}</p>
     </div>
   );
 }

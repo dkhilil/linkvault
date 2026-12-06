@@ -87,7 +87,7 @@ export default function ResetPassword() {
               </p>
               <Button
                 type="submit"
-                variant="accent"
+                variant="primary"
                 size="full"
                 disabled={submitLoader}
               >

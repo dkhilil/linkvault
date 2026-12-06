@@ -6,7 +6,7 @@ import { useLocation } from "react-router";
 import LinkListOptions from "@/components/LinkListOptions";
 import { useTranslation } from "react-i18next";
 import Links from "@/components/LinkViews/Links";
-import clsx from "clsx";
+import PageHeader from "@/components/PageHeader";
 import useLinkSort from "@/hooks/useLinkSort";
 
 export default function Page() {
@@ -41,13 +41,11 @@ export default function Page() {
         setEditMode={setEditMode}
         links={links}
       >
-        <div className={clsx("flex items-center gap-3")}>
-          <i className={`bi-link-45deg text-primary text-3xl drop-shadow`}></i>
-          <div>
-            <p className="text-2xl capitalize font-thin">{t("all_links")}</p>
-            <p className="text-xs sm:text-sm">{t("all_links_desc")}</p>
-          </div>
-        </div>
+        <PageHeader
+          icon="bi-link-45deg"
+          title={t("all_links")}
+          description={t("all_links_desc")}
+        />
       </LinkListOptions>
 
       {!data.isLoading && links && !links[0] && (

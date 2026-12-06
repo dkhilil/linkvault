@@ -38,7 +38,7 @@ export default function TagCard({
   return (
     <div
       className={cn(
-        "relative rounded-xl p-2 shadow-md cursor-pointer hover:shadow-none hover:bg-opacity-70 duration-200 border border-neutral-content",
+        "relative rounded-lg p-2 cursor-pointer hover:border-neutral hover:bg-opacity-70 duration-200 border border-neutral-content",
         editMode ? "bg-base-300" : "bg-base-200",
         selected && "border-primary"
       )}

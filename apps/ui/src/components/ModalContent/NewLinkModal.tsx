@@ -101,7 +101,9 @@ export default function NewLinkModal({ onClose }: Props) {
 
   return (
     <Modal toggleModal={onClose}>
-      <p className="text-xl font-thin">{t("create_new_link")}</p>
+      <p className="text-xl font-semibold tracking-tight">
+        {t("create_new_link")}
+      </p>
 
       <Separator className="my-3" />
 

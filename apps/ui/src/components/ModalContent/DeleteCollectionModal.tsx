@@ -41,7 +41,7 @@ export default function DeleteCollectionModal({
 
   return (
     <Modal toggleModal={onClose}>
-      <p className="text-xl font-thin text-red-500">
+      <p className="text-xl font-semibold tracking-tight text-red-500">
         {permissions === true ? t("delete_collection") : t("leave_collection")}
       </p>
 

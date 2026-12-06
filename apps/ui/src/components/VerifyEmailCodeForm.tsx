@@ -82,7 +82,7 @@ export default function VerifyEmailCodeForm({ email, onVerify }: Props) {
           <Button
             type="submit"
             size="full"
-            variant="accent"
+            variant="primary"
             data-testid="verify-email-button"
             disabled={submitLoader}
           >

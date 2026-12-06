@@ -14,16 +14,27 @@ export default function PageHeader({
   className?: string;
   sm?: boolean;
 }) {
+  // sm: a section label inside a page; otherwise the page title.
+  if (sm)
+    return (
+      <div className={cn("flex items-center gap-2", className)}>
+        <i className={cn("text-primary text-sm leading-none", icon)}></i>
+        <p className="eyebrow">{title}</p>
+      </div>
+    );
+
   return (
-    <div
-      className={cn("flex items-center", className, !sm ? "gap-3" : "gap-2")}
-    >
-      <i
-        className={cn("text-primary drop-shadow", icon, !sm && "text-2xl")}
-      ></i>
+    <div className={cn("flex items-center gap-3", className)}>
+      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-neutral-content bg-base-200">
+        <i className={cn("text-primary text-lg leading-none", icon)}></i>
+      </div>
       <div>
-        <p className={cn("capitalize font-thin", !sm && "text-2xl")}>{title}</p>
-        <p className="text-xs sm:text-sm">{description}</p>
+        <h1 className="capitalize text-2xl font-semibold tracking-tight leading-tight">
+          {title}
+        </h1>
+        {description && (
+          <p className="text-xs sm:text-sm text-neutral">{description}</p>
+        )}
       </div>
     </div>
   );

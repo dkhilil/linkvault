@@ -31,11 +31,11 @@ const Index = () => {
         />
       ) : (
         <div className="max-w-xl p-5 m-auto w-full flex flex-col items-center gap-5">
-          <div className="w-20 h-20 skeleton rounded-xl"></div>
-          <div className="w-full h-10 skeleton rounded-xl"></div>
-          <div className="w-full h-10 skeleton rounded-xl"></div>
-          <div className="w-full h-10 skeleton rounded-xl"></div>
-          <div className="w-full h-10 skeleton rounded-xl"></div>
+          <div className="w-20 h-20 skeleton rounded-lg"></div>
+          <div className="w-full h-10 skeleton rounded-lg"></div>
+          <div className="w-full h-10 skeleton rounded-lg"></div>
+          <div className="w-full h-10 skeleton rounded-lg"></div>
+          <div className="w-full h-10 skeleton rounded-lg"></div>
         </div>
       )}
       {scriptWarningUrl && (

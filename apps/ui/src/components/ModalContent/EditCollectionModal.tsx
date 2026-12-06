@@ -54,7 +54,9 @@ export default function EditCollectionModal({
 
   return (
     <Modal toggleModal={onClose}>
-      <p className="text-xl font-thin">{t("edit_collection_info")}</p>
+      <p className="text-xl font-semibold tracking-tight">
+        {t("edit_collection_info")}
+      </p>
 
       <Separator className="my-3" />
 

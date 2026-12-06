@@ -2,9 +2,66 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer base {
+  html {
+    @apply bg-base-100 text-base-content antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background: oklch(var(--p));
+    color: oklch(var(--pc));
+  }
+
+  :focus-visible {
+    outline: 2px solid oklch(var(--p));
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  /* Numbers and identifiers: monospace, tabular. */
+  .num {
+    @apply font-mono;
+    font-variant-numeric: tabular-nums slashed-zero;
+  }
+
+  /* Small uppercase mono labels: section names, field names, metadata. */
+  .eyebrow {
+    @apply font-mono text-[0.6875rem] font-medium uppercase tracking-[0.18em] text-neutral;
+  }
+
+  .dot-grid {
+    background-image: radial-gradient(
+      oklch(var(--bc) / 0.06) 1px,
+      transparent 1px
+    );
+    background-size: 22px 22px;
+  }
+
+  /* Soft cyan and violet glow behind the sign-in screens. */
+  .auth-glow {
+    background: radial-gradient(
+        40% 50% at 35% 40%,
+        oklch(var(--p) / 0.35),
+        transparent 70%
+      ),
+      radial-gradient(
+        35% 45% at 65% 60%,
+        oklch(var(--s) / 0.3),
+        transparent 70%
+      );
+    filter: blur(48px);
+    opacity: 0.6;
+  }
+  [data-theme="light"] .auth-glow {
+    opacity: 0.35;
+  }
+}
+
 [data-theme="dark"] {
   color-scheme: dark;
-  --default: 82.76% 0.101277 230.317893;
+  --default: 85.23% 0.135 209.96; /* #3ee6ff */
   --red: 69.73% 0.168 22.43;
   --rose: 75% 0.2 340;
   --yellow: 90% 0.1 90;
@@ -15,7 +72,7 @@
 
 [data-theme="light"] {
   color-scheme: light;
-  --default: 50% 0.1193 242.75;
+  --default: 52.32% 0.1144 237.09; /* #0072a3 */
   --red: 49.7% 0.2026 22.43;
   --rose: 55% 0.25 340;
   --yellow: 69.58% 0.2 90;

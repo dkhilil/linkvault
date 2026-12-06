@@ -58,7 +58,7 @@ export default function Page() {
     <div>
       <div className="flex sm:flex-row flex-col justify-between gap-2">
         <div className="gap-2 inline-flex items-center">
-          <p className="capitalize text-3xl font-thin inline">
+          <p className="capitalize text-3xl font-semibold tracking-tight inline">
             {t("user_administration")}
           </p>
         </div>

@@ -23,14 +23,11 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import useTheme from "@/hooks/useTheme";
 import { Separator } from "@/components/ui/separator";
 import useLinkSort from "@/hooks/useLinkSort";
 
 export default function PublicCollections() {
   const { t } = useTranslation();
-
-  const theme = useTheme();
 
   const { id } = useParams();
   const [searchParams] = useSearchParams();
@@ -94,9 +91,7 @@ export default function PublicCollections() {
       <div
         className="h-96"
         style={{
-          backgroundImage: `linear-gradient(${collection?.color}30 10%, ${
-            theme === "light" ? "#f3f4f6" : "#262626"
-          } 13rem, ${theme === "light" ? "#ffffff" : "#171717"} 100%)`,
+          backgroundImage: `linear-gradient(${collection?.color}30 10%, oklch(var(--b1)) 13rem)`,
         }}
       >
         {collection && (
@@ -111,7 +106,9 @@ export default function PublicCollections() {
         <div className="lg:w-3/4 max-w-[1500px] w-full mx-auto p-5 bg">
           <div className="flex justify-between gap-2">
             <div className="w-full">
-              <p className="text-4xl font-thin mb-2 mt-10">{collection.name}</p>
+              <p className="text-4xl font-semibold tracking-tight mb-2 mt-10">
+                {collection.name}
+              </p>
 
               <div className="mt-3">
                 <div className={`min-w-[15rem]`}>

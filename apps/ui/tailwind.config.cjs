@@ -1,43 +1,65 @@
 /** @type {import('tailwindcss').Config} */
 const path = require("path");
 const plugin = require("tailwindcss/plugin");
+const defaultTheme = require("tailwindcss/defaultTheme");
 const daisyuiColorObj = require("daisyui/src/theming/index");
+
+// Shape shared by both themes: tight radii and quick, flat buttons.
+const shape = {
+  "--rounded-box": "0.5rem",
+  "--rounded-btn": "0.375rem",
+  "--rounded-badge": "0.25rem",
+  "--animation-btn": "0.15s",
+  "--animation-input": "0.15s",
+  "--btn-focus-scale": "1",
+  "--tab-radius": "0.375rem",
+};
 
 module.exports = {
   daisyui: {
+    // Palette shared with Silicon Exchange: near-black surfaces, one cyan
+    // accent, a violet secondary, hairline borders.
     themes: [
       {
         light: {
-          primary: "#0369a1",
+          ...shape,
+          primary: "#0072a3",
           "primary-content": "#ffffff",
-          secondary: "#0891b2",
-          accent: "#6d28d9",
-          neutral: "#6b7280",
-          "neutral-content": "#d1d5db",
-          "base-100": "#ffffff",
-          "base-200": "#f3f4f6",
-          "base-content": "#0a0a0a",
-          info: "#a5f3fc",
-          success: "#22c55e",
-          warning: "#facc15",
-          error: "#dc2626",
+          secondary: "#6d4aff",
+          "secondary-content": "#ffffff",
+          accent: "#6d4aff",
+          "accent-content": "#ffffff",
+          neutral: "#586172",
+          "neutral-content": "#d5dae1",
+          "base-100": "#f5f6f8",
+          "base-200": "#ffffff",
+          "base-300": "#e8ebef",
+          "base-content": "#0b0e13",
+          info: "#0072a3",
+          success: "#15803d",
+          warning: "#a16207",
+          error: "#b91c1c",
         },
       },
       {
         dark: {
-          primary: "#7dd3fc",
-          "primary-content": "#000000",
-          secondary: "#22d3ee",
-          accent: "#6d28d9",
-          neutral: "#9ca3af",
-          "neutral-content": "#404040",
-          "base-100": "#171717",
-          "base-200": "#262626",
-          "base-content": "#fafafa",
-          info: "#009ee4",
-          success: "#00b17d",
-          warning: "#eac700",
-          error: "#f1293c",
+          ...shape,
+          primary: "#3ee6ff",
+          "primary-content": "#00161b",
+          secondary: "#7c5cff",
+          "secondary-content": "#ffffff",
+          accent: "#7c5cff",
+          "accent-content": "#ffffff",
+          neutral: "#8b94a3",
+          "neutral-content": "#2a3039",
+          "base-100": "#07080a",
+          "base-200": "#0c0e11",
+          "base-300": "#171b22",
+          "base-content": "#e7eaef",
+          info: "#38bdf8",
+          success: "#4ade80",
+          warning: "#fbbf24",
+          error: "#f87171",
         },
       },
     ],
@@ -56,6 +78,10 @@ module.exports = {
   ],
   theme: {
     extend: {
+      fontFamily: {
+        sans: ['"Space Grotesk Variable"', ...defaultTheme.fontFamily.sans],
+        mono: ['"JetBrains Mono Variable"', ...defaultTheme.fontFamily.mono],
+      },
       colors: {
         border: daisyuiColorObj["neutral-content"],
         input: daisyuiColorObj["base-content"],

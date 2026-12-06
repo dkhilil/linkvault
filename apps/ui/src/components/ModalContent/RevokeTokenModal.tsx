@@ -41,7 +41,9 @@ export default function DeleteTokenModal({ onClose, activeToken }: Props) {
 
   return (
     <Modal toggleModal={onClose}>
-      <p className="text-xl font-thin text-red-500">{t("revoke_token")}</p>
+      <p className="text-xl font-semibold tracking-tight text-red-500">
+        {t("revoke_token")}
+      </p>
 
       <Separator className="my-3" />
 

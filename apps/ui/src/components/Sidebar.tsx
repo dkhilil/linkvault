@@ -1,9 +1,10 @@
-import { useLocation } from "react-router";
+import { Link, useLocation } from "react-router";
 import { useEffect, useState } from "react";
 import { Transition } from "@headlessui/react";
 import SidebarHighlightLink from "@/components/SidebarHighlightLink";
 import CollectionListing from "@/components/CollectionListing";
 import { useTranslation } from "react-i18next";
+import Wordmark, { LogoMark } from "@/components/Wordmark";
 import { useCollections } from "@linkwarden/router/collections";
 import { useTags } from "@linkwarden/router/tags";
 import TagListing from "./TagListing";
@@ -226,6 +227,13 @@ export default function Sidebar({
           <>
             {collapsed ? (
               <div className="flex flex-col items-center gap-3 shrink-0">
+                <Link
+                  to="/dashboard"
+                  aria-label="LinkVault"
+                  className="flex h-9 items-center text-base-content"
+                >
+                  <LogoMark size={24} />
+                </Link>
                 <ActionIcon
                   icon="bi-search"
                   variant="default"
@@ -283,6 +291,13 @@ export default function Sidebar({
               </div>
             ) : (
               <div className="flex flex-col gap-2 shrink-0 pt-1 px-1">
+                <Link
+                  to="/dashboard"
+                  aria-label="LinkVault"
+                  className="flex h-10 items-center px-2 mb-1 rounded-md"
+                >
+                  <Wordmark size={24} />
+                </Link>
                 <Button
                   size="sm"
                   variant="default"

@@ -16,18 +16,16 @@ export function ActionIcon({
   icon,
   label,
   onClick,
-  variant = "metal",
+  variant = "default",
   tooltipSide,
 }: {
   icon: string;
   label: string;
   onClick: () => void;
   variant?:
-    | "metal"
     | "link"
     | "default"
     | "primary"
-    | "accent"
     | "destructive"
     | "outline"
     | "secondary"

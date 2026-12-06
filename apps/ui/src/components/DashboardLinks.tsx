@@ -152,10 +152,10 @@ export function Card({ link, editMode, dashboardType }: Props) {
       )}
     >
       <div
-        className={`min-w-60 w-60 border border-solid border-neutral-content bg-base-200 duration-100 rounded-xl relative group h-full`}
+        className={`min-w-60 w-60 border border-solid border-neutral-content bg-base-200 hover:border-neutral duration-100 rounded-lg relative group h-full`}
       >
         <div
-          className="rounded-xl cursor-pointer h-full w-full flex flex-col justify-between"
+          className="rounded-lg cursor-pointer h-full w-full flex flex-col justify-between"
           onClick={() =>
             !editMode &&
             openLink(link, user, () => setLinkModal(true), setScriptWarningUrl)
@@ -165,14 +165,14 @@ export function Card({ link, editMode, dashboardType }: Props) {
         >
           {show.image && (
             <div>
-              <div className={`relative rounded-t-xl h-40 overflow-hidden`}>
+              <div className={`relative rounded-t-lg h-40 overflow-hidden`}>
                 {formatAvailable(link, "preview") ? (
                   <img
                     src={`/api/v1/archives/${link.id}?format=${ArchivedFormat.jpeg}&preview=true&updatedAt=${link.updatedAt}`}
                     width={1280}
                     height={720}
                     alt=""
-                    className={`rounded-t-xl select-none object-cover z-10 h-40 w-full shadow opacity-80 scale-105`}
+                    className={`rounded-t-lg select-none object-cover z-10 h-40 w-full shadow opacity-80 scale-105`}
                     style={show.icon ? { filter: "blur(1px)" } : undefined}
                     draggable="false"
                     onError={(e) => {
@@ -189,7 +189,7 @@ export function Card({ link, editMode, dashboardType }: Props) {
                   ></div>
                 )}
                 {show.icon && (
-                  <div className="absolute top-0 left-0 right-0 bottom-0 rounded-t-xl flex items-center justify-center rounded-md">
+                  <div className="absolute top-0 left-0 right-0 bottom-0 rounded-t-lg flex items-center justify-center rounded-md">
                     <LinkIcon link={link} />
                   </div>
                 )}
@@ -208,7 +208,7 @@ export function Card({ link, editMode, dashboardType }: Props) {
           <div className="flex flex-col justify-between h-full min-h-11">
             <div className="p-3 flex flex-col justify-between h-full gap-2">
               {show.name && (
-                <p className="line-clamp-2 w-full text-primary text-sm">
+                <p className="line-clamp-2 w-full text-sm font-medium text-base-content group-hover:text-primary duration-100">
                   {unescapeString(link.name)}
                 </p>
               )}
@@ -225,7 +225,7 @@ export function Card({ link, editMode, dashboardType }: Props) {
               <div>
                 <Separator className="mb-1" />
 
-                <div className="flex justify-between items-center text-xs text-neutral px-3 pb-1 gap-2">
+                <div className="flex justify-between items-center font-mono text-[11px] text-neutral px-3 pb-1 gap-2">
                   {show.collection && !isPublicRoute && (
                     <div className="cursor-pointer truncate">
                       <LinkCollection
@@ -243,7 +243,7 @@ export function Card({ link, editMode, dashboardType }: Props) {
         </div>
 
         {/* Overlay on hover */}
-        <div className="absolute pointer-events-none top-0 left-0 right-0 bottom-0 bg-base-100 bg-opacity-0 group-hover:bg-opacity-20 group-focus-within:opacity-20 rounded-xl duration-100"></div>
+        <div className="absolute pointer-events-none top-0 left-0 right-0 bottom-0 bg-base-100 bg-opacity-0 group-hover:bg-opacity-20 group-focus-within:opacity-20 rounded-lg duration-100"></div>
         <LinkActions
           link={link}
           t={t}

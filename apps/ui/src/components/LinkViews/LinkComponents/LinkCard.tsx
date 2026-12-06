@@ -72,7 +72,7 @@ function LinkCard({
     <div
       ref={setNodeRef}
       className={cn(
-        "h-full border border-solid border-neutral-content bg-base-200 shadow-md hover:shadow-none duration-100 rounded-xl relative group",
+        "h-full border border-solid border-neutral-content bg-base-200 hover:border-neutral duration-100 rounded-lg relative group",
         isSelected && "border-primary bg-base-300",
         isDragging ? "opacity-30" : "opacity-100",
         "relative group touch-manipulation select-none"
@@ -87,7 +87,7 @@ function LinkCard({
     >
       <div ref={ref} className="h-full">
         <div
-          className="rounded-xl cursor-pointer h-full flex flex-col justify-between"
+          className="rounded-lg cursor-pointer h-full flex flex-col justify-between"
           onClick={() =>
             !editMode &&
             openLink(link, user, () => setLinkModal(true), setScriptWarningUrl)
@@ -98,7 +98,7 @@ function LinkCard({
           {show.image && (
             <div>
               <div
-                className={`relative rounded-t-xl ${imageHeightClass} overflow-hidden`}
+                className={`relative rounded-t-lg ${imageHeightClass} overflow-hidden`}
               >
                 {formatAvailable(link, "preview") ? (
                   <img
@@ -106,7 +106,7 @@ function LinkCard({
                     width={1280}
                     height={720}
                     alt=""
-                    className={`rounded-t-xl select-none object-cover z-10 ${imageHeightClass} w-full shadow opacity-80 scale-105`}
+                    className={`rounded-t-lg select-none object-cover z-10 ${imageHeightClass} w-full shadow opacity-80 scale-105`}
                     style={show.icon ? { filter: "blur(1px)" } : undefined}
                     draggable="false"
                     onError={(e) => {
@@ -125,7 +125,7 @@ function LinkCard({
                   ></div>
                 )}
                 {show.icon && (
-                  <div className="absolute top-0 left-0 right-0 bottom-0 rounded-t-xl flex items-center justify-center rounded-md">
+                  <div className="absolute top-0 left-0 right-0 bottom-0 rounded-t-lg flex items-center justify-center rounded-md">
                     <LinkIcon link={link} />
                   </div>
                 )}
@@ -144,7 +144,7 @@ function LinkCard({
           <div className="flex flex-col justify-between h-full min-h-11">
             <div className="p-3 flex flex-col gap-2">
               {show.name && (
-                <p className="truncate w-full text-primary text-sm">
+                <p className="truncate w-full text-sm font-medium text-base-content group-hover:text-primary duration-100">
                   {unescapeString(link.name)}
                 </p>
               )}
@@ -161,7 +161,7 @@ function LinkCard({
               <div>
                 <Separator className="mb-1" />
 
-                <div className="flex justify-between items-center text-xs text-neutral px-3 pb-1 gap-2">
+                <div className="flex justify-between items-center font-mono text-[11px] text-neutral px-3 pb-1 gap-2">
                   {show.collection && !isPublicRoute && collection && (
                     <div className="cursor-pointer truncate">
                       <LinkCollection
@@ -179,7 +179,7 @@ function LinkCard({
         </div>
 
         {/* Overlay on hover */}
-        <div className="absolute pointer-events-none top-0 left-0 right-0 bottom-0 bg-base-100 bg-opacity-0 group-hover:bg-opacity-20 group-focus-within:opacity-20 rounded-xl duration-100"></div>
+        <div className="absolute pointer-events-none top-0 left-0 right-0 bottom-0 bg-base-100 bg-opacity-0 group-hover:bg-opacity-20 group-focus-within:opacity-20 rounded-lg duration-100"></div>
         <LinkActions
           link={link}
           linkModal={linkModal}

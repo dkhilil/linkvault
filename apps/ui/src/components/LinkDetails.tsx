@@ -144,14 +144,14 @@ export default function LinkDetails({
     <div className={clsx(className)} data-vaul-no-drag>
       <div
         className={clsx(
-          standalone && "sm:border sm:border-neutral-content sm:rounded-xl p-5"
+          standalone && "sm:border sm:border-neutral-content sm:rounded-lg p-5"
         )}
       >
         <div
           className={clsx(
             "overflow-hidden select-none relative group h-40 opacity-80",
             standalone
-              ? "sm:max-w-xl -mx-5 -mt-5 sm:rounded-t-xl"
+              ? "sm:max-w-xl -mx-5 -mt-5 sm:rounded-t-lg"
               : "-mx-4 -mt-4"
           )}
         >

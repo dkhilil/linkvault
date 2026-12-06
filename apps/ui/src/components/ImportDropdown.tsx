@@ -17,7 +17,7 @@ const ImportDropdown = ({}: Props) => {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="metal">
+        <Button variant="default">
           <i className="bi-cloud-upload text-xl"></i>
           {t("import_links")}
         </Button>

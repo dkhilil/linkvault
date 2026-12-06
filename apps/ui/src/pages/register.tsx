@@ -170,7 +170,7 @@ export default function Register() {
 
             <Button
               type="submit"
-              variant="accent"
+              variant="primary"
               disabled={submitLoader}
               size="full"
               data-testid="register-button"

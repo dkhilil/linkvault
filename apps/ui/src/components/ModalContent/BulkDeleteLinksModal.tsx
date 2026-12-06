@@ -38,7 +38,7 @@ export default function BulkDeleteLinksModal({ onClose }: Props) {
 
   return (
     <Modal toggleModal={onClose}>
-      <p className="text-xl font-thin text-red-500">
+      <p className="text-xl font-semibold tracking-tight text-red-500">
         {selectionCount === 1
           ? t("delete_link")
           : t("delete_links", { count: selectionCount })}

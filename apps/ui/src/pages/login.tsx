@@ -68,7 +68,7 @@ export default function Login() {
     return (
       <>
         {config?.DEMO && config?.DEMO_USERNAME && config?.DEMO_PASSWORD && (
-          <div className="p-3 shadow-lg border border-primary rounded-xl">
+          <div className="p-3 shadow-lg border border-primary rounded-lg">
             <div className="flex flex-col gap-2 items-center text-center w-full">
               <div className="flex items-center gap-2">
                 <svg
@@ -157,7 +157,7 @@ export default function Login() {
         <Button
           type="submit"
           size="full"
-          variant="accent"
+          variant="primary"
           data-testid="submit-login-button"
           disabled={submitLoader}
         >
@@ -171,9 +171,7 @@ export default function Login() {
     if (config && !config.DISABLE_REGISTRATION) {
       return (
         <div className="flex items-baseline gap-1 justify-center">
-          <p className="w-fit text-gray-500 dark:text-gray-400">
-            {t("new_here")}
-          </p>
+          <p className="w-fit text-neutral">{t("new_here")}</p>
           <Link
             to={"/register"}
             className="font-semibold"

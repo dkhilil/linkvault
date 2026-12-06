@@ -64,7 +64,7 @@ export default function Page() {
     <>
       <div className="flex items-center gap-2">
         <i className="bi-gear-wide-connected text-primary text-2xl"></i>
-        <p className="capitalize text-3xl font-thin inline">
+        <p className="capitalize text-3xl font-semibold tracking-tight inline">
           {t("background_jobs")}
         </p>
       </div>
@@ -74,7 +74,7 @@ export default function Page() {
       <p>{t("background_jobs_desc")}</p>
 
       <div className="flex items-center gap-2 my-3">
-        <p className="capitalize text-2xl font-thin inline">
+        <p className="capitalize text-2xl font-semibold tracking-tight inline">
           {t("link_preservation_job")}
         </p>
       </div>
@@ -104,7 +104,7 @@ export default function Page() {
               setAction("allBroken");
               setShowModal(true);
             }}
-            variant="metal"
+            variant="default"
           >
             {t("regenerate_broken_links")}
           </Button>
@@ -121,7 +121,7 @@ export default function Page() {
       </div>
 
       <div className="flex items-center gap-2 my-3">
-        <p className="capitalize text-2xl font-thin inline">
+        <p className="capitalize text-2xl font-semibold tracking-tight inline">
           {t("search_indexing_job")}
         </p>
       </div>
