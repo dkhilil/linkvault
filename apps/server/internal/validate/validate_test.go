@@ -1,89 +1,79 @@
-package validate
+package validate_test
 
 import (
-	"encoding/json"
-	"reflect"
 	"strings"
 	"testing"
+
+	v "github.com/hankeybannister/linkvault/apps/server/internal/validate"
+	"github.com/hankeybannister/linkvault/apps/server/internal/validate/zodtest"
 )
 
-// The fields of PostSessionSchema (packages/lib/schemaValidation.ts).
-var sessionFields = []String{
-	{Name: "username", Min: 3, Max: 50},
-	{Name: "password", Min: 8},
-	{Name: "code", Optional: true, Trim: true, Max: 20},
-	{Name: "sessionName", Optional: true, Trim: true, Max: 50},
-}
+// Every building block against the zod schema it copies.
+func TestSchemasMatchZod(t *testing.T) {
+	notObjects := []string{`null`, `"text"`, `[]`, `5`, `true`}
+	long := strings.Repeat("a", 51)
 
-func body(t *testing.T, raw string) any {
-	t.Helper()
-	dec := json.NewDecoder(strings.NewReader(raw))
-	dec.UseNumber()
-	var v any
-	if err := dec.Decode(&v); err != nil {
-		t.Fatal(err)
-	}
-	return v
-}
-
-// Each want is what zod 4 answers for PostSessionSchema.safeParse(body), as
-// `Error: ${issues[0].message} [${issues[0].path.join(", ")}]`.
-func TestObjectMessagesMatchZod(t *testing.T) {
-	cases := []struct {
-		body string
-		want string
-	}{
-		{`null`, "Error: Invalid input: expected object, received null []"},
-		{`"text"`, "Error: Invalid input: expected object, received string []"},
-		{`[]`, "Error: Invalid input: expected object, received array []"},
-		{`5`, "Error: Invalid input: expected object, received number []"},
-		{`true`, "Error: Invalid input: expected object, received boolean []"},
-		{`{}`, "Error: Invalid input: expected string, received undefined [username]"},
-		{`{"password": "12345678"}`, "Error: Invalid input: expected string, received undefined [username]"},
-		{`{"username": null, "password": "12345678"}`, "Error: Invalid input: expected string, received null [username]"},
-		{`{"username": 5, "password": "12345678"}`, "Error: Invalid input: expected string, received number [username]"},
-		{`{"username": true, "password": "12345678"}`, "Error: Invalid input: expected string, received boolean [username]"},
-		{`{"username": {}, "password": "12345678"}`, "Error: Invalid input: expected string, received object [username]"},
-		{`{"username": [], "password": "12345678"}`, "Error: Invalid input: expected string, received array [username]"},
-		// The first field's problem wins.
-		{`{"username": "ab", "password": "1"}`, "Error: Too small: expected string to have >=3 characters [username]"},
-		{`{"username": "` + strings.Repeat("a", 51) + `", "password": "12345678"}`, "Error: Too big: expected string to have <=50 characters [username]"},
-		// zod counts code points: two emoji are 2 characters (4 in JavaScript's length).
-		{`{"username": "😀😀", "password": "12345678"}`, "Error: Too small: expected string to have >=3 characters [username]"},
-		{`{"username": "a😀", "password": "12345678"}`, "Error: Too small: expected string to have >=3 characters [username]"},
-		{`{"username": "abc", "password": "1234567"}`, "Error: Too small: expected string to have >=8 characters [password]"},
-		{`{"username": "abc", "password": "12345678", "code": " ` + strings.Repeat("1", 21) + ` "}`, "Error: Too big: expected string to have <=20 characters [code]"},
-		{`{"username": "abc", "password": "12345678", "code": null}`, "Error: Invalid input: expected string, received null [code]"},
-		{`{"username": "abc", "password": "12345678", "sessionName": "` + strings.Repeat("n", 51) + `"}`, "Error: Too big: expected string to have <=50 characters [sessionName]"},
-	}
-	for _, tc := range cases {
-		values, got := Object(body(t, tc.body), sessionFields...)
-		if got != tc.want || values != nil {
-			t.Errorf("%s:\n got %q\nwant %q", tc.body, got, tc.want)
-		}
-	}
-
-	if _, got := Object(nil, sessionFields...); got != "Error: Invalid input: expected object, received null []" {
-		t.Errorf("nil body: %q", got)
-	}
-}
-
-func TestObjectValues(t *testing.T) {
-	cases := []struct {
-		body string
-		want map[string]string
-	}{
-		{`{"username": "abc", "password": "12345678"}`, map[string]string{"username": "abc", "password": "12345678"}},
-		// Only optional fields are trimmed, and length counts after trimming.
-		{`{"username": " ab ", "password": " 1234567 ", "code": "  ` + strings.Repeat("1", 20) + `  ", "sessionName": " Phone ", "extra": 1}`,
-			map[string]string{"username": " ab ", "password": " 1234567 ", "code": strings.Repeat("1", 20), "sessionName": "Phone"}},
-		{`{"username": "😀😀😀", "password": "12345678", "sessionName": ""}`, map[string]string{"username": "😀😀😀", "password": "12345678", "sessionName": ""}},
-		{`{"username": "` + strings.Repeat("é", 50) + `", "password": "12345678"}`, map[string]string{"username": strings.Repeat("é", 50), "password": "12345678"}},
-	}
-	for _, tc := range cases {
-		values, problem := Object(body(t, tc.body), sessionFields...)
-		if problem != "" || !reflect.DeepEqual(values, tc.want) {
-			t.Errorf("%s: got %q, %q", tc.body, values, problem)
-		}
-	}
+	zodtest.Compare(t,
+		zodtest.Case{
+			JS: `z.object({ a: z.string().trim().toLowerCase().min(3).max(50).regex(/^[a-z0-9_-]{3,50}$/) })`,
+			Go: v.Object(v.Field{Name: "a", Schema: v.String().Trim().Lower().Min(3).Max(50).Regex(`/^[a-z0-9_-]{3,50}$/`)}),
+			Inputs: append(notObjects,
+				`{}`, `{"a": null}`, `{"a": 5}`, `{"a": {}}`, `{"a": []}`, `{"a": true}`,
+				`{"a": "A"}`, `{"a": "  Abc  "}`, `{"a": "a b c"}`, `{"a": "`+long+`"}`,
+				// zod counts code points: two emoji are 2 characters (4 in JavaScript's length).
+				`{"a": "😀😀"}`, `{"a": "😀😀😀"}`, `{"a": "ÉÉÉ"}`, `{"a": "abc", "extra": 1}`),
+		},
+		zodtest.Case{
+			JS: `z.object({ e: z.string().trim().email().toLowerCase() })`,
+			Go: v.Object(v.Field{Name: "e", Schema: v.String().Trim().Email().Lower()}),
+			Inputs: []string{`{"e": " A@B.CO "}`, `{"e": "nope"}`, `{"e": "a@b"}`, `{"e": "a..b@c.de"}`, `{"e": ".a@c.de"}`,
+				`{"e": "a.b+c@d-e.fg"}`, `{"e": "a@-b.cd"}`, `{"e": ""}`},
+		},
+		zodtest.Case{
+			JS: `z.object({ n: z.number(), i: z.number().int().optional(), m: z.number().min(1).max(5).optional() })`,
+			Go: v.Object(
+				v.Field{Name: "n", Schema: v.Number()},
+				v.Field{Name: "i", Schema: v.Optional(v.Number().Int())},
+				v.Field{Name: "m", Schema: v.Optional(v.Number().Min(1).Max(5))},
+			),
+			Inputs: []string{`{}`, `{"n": "1"}`, `{"n": 1.5}`, `{"n": -0.25e3}`, `{"n": 1, "i": 1.5}`, `{"n": 1, "i": 1e20}`,
+				`{"n": 1, "i": -1e20}`, `{"n": 1, "i": 3}`, `{"n": 1, "i": null}`, `{"n": 1, "m": 0}`, `{"n": 1, "m": 6}`, `{"n": 1, "m": 2.5}`},
+		},
+		zodtest.Case{
+			JS: `z.object({ b: z.boolean(), c: z.boolean().nullish(), e: z.enum(["x", "y"]), one: z.enum(["only"]).optional(), l: z.literal("root").optional() })`,
+			Go: v.Object(
+				v.Field{Name: "b", Schema: v.Bool()},
+				v.Field{Name: "c", Schema: v.Nullish(v.Bool())},
+				v.Field{Name: "e", Schema: v.Enum("x", "y")},
+				v.Field{Name: "one", Schema: v.Optional(v.Enum("only"))},
+				v.Field{Name: "l", Schema: v.Optional(v.Literal("root"))},
+			),
+			Inputs: []string{`{}`, `{"b": "true"}`, `{"b": true}`, `{"b": false, "e": "z"}`, `{"b": false, "e": 1}`, `{"b": true, "e": "x"}`,
+				`{"b": true, "c": null, "e": "y"}`, `{"b": true, "c": "x", "e": "y"}`, `{"b": true, "e": "y", "one": "two"}`,
+				`{"b": true, "e": "y", "l": "x"}`, `{"b": true, "e": "y", "l": "root", "one": "only"}`},
+		},
+		zodtest.Case{
+			JS: `z.object({ a: z.array(z.object({ id: z.number().optional(), name: z.string().trim().min(1) })).min(1).max(2) })`,
+			Go: v.Object(v.Field{Name: "a", Schema: v.Array(v.Object(
+				v.Field{Name: "id", Schema: v.Optional(v.Number())},
+				v.Field{Name: "name", Schema: v.String().Trim().Min(1)},
+			)).Min(1).Max(2)}),
+			Inputs: []string{`{"a": 5}`, `{"a": []}`, `{"a": [{"name": " x "}]}`, `{"a": [{"name": "x"}, {"name": 1}]}`,
+				`{"a": [{"name": "x"}, {"name": "y"}, {"name": "z"}]}`, `{"a": [{"name": "x"}, {"name": "y"}, 5]}`, `{"a": [{"id": "1", "name": " "}]}`},
+		},
+		zodtest.Case{
+			JS: `z.object({ p: z.union([z.number().int(), z.literal("root")]).nullish(), s: z.string().nullish(), o: z.string().optional() })`,
+			Go: v.Object(
+				v.Field{Name: "p", Schema: v.Nullish(v.Union(v.Number().Int(), v.Literal("root")))},
+				v.Field{Name: "s", Schema: v.Nullish(v.String())},
+				v.Field{Name: "o", Schema: v.Optional(v.String())},
+			),
+			Inputs: []string{`{}`, `{"p": "x"}`, `{"p": 1.5}`, `{"p": 2}`, `{"p": "root"}`, `{"p": null, "s": null}`, `{"s": 5}`, `{"o": null}`, `{"o": "x", "s": "y"}`},
+		},
+		zodtest.Case{
+			JS:     `z.array(z.object({ t: z.enum(["A", "B"]), on: z.boolean() }))`,
+			Go:     v.Array(v.Object(v.Field{Name: "t", Schema: v.Enum("A", "B")}, v.Field{Name: "on", Schema: v.Bool()})),
+			Inputs: []string{`{}`, `null`, `[]`, `[{"t": "C"}]`, `[{"t": "A"}]`, `[{"t": "A", "on": true}, {"t": "B", "on": 1}]`},
+		},
+	)
 }

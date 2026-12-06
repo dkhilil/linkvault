@@ -36,12 +36,9 @@ vi.mock("next-i18next.config", () => ({
 
 const SECRET = "usage-analytics-self-hosted-secret";
 const COOKIE = "next-auth.session-token";
-const IOS_USER_AGENT = "Linkwarden/42 CFNetwork/3826.500.111 Darwin/25.0.0";
 
 let prisma: typeof import("@linkwarden/prisma").prisma;
-let usersRoute: typeof import("@/pages/api/v1/users").default;
 let linksRoute: typeof import("@/pages/api/v1/links").default;
-let collectionsRoute: typeof import("@/pages/api/v1/collections").default;
 let preferenceRoute: typeof import("@/pages/api/v1/users/[id]/preference").default;
 let migrationRoute: typeof import("@/pages/api/v1/migration").default;
 let archivesRoute: typeof import("@/pages/api/v1/archives").default;
@@ -144,9 +141,7 @@ describe.skipIf(!process.env.DATABASE_URL)(
       vi.stubGlobal("fetch", fetch);
 
       prisma = (await import("@linkwarden/prisma")).prisma;
-      usersRoute = (await import("@/pages/api/v1/users")).default;
       linksRoute = (await import("@/pages/api/v1/links")).default;
-      collectionsRoute = (await import("@/pages/api/v1/collections")).default;
       preferenceRoute = (await import("@/pages/api/v1/users/[id]/preference"))
         .default;
       migrationRoute = (await import("@/pages/api/v1/migration")).default;
@@ -163,33 +158,27 @@ describe.skipIf(!process.env.DATABASE_URL)(
     });
 
     it("never sets up PostHog or sends anything, whatever the user does", async () => {
-      const username = `selfhosted_${Date.now()}`;
-
-      const signedUp = await call(usersRoute, {
-        method: "POST",
-        headers: { "user-agent": IOS_USER_AGENT },
-        body: { name: "Self Hoster", username, password: "password-123" },
+      // Signing up is served by apps/server now
+      const user = await prisma.user.create({
+        data: { name: "Self Hoster", username: `selfhosted_${Date.now()}` },
       });
-      expect(signedUp.status).toBe(201);
-      const userId = signedUp.body.response.id;
+      const userId = user.id;
       createdUserIds.push(userId);
-      expect(signedUp.body.response.shareUsageAnalytics).toBe(true);
+      expect(user.shareUsageAnalytics).toBe(true);
 
       const session = await signedIn(userId);
 
-      const collection = await call(collectionsRoute, {
-        ...session,
-        method: "POST",
-        body: { name: "Self-hosted collection" },
+      // Creating collections is served by apps/server now
+      const collection = await prisma.collection.create({
+        data: { name: "Self-hosted collection", ownerId: userId },
       });
-      expect(collection.status).toBe(200);
 
       const link = await call(linksRoute, {
         ...session,
         method: "POST",
         body: {
           url: "http://localhost/self-hosted",
-          collection: { id: collection.body.response.id },
+          collection: { id: collection.id },
         },
       });
       expect(link.status).toBe(200);

@@ -217,42 +217,24 @@ describe.skipIf(!process.env.DATABASE_URL)(
     });
 
     describe("through the API routes", () => {
-      let usersRoute: any;
       let linksRoute: any;
-      let collectionsRoute: any;
 
       beforeAll(async () => {
         vi.resetModules();
-        usersRoute = (await import("@/pages/api/v1/users")).default;
         linksRoute = (await import("@/pages/api/v1/links")).default;
-        collectionsRoute = (await import("@/pages/api/v1/collections")).default;
       });
 
       it.each<Mode>(["hang", "error"])(
-        "still signs people up and saves links and collections when PostHog requests %s",
+        "still saves links when PostHog requests %s",
         async (failure) => {
           mode = failure;
-          const username = `resilience_${failure}_${Date.now()}`;
+          const user = await createUser();
+          const session = await signedIn(user.id);
 
-          const signedUp = await timed(() =>
-            call(usersRoute, {
-              method: "POST",
-              body: { username, password: "password-123" },
-            })
-          );
-          expect(signedUp.status).toBe(201);
-          createdUserIds.push(signedUp.body.response.id);
-
-          const session = await signedIn(signedUp.body.response.id);
-
-          const collection = await timed(() =>
-            call(collectionsRoute, {
-              ...session,
-              method: "POST",
-              body: { name: "Kept when PostHog is down" },
-            })
-          );
-          expect(collection.status).toBe(200);
+          // Creating collections is served by apps/server now
+          const collection = await prisma.collection.create({
+            data: { name: "Kept when PostHog is down", ownerId: user.id },
+          });
 
           const link = await timed(() =>
             call(linksRoute, {
@@ -260,7 +242,7 @@ describe.skipIf(!process.env.DATABASE_URL)(
               method: "POST",
               body: {
                 url: "http://127.0.0.1:9/kept-when-posthog-is-down",
-                collection: { id: collection.body.response.id },
+                collection: { id: collection.id },
               },
             })
           );
@@ -272,43 +254,18 @@ describe.skipIf(!process.env.DATABASE_URL)(
             })
           ).toBe(1);
 
-          for (const { ms } of [signedUp, collection, link])
+          for (const { ms } of [link])
             expect(ms).toBeLessThan(2000);
 
           await settle();
           await new Promise((resolve) => setTimeout(resolve, 400));
 
-          expect(eventNamesFor(signedUp.body.response.id)).toEqual(
-            expect.arrayContaining([
-              "signed_up",
-              "collection_created",
-              "link_created",
-            ])
+          expect(eventNamesFor(user.id)).toEqual(
+            expect.arrayContaining(["link_created"])
           );
           expect(unhandled).toEqual([]);
         }
       );
-
-      it("records no sign up for an account the admin creates", async () => {
-        const admin = await createUser();
-        vi.stubEnv("NEXT_PUBLIC_ADMIN", String(admin.id));
-
-        const created = await call(usersRoute, {
-          ...(await signedIn(admin.id)),
-          method: "POST",
-          body: {
-            username: `made_by_admin_${Date.now()}`,
-            password: "password-123",
-          },
-        });
-        expect(created.status).toBe(201);
-        createdUserIds.push(created.body.response.id);
-
-        await settle();
-        expect(eventsFor(admin.id, created.body.response.id)).toEqual([]);
-
-        vi.stubEnv("NEXT_PUBLIC_ADMIN", "");
-      });
     });
   }
 );

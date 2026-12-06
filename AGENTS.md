@@ -33,7 +33,18 @@ Dependency direction: `prisma` → `types` → `lib`/`filesystem` → `router` �
 
 ### Request path (web)
 
-1. The Go server (`apps/server`) answers first. Ported so far: `/api/v1/config`, `/api/v1/logins`, `/api/v1/session` (app sign-in tokens) and the web sign-in routes `/api/v1/auth/{csrf,session,callback/credentials,signout}`, which keep next-auth's protocol. Its tokens and cookies are byte-compatible with next-auth v4 (`internal/nextauth`), so Next routes still authenticate Go-issued sessions and the reverse. When porting an endpoint: add it in Go, delete the Next route in the same change, and keep the response contract (status codes, messages, JSON shape) the mobile app and extension rely on.
+1. The Go server (`apps/server`) answers first. Ported so far:
+   - sign-in: `/api/v1/session` (app sign-in tokens) and the web sign-in routes `/api/v1/auth/{csrf,session,callback/credentials,signout}`, which keep next-auth's protocol;
+   - settings: `/api/v1/config`, `/api/v1/logins`;
+   - accounts: `/api/v1/tokens[/{id}]`, `/api/v1/users` (list, registration), `/api/v1/users/me`, `/api/v1/public/users/{id}`;
+   - tags and highlights: `/api/v1/tags[/{id}|/merge]`, `/api/v1/highlights[/{id}]`, `/api/v1/links/{id}/highlights`;
+   - collections: `/api/v1/collections` (list, create), `/api/v1/dashboard`, `/api/v2/dashboard`, `/api/v1/public/collections/{id}`, `/api/v1/public/collections/tags`, `/api/v1/public/links/{id}`.
+
+   Its tokens and cookies are byte-compatible with next-auth v4 (`internal/nextauth`), so Next routes still authenticate Go-issued sessions and the reverse. When porting an endpoint: add it in Go, delete the Next route in the same change, and keep the response contract (status codes, messages, JSON shape) the mobile app and extension rely on. Go conventions:
+   - handlers get `*api.Deps` and register with `api.Handle` (405 for other methods, so a deleted Next route can't be reached through the proxy); `Deps.User` / `Deps.Token` are `verifyUser` / `verifyToken`; permission helpers mirror `getPermission` and `getAccessibleCollectionIds`;
+   - request bodies go through `internal/validate` schemas, each checked against the real zod schema by a `zodtest` case;
+   - dates are `js.Time` (Prisma's JSON format), query numbers `js.Number` (JavaScript `Number()`);
+   - DB tests use `internal/api/apitest` and need `DATABASE_URL` with the Prisma schema applied.
 2. `apps/web/pages/api/v1/**` (plus a small `v2/` for the new dashboard) are thin Next API route handlers. They authenticate via `verifyUser` / `getTokenFromRequest` (session cookie or API token), parse and coerce query params, and check demo mode. The `/api/v1` contract must stay compatible with the official Linkwarden mobile app and browser extension, which users point at LinkVault servers.
 3. Business logic lives in `apps/web/lib/api/controllers/<resource>/`. Routes stay dumb; controllers return `{ status, response }`.
 4. Permissions for shared collections go through `apps/web/lib/api/getPermission.ts` and `getAccessibleCollectionIds.ts`. Any new link or collection query must respect collection membership, not just ownership.

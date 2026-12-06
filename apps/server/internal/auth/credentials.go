@@ -192,10 +192,22 @@ func (c *Credentials) checkPassword(ctx context.Context, user *User, password st
 // passwordMatches compares like the bcrypt package of the Next.js app, which
 // only looks at the first 72 bytes of a password.
 func passwordMatches(hash, password string) bool {
+	return bcrypt.CompareHashAndPassword([]byte(hash), []byte(bcryptInput(password))) == nil
+}
+
+// HashPassword hashes a new password like the Next.js app (bcrypt, 10
+// rounds). Passwords may be up to 2048 characters; like Node's bcrypt only
+// the first 72 bytes count, where Go's bcrypt would refuse the password.
+func HashPassword(password string) (string, error) {
+	hash, err := bcrypt.GenerateFromPassword([]byte(bcryptInput(password)), 10)
+	return string(hash), err
+}
+
+func bcryptInput(password string) string {
 	if len(password) > 72 {
-		password = password[:72]
+		return password[:72]
 	}
-	return bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)) == nil
+	return password
 }
 
 func (c *Credentials) hashCode(identifier, code string) string {

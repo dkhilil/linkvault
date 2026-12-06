@@ -18,6 +18,14 @@ const (
 	appSessionDays   = 73000                  // stored expiry
 )
 
+// postSessionSchema is PostSessionSchema of packages/lib/schemaValidation.ts.
+var postSessionSchema = validate.Object(
+	validate.Field{Name: "username", Schema: validate.String().Min(3).Max(50)},
+	validate.Field{Name: "password", Schema: validate.String().Min(8)},
+	validate.Field{Name: "code", Schema: validate.Optional(validate.String().Trim().Max(20))},
+	validate.Field{Name: "sessionName", Schema: validate.Optional(validate.String().Trim().Max(50))},
+)
+
 // SessionAPI serves /api/v1/session: signing in for a bearer token, and
 // revoking it.
 type SessionAPI struct {
@@ -43,18 +51,15 @@ func (h *SessionAPI) create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	fields, problem := validate.Object(body,
-		validate.String{Name: "username", Min: 3, Max: 50},
-		validate.String{Name: "password", Min: 8},
-		validate.String{Name: "code", Optional: true, Trim: true, Max: 20},
-		validate.String{Name: "sessionName", Optional: true, Trim: true, Max: 50},
-	)
+	parsed, problem := validate.Parse(postSessionSchema, body)
 	if problem != "" {
 		httpx.Response(w, http.StatusBadRequest, problem)
 		return
 	}
+	fields := parsed.(map[string]any)
+	username, password := fields["username"].(string), fields["password"].(string)
 
-	result, err := h.Credentials.Verify(r.Context(), fields["username"], fields["password"], fields["code"])
+	result, err := h.Credentials.Verify(r.Context(), username, password, fields["code"])
 	if err != nil {
 		httpx.ServerError(w, r, err)
 		return
@@ -88,7 +93,7 @@ func (h *SessionAPI) create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	name := fields["sessionName"]
+	name, _ := fields["sessionName"].(string)
 	if name == "" {
 		name = "Unknown Device"
 	}

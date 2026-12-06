@@ -11,21 +11,28 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/hankeybannister/linkvault/apps/server/internal/accounts"
+	"github.com/hankeybannister/linkvault/apps/server/internal/analytics"
+	"github.com/hankeybannister/linkvault/apps/server/internal/api"
 	"github.com/hankeybannister/linkvault/apps/server/internal/auth"
+	"github.com/hankeybannister/linkvault/apps/server/internal/collections"
 	"github.com/hankeybannister/linkvault/apps/server/internal/config"
+	"github.com/hankeybannister/linkvault/apps/server/internal/highlights"
 	"github.com/hankeybannister/linkvault/apps/server/internal/httpx"
 	"github.com/hankeybannister/linkvault/apps/server/internal/mail"
 	"github.com/hankeybannister/linkvault/apps/server/internal/nextauth"
 	"github.com/hankeybannister/linkvault/apps/server/internal/settings"
+	"github.com/hankeybannister/linkvault/apps/server/internal/tags"
 )
 
-// New builds the handler of the whole site.
-func New(cfg *config.Config, pool *pgxpool.Pool) (http.Handler, error) {
+// New builds the handler of the whole site. flush waits for the background
+// work started by requests (analytics events); call it on shutdown.
+func New(cfg *config.Config, pool *pgxpool.Pool) (handler http.Handler, flush func(), err error) {
 	now := time.Now
 
 	codec, err := nextauth.NewCodec(cfg.Secret)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	cookies := nextauth.Cookies{Secure: cfg.SecureCookies()}
 	store := auth.NewStore(pool)
@@ -37,12 +44,20 @@ func New(cfg *config.Config, pool *pgxpool.Pool) (http.Handler, error) {
 	if cfg.EmailEnabled() {
 		sender, err := mail.NewSender(cfg.EmailServer, cfg.EmailFrom, cfg.TemplatesDir)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		credentials.Mailer = sender
 	}
 
 	tokens := &auth.Tokens{Codec: codec, Cookies: cookies, Store: store, Now: now}
+	deps := &api.Deps{
+		Pool:        pool,
+		Tokens:      tokens,
+		Credentials: credentials,
+		Config:      cfg,
+		Analytics:   analytics.New(cfg.Public.PostHogKey, cfg.Public.PostHogHost),
+		Now:         now,
+	}
 
 	mux := http.NewServeMux()
 	(&settings.Handler{Settings: cfg.Public, Version: cfg.Version}).Register(mux)
@@ -57,9 +72,17 @@ func New(cfg *config.Config, pool *pgxpool.Pool) (http.Handler, error) {
 		AuthURL:     cfg.AuthURL,
 		Now:         now,
 	}).Register(mux)
-	mux.Handle("/", nextProxy(cfg))
+	(&accounts.Handler{Deps: deps}).Register(mux)
+	(&tags.Handler{Deps: deps}).Register(mux)
+	(&highlights.Handler{Deps: deps}).Register(mux)
+	(&collections.Handler{Deps: deps}).Register(mux)
 
-	return mux, nil
+	next := nextProxy(cfg)
+	// Still in Next.js, and would otherwise match /api/v1/public/collections/{id}.
+	mux.Handle("/api/v1/public/collections/links", next)
+	mux.Handle("/", next)
+
+	return mux, deps.Analytics.Wait, nil
 }
 
 // nextProxy forwards a request to the Next.js app, keeping the original host

@@ -17,9 +17,9 @@ const NEW_PASSWORD = "new-password-456";
 
 let prisma: typeof import("@linkwarden/prisma").prisma;
 let userRoute: typeof import("@/pages/api/v1/users/[id]").default;
-let meRoute: typeof import("@/pages/api/v1/users/me").default;
+let verifyToken: typeof import("./verifyToken").default;
 let createSession: typeof import("./testing/createSession").default;
-let postToken: typeof import("./controllers/tokens/postToken").default;
+let createApiKey: typeof import("./testing/createApiKey").default;
 
 const createdUserIds: number[] = [];
 
@@ -143,18 +143,11 @@ const webSession = (userId: number, sessionVersion = 0) =>
 const appSession = async (userId: number, name = "Phone") =>
   ((await createSession(userId, name)).response as { token: string }).token;
 
-const apiKey = async (userId: number) =>
-  (
-    (
-      await postToken(
-        { name: `key_${Math.random().toString(16).slice(2)}`, expires: 4 },
-        userId
-      )
-    ).response as { secretKey: string }
-  ).secretKey;
-
+// What GET /api/v1/users/me (served by apps/server now) checks
 const isSignedIn = async (request: Request) =>
-  (await call(meRoute, request)).status === 200;
+  typeof (await verifyToken({
+    req: { headers: {}, cookies: {}, ...request } as any,
+  })) !== "string";
 
 const changePassword = (
   user: { id: number; username: string | null; email: string | null },
@@ -186,9 +179,9 @@ describe.skipIf(!process.env.DATABASE_URL)(
 
       prisma = (await import("@linkwarden/prisma")).prisma;
       userRoute = (await import("@/pages/api/v1/users/[id]")).default;
-      meRoute = (await import("@/pages/api/v1/users/me")).default;
+      verifyToken = (await import("./verifyToken")).default;
       createSession = (await import("./testing/createSession")).default;
-      postToken = (await import("./controllers/tokens/postToken")).default;
+      createApiKey = (await import("./testing/createApiKey")).default;
     });
 
     afterAll(async () => {
@@ -262,7 +255,7 @@ describe.skipIf(!process.env.DATABASE_URL)(
       const user = await createUser();
       const browser = await webSession(user.id);
       const phone = await appSession(user.id);
-      const key = await apiKey(user.id);
+      const key = await createApiKey(user.id);
 
       const changed = await changePassword(
         user,

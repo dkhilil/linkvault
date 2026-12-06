@@ -44,9 +44,7 @@ const COOKIE = "next-auth.session-token";
 const IOS_USER_AGENT = "Linkwarden/42 CFNetwork/3826.500.111 Darwin/25.0.0";
 
 let prisma: typeof import("@linkwarden/prisma").prisma;
-let usersRoute: typeof import("@/pages/api/v1/users").default;
 let linksRoute: typeof import("@/pages/api/v1/links").default;
-let collectionsRoute: typeof import("@/pages/api/v1/collections").default;
 let preferenceRoute: typeof import("@/pages/api/v1/users/[id]/preference").default;
 let migrationRoute: typeof import("@/pages/api/v1/migration").default;
 let archivesRoute: typeof import("@/pages/api/v1/archives").default;
@@ -158,9 +156,7 @@ describe.skipIf(!process.env.DATABASE_URL)(
       vi.stubEnv("POSTHOG_HOST", "https://eu.i.posthog.com");
 
       prisma = (await import("@linkwarden/prisma")).prisma;
-      usersRoute = (await import("@/pages/api/v1/users")).default;
       linksRoute = (await import("@/pages/api/v1/links")).default;
-      collectionsRoute = (await import("@/pages/api/v1/collections")).default;
       preferenceRoute = (await import("@/pages/api/v1/users/[id]/preference"))
         .default;
       migrationRoute = (await import("@/pages/api/v1/migration")).default;
@@ -178,55 +174,6 @@ describe.skipIf(!process.env.DATABASE_URL)(
       await prisma.user.deleteMany({ where: { id: { in: createdUserIds } } });
       await prisma.$disconnect();
       vi.unstubAllEnvs();
-    });
-
-    describe("POST /api/v1/users", () => {
-      it("records a sign up under the new account's id and nothing else about it", async () => {
-        const username = `signup_${Date.now()}`;
-
-        const signedUp = await call(usersRoute, {
-          method: "POST",
-          body: { name: "Jane Private", username, password: "password-123" },
-        });
-        expect(signedUp.status).toBe(201);
-        createdUserIds.push(signedUp.body.response.id);
-
-        expect(events()).toEqual([
-          {
-            distinctId: String(signedUp.body.response.id),
-            event: "signed_up",
-            properties: { method: "credentials", platform: "web" },
-          },
-        ]);
-        expectNoUserContent(username, "Jane Private");
-      });
-
-      it("knows a sign up came from the mobile app", async () => {
-        const signedUp = await call(usersRoute, {
-          method: "POST",
-          headers: { "user-agent": IOS_USER_AGENT },
-          body: {
-            username: `signup_phone_${Date.now()}`,
-            password: "password-123",
-          },
-        });
-        expect(signedUp.status).toBe(201);
-        createdUserIds.push(signedUp.body.response.id);
-
-        expect(events()[0].properties.platform).toBe("mobile");
-      });
-
-      it("records nothing for a sign up that failed", async () => {
-        const user = await createUser();
-
-        const taken = await call(usersRoute, {
-          method: "POST",
-          body: { username: user.username, password: "password-123" },
-        });
-        expect(taken.status).toBe(400);
-
-        expect(capture).not.toHaveBeenCalled();
-      });
     });
 
     describe("POST /api/v1/archives", () => {
@@ -443,46 +390,6 @@ describe.skipIf(!process.env.DATABASE_URL)(
           body: { url: "http://127.0.0.1:9/anonymous" },
         });
         expect(rejected.status).toBe(401);
-
-        expect(capture).not.toHaveBeenCalled();
-      });
-    });
-
-    describe("POST /api/v1/collections", () => {
-      it("records whether it's a subcollection, but not its name", async () => {
-        const user = await createUser();
-        const session = await signedIn(user.id);
-
-        const parent = await call(collectionsRoute, {
-          ...session,
-          method: "POST",
-          body: { name: "Medical records" },
-        });
-        expect(parent.status).toBe(200);
-
-        const child = await call(collectionsRoute, {
-          ...session,
-          method: "POST",
-          body: { name: "Lab results", parentId: parent.body.response.id },
-        });
-        expect(child.status).toBe(200);
-
-        expect(events().map((e) => [e.event, e.properties])).toEqual([
-          ["collection_created", { is_subcollection: false, platform: "web" }],
-          ["collection_created", { is_subcollection: true, platform: "web" }],
-        ]);
-        expectNoUserContent("Medical records", "Lab results");
-      });
-
-      it("records nothing for a user who turned usage analytics off", async () => {
-        const user = await createUser(false);
-
-        const created = await call(collectionsRoute, {
-          ...(await signedIn(user.id)),
-          method: "POST",
-          body: { name: "Not counted" },
-        });
-        expect(created.status).toBe(200);
 
         expect(capture).not.toHaveBeenCalled();
       });

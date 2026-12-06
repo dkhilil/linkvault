@@ -10,9 +10,8 @@ let prisma: typeof import("@linkwarden/prisma").prisma;
 let verifyToken: typeof import("./verifyToken").default;
 let isAuthenticatedRequest: typeof import("./isAuthenticatedRequest").default;
 let updateUserById: typeof import("./controllers/users/userId/updateUserById").default;
-let postToken: typeof import("./controllers/tokens/postToken").default;
+let createApiKey: typeof import("./testing/createApiKey").default;
 let createSession: typeof import("./testing/createSession").default;
-let deleteToken: typeof import("./controllers/tokens/tokenId/deleteTokenById").default;
 let resetPassword: typeof import("@/pages/api/v1/auth/reset-password").default;
 
 const OLD_PASSWORD = "old-password-123";
@@ -75,14 +74,11 @@ const webSession = async (userId: number, claims = {}) => {
 
 // An API token, an app session (mobile/extension) and a web session cookie
 const signInEverywhere = async (userId: number) => {
-  const apiToken = await postToken(
-    { name: `token_${Math.random().toString(16).slice(2)}`, expires: 0 },
-    userId
-  );
+  const apiToken = await createApiKey(userId);
   const appSession = await createSession(userId, "Phone");
 
   return {
-    apiToken: bearer((apiToken.response as any).secretKey),
+    apiToken: bearer(apiToken),
     appSession: bearer((appSession.response as any).token),
     webSession: await webSession(userId),
   };
@@ -132,11 +128,8 @@ describe("session revocation", () => {
     ({ default: updateUserById } = await import(
       "./controllers/users/userId/updateUserById"
     ));
-    ({ default: postToken } = await import("./controllers/tokens/postToken"));
+    ({ default: createApiKey } = await import("./testing/createApiKey"));
     ({ default: createSession } = await import("./testing/createSession"));
-    ({ default: deleteToken } = await import(
-      "./controllers/tokens/tokenId/deleteTokenById"
-    ));
     ({ default: resetPassword } = await import(
       "@/pages/api/v1/auth/reset-password"
     ));
@@ -283,20 +276,5 @@ describe("session revocation", () => {
 
     for (const req of Object.values(sessions))
       expect(await isSignedIn(req)).toBe(false);
-  });
-
-  it("revokes only the deleted token", async () => {
-    const user = await createTestUser();
-    const sessions = await signInEverywhere(user.id);
-
-    const [token] = await prisma.accessToken.findMany({
-      where: { userId: user.id, isSession: false },
-    });
-    const deleted = await deleteToken(user.id, token.id);
-    expect(deleted.status).toBe(200);
-
-    expect(await isSignedIn(sessions.apiToken)).toBe(false);
-    expect(await isSignedIn(sessions.appSession)).toBe(true);
-    expect(await isSignedIn(sessions.webSession)).toBe(true);
   });
 });

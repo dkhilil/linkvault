@@ -10,8 +10,9 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
+
+	"github.com/hankeybannister/linkvault/apps/server/internal/js"
 )
 
 type Config struct {
@@ -21,6 +22,20 @@ type Config struct {
 
 	Secret  string   // NEXTAUTH_SECRET
 	AuthURL *url.URL // NEXTAUTH_URL, the base of the /api/v1/auth routes
+
+	// AdminID is the administrator's user id, Number(NEXT_PUBLIC_ADMIN || 1)
+	// as in the Next.js app: NaN, so nobody, when the variable isn't a number.
+	AdminID float64
+
+	// PaginationTake is the page size of link and tag lists,
+	// Number(PAGINATION_TAKE_COUNT) || 50.
+	PaginationTake int
+
+	// StorageDir is packages/filesystem's local storage folder, STORAGE_FOLDER
+	// (default "data") relative to the repository root, which is this
+	// server's working directory. Empty when files go to S3 (all four
+	// SPACES_* variables set), which needs no folders.
+	StorageDir string
 
 	// Email is enabled when both are set (EMAIL_SERVER is a nodemailer-style smtp(s):// URL).
 	EmailFrom   string
@@ -69,6 +84,15 @@ func Load() (*Config, error) {
 		EmailServer:  os.Getenv("EMAIL_SERVER"),
 		TemplatesDir: filepath.Join(webDir, "templates"),
 		Public:       LoadPublic(os.Getenv),
+		AdminID:      js.Number(env("NEXT_PUBLIC_ADMIN", "1")),
+		StorageDir:   env("STORAGE_FOLDER", "data"),
+	}
+	c.PaginationTake = 50
+	if n := jsNumber(os.Getenv("PAGINATION_TAKE_COUNT")); n != nil {
+		c.PaginationTake = int(*n)
+	}
+	if os.Getenv("SPACES_ENDPOINT") != "" && os.Getenv("SPACES_REGION") != "" && os.Getenv("SPACES_KEY") != "" && os.Getenv("SPACES_SECRET") != "" {
+		c.StorageDir = ""
 	}
 
 	var errs []error
@@ -143,28 +167,7 @@ func LoadPublic(getenv func(string) string) PublicSettings {
 // jsNumber mirrors `Number(value) || null` in JavaScript: nil for unset,
 // non-numeric, zero and non-finite values.
 func jsNumber(value string) *float64 {
-	value = strings.TrimSpace(value)
-	if value == "" {
-		return nil
-	}
-
-	var n float64
-	lower := strings.ToLower(value)
-	if base, ok := map[string]int{"0x": 16, "0o": 8, "0b": 2}[lower[:min(2, len(lower))]]; ok {
-		i, err := strconv.ParseUint(lower[2:], base, 64)
-		if err != nil {
-			return nil
-		}
-		n = float64(i)
-	} else {
-		f, err := strconv.ParseFloat(value, 64)
-		// ParseFloat also accepts forms JavaScript doesn't, like "inf" and "1_000".
-		if err != nil || strings.ContainsAny(value, "_iInN") {
-			return nil
-		}
-		n = f
-	}
-
+	n := js.Number(value)
 	if n == 0 || math.IsInf(n, 0) || math.IsNaN(n) {
 		return nil
 	}

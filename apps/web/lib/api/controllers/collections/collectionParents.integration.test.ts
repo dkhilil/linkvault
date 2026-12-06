@@ -23,7 +23,6 @@ vi.mock("@linkwarden/lib/meilisearchClient", () => ({
 }));
 
 let prisma: typeof import("@linkwarden/prisma").prisma;
-let postCollection: typeof import("./postCollection").default;
 let updateCollection: typeof import("./collectionId/updateCollectionById").default;
 let deleteCollection: typeof import("./collectionId/deleteCollectionById").default;
 
@@ -51,13 +50,12 @@ const createUser = async (label: string) => {
   return user;
 };
 
-const create = async (userId: number, parentId?: number) => {
-  const created = await settles(
-    postCollection({ name: "collection", parentId }, userId)
-  );
-  expect(created.status).toBe(200);
-  return created.response as { id: number; ownerId: number };
-};
+// Creating collections is served by apps/server now, so they're written
+// straight to the database
+const create = (ownerId: number, parentId?: number) =>
+  prisma.collection.create({
+    data: { name: "collection", ownerId, parentId },
+  });
 
 const move = (userId: number, id: number, parentId: number | "root") =>
   settles(
@@ -100,7 +98,6 @@ describe.skipIf(!process.env.DATABASE_URL)(
   () => {
     beforeAll(async () => {
       prisma = (await import("@linkwarden/prisma")).prisma;
-      postCollection = (await import("./postCollection")).default;
       updateCollection = (await import("./collectionId/updateCollectionById"))
         .default;
       deleteCollection = (await import("./collectionId/deleteCollectionById"))
@@ -334,32 +331,6 @@ describe.skipIf(!process.env.DATABASE_URL)(
     });
 
     describe("collections already saved in a parent cycle", () => {
-      it("gives a member's sub-collection inside the cycle to the cycle's owner", async () => {
-        const owner = await createUser("cycle-post");
-        const member = await createUser("cycle-post-member");
-        const x = await create(owner.id);
-        const y = await create(owner.id);
-        await prisma.usersAndCollections.create({
-          data: { userId: member.id, collectionId: x.id, ...admin },
-        });
-        await setParent(x.id, y.id);
-        await setParent(y.id, x.id);
-
-        const child = await create(member.id, x.id);
-
-        expect(child.ownerId).toBe(owner.id);
-        expect(await parentOf(child.id)).toBe(x.id);
-      });
-
-      it("creates a sub-collection under a collection that is its own parent", async () => {
-        const owner = await createUser("self-post");
-        const x = await create(owner.id);
-        await setParent(x.id, x.id);
-
-        const child = await create(owner.id, x.id);
-        expect(await parentOf(child.id)).toBe(x.id);
-      });
-
       it("propagates members to the rest of the cycle", async () => {
         const owner = await createUser("cycle-propagate");
         const member = await createUser("cycle-propagate-member");
@@ -649,39 +620,6 @@ describe.skipIf(!process.env.DATABASE_URL)(
     });
 
     describe("collection trees without cycles", () => {
-      it("gives a member's sub-collection to the owner at the top of the tree", async () => {
-        const owner = await createUser("tree-owner");
-        const member = await createUser("tree-member");
-        const a = await create(owner.id);
-        const b = await create(owner.id, a.id);
-        const c = await create(owner.id, b.id);
-        await prisma.usersAndCollections.create({
-          data: { userId: member.id, collectionId: c.id, ...admin },
-        });
-
-        const child = await create(member.id, c.id);
-
-        const members = await prisma.usersAndCollections.findMany({
-          where: { collectionId: child.id },
-        });
-        expect(child.ownerId).toBe(owner.id);
-        expect(members.map((m) => m.userId)).toEqual([member.id]);
-      });
-
-      it("refuses a fractional parentId for a new collection", async () => {
-        const owner = await createUser("tree-fraction");
-        const a = await create(owner.id);
-
-        const created = await settles(
-          postCollection({ name: "collection", parentId: a.id + 0.5 }, owner.id)
-        );
-
-        expect(created.status).toBe(400);
-        expect(
-          await prisma.collection.count({ where: { parentId: a.id } })
-        ).toBe(0);
-      });
-
       it("propagates members to every level below", async () => {
         const owner = await createUser("tree-propagate");
         const member = await createUser("tree-propagate-member");

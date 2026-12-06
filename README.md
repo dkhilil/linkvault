@@ -44,7 +44,7 @@ Yarn 4 monorepo plus a Go server. The API is moving from Next.js to Go one endpo
 
 | Path | What it is |
 | --- | --- |
-| `apps/server` | Go server on port 3000: sign-in, sessions and instance settings so far, the rest proxied to Next.js |
+| `apps/server` | Go server on port 3000: sign-in, sessions, settings, accounts and API keys, tags, highlights, collection lists and dashboards so far, the rest proxied to Next.js |
 | `apps/ui` | Web UI: Vite + React Router single-page app |
 | `apps/web` | Next.js server on port 3001: the rest of the REST API under `/api/v1`, and the built UI |
 | `apps/worker` | Background worker: page preservation (headless Chromium + `monolith`), search indexing, RSS polling |

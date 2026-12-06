@@ -39,7 +39,7 @@ func run() error {
 	}
 	defer pool.Close()
 
-	handler, err := server.New(cfg, pool)
+	handler, flush, err := server.New(cfg, pool)
 	if err != nil {
 		return err
 	}
@@ -66,5 +66,6 @@ func run() error {
 	if err := srv.Shutdown(shutdownCtx); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
+	flush()
 	return nil
 }

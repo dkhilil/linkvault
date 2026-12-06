@@ -46,7 +46,7 @@ const waitMessage =
 
 let prisma: typeof import("@linkwarden/prisma").prisma;
 let userRoute: typeof import("@/pages/api/v1/users/[id]").default;
-let meRoute: typeof import("@/pages/api/v1/users/me").default;
+let verifyToken: typeof import("./verifyToken").default;
 let createSession: typeof import("./testing/createSession").default;
 let sendChangeEmailVerificationRequest: typeof import("@/lib/api/sendChangeEmailVerificationRequest").default;
 
@@ -168,7 +168,7 @@ describe.skipIf(!process.env.DATABASE_URL)(
 
       prisma = (await import("@linkwarden/prisma")).prisma;
       userRoute = (await import("@/pages/api/v1/users/[id]")).default;
-      meRoute = (await import("@/pages/api/v1/users/me")).default;
+      verifyToken = (await import("./verifyToken")).default;
       createSession = (await import("./testing/createSession")).default;
       sendChangeEmailVerificationRequest = (
         await import("@/lib/api/sendChangeEmailVerificationRequest")
@@ -289,10 +289,12 @@ describe.skipIf(!process.env.DATABASE_URL)(
         expect(after.sessionVersion).toBe(user.sessionVersion);
         expect(bcrypt.compareSync(PASSWORD, after.password!)).toBe(true);
 
-        // The session that sent it still works
-        expect((await call(meRoute, { headers: sessionsBefore })).status).toBe(
-          200
-        );
+        // The session that sent it still works (what GET /api/v1/users/me checks)
+        expect(
+          typeof (await verifyToken({
+            req: { headers: sessionsBefore, cookies: {} } as any,
+          }))
+        ).not.toBe("string");
       });
 
       it("changing the email answers 429 and sends no confirmation", async () => {
