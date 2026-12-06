@@ -1,6 +1,7 @@
 # Single-server production stack: LinkVault behind Caddy with automatic HTTPS.
-# Run from the repository root: docker compose -f deploy/compose.yaml up -d --build
-# Settings come from the repository's .env (see DEPLOY.md).
+# Run from the repository root: docker compose --env-file .env -f deploy/compose.yaml up -d --build
+# Settings come from the repository's .env (see DEPLOY.md). --env-file is needed
+# because Compose otherwise reads .env from deploy/ for ${...} substitution.
 name: linkvault
 
 services:

@@ -25,8 +25,8 @@ export default function Page() {
   const navigate = useNavigate();
 
   useEffect(() => {
-    if (config && user && user?.id !== (config?.ADMIN || 1)) {
-      console.log(config, user);
+    // user starts as an empty placeholder; only redirect once it has loaded
+    if (config && user?.id && user.id !== (config.ADMIN || 1)) {
       navigate("/dashboard", { replace: true });
     }
   }, [config, user]);

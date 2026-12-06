@@ -18,7 +18,7 @@ Current instance: https://159-148-104-114.sslip.io, an OpenStack VM `linkvault` 
    ```bash
    rsync -az --delete \
      --exclude /.git --exclude /.env --exclude /data --exclude /pgdata --exclude /meili_data \
-     --exclude node_modules --exclude .next \
+     --exclude node_modules --exclude .next --exclude /apps/web/public \
      ./ linkvault:/opt/linkvault/
    ```
 
@@ -38,7 +38,7 @@ Current instance: https://159-148-104-114.sslip.io, an OpenStack VM `linkvault` 
 3. Build and start:
 
    ```bash
-   ssh linkvault 'cd /opt/linkvault && docker compose -f deploy/compose.yaml up -d --build'
+   ssh linkvault 'cd /opt/linkvault && docker compose --env-file .env -f deploy/compose.yaml up -d --build'
    ```
 
    The first build takes about 15 minutes on 2 vCPUs. Database migrations run when the app container starts.
@@ -46,7 +46,7 @@ Current instance: https://159-148-104-114.sslip.io, an OpenStack VM `linkvault` 
 4. Open the site, register the administrator account, then close registration by adding `NEXT_PUBLIC_DISABLE_REGISTRATION=true` to `.env` and recreating the app container:
 
    ```bash
-   ssh linkvault 'cd /opt/linkvault && docker compose -f deploy/compose.yaml up -d linkvault'
+   ssh linkvault 'cd /opt/linkvault && docker compose --env-file .env -f deploy/compose.yaml up -d linkvault'
    ```
 
    The administrator can still add users under Admin.
@@ -56,20 +56,20 @@ Current instance: https://159-148-104-114.sslip.io, an OpenStack VM `linkvault` 
 Run the rsync from step 1, then:
 
 ```bash
-ssh linkvault 'cd /opt/linkvault && docker compose -f deploy/compose.yaml up -d --build && docker image prune -f'
+ssh linkvault 'cd /opt/linkvault && docker compose --env-file .env -f deploy/compose.yaml up -d --build && docker image prune -f'
 ```
 
 ## Operations
 
-- Logs: `docker compose -f deploy/compose.yaml logs -f linkvault`
+- Logs: `docker compose --env-file .env -f deploy/compose.yaml logs -f linkvault`
 - Data lives next to the checkout on the server: `data/` (preserved files), `pgdata/` (PostgreSQL), `meili_data/` (search index). Caddy's certificates are in the `linkvault_caddy_data` volume.
-- Database backup: `docker compose -f deploy/compose.yaml exec -T postgres pg_dump -U postgres postgres | gzip > linkvault-$(date +%F).sql.gz`
+- Database backup: `docker compose --env-file .env -f deploy/compose.yaml exec -T postgres pg_dump -U postgres postgres | gzip > linkvault-$(date +%F).sql.gz`
 - Every container restarts on failure and after a reboot (`restart: unless-stopped`).
 
 ## Teardown
 
 ```bash
-ssh linkvault 'cd /opt/linkvault && docker compose -f deploy/compose.yaml down'
+ssh linkvault 'cd /opt/linkvault && docker compose --env-file .env -f deploy/compose.yaml down'
 ```
 
 Add `-v` and delete `data/`, `pgdata/` and `meili_data/` to remove all data. Delete the VM and the `linkvault` security group in OpenStack to remove the server.
