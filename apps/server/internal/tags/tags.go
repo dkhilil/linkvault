@@ -18,6 +18,7 @@ import (
 	"github.com/hankeybannister/linkvault/apps/server/internal/api"
 	"github.com/hankeybannister/linkvault/apps/server/internal/httpx"
 	"github.com/hankeybannister/linkvault/apps/server/internal/js"
+	"github.com/hankeybannister/linkvault/apps/server/internal/searchindex"
 	"github.com/hankeybannister/linkvault/apps/server/internal/validate"
 )
 
@@ -150,13 +151,16 @@ func queryNumber(r *http.Request, name string) (n float64, ok bool) {
 	return js.Number(values[0]), true
 }
 
-// resetIndex makes the worker index the links again.
+// resetIndex marks links whose tags changed as updated, like Prisma did, and
+// refreshes their search vectors so the change is searchable at once.
 func resetIndex(ctx context.Context, q api.Querier, now time.Time, linkIDs []int) error {
 	if len(linkIDs) == 0 {
 		return nil
 	}
-	_, err := q.Exec(ctx, `UPDATE "Link" SET "indexVersion" = NULL, "updatedAt" = $2 WHERE id = ANY($1)`, linkIDs, now)
-	return err
+	if _, err := q.Exec(ctx, `UPDATE "Link" SET "updatedAt" = $2 WHERE id = ANY($1)`, linkIDs, now); err != nil {
+		return err
+	}
+	return searchindex.Refresh(ctx, q, linkIDs)
 }
 
 func collectIDs(rows pgx.Rows, err error) ([]int, error) {

@@ -29,10 +29,14 @@ func TestRouting(t *testing.T) {
 		toNext       bool
 		status       int
 	}{
-		{"GET", "/api/v1/public/collections/links?collectionId=1", true, 200},
+		// Its own route, not /api/v1/public/collections/{id} (500 for "links").
+		{"GET", "/api/v1/public/collections/links", false, 400},
+		{"POST", "/api/v1/search", false, 405},
 		{"GET", "/api/v1/public/collections/1/rss", true, 200},
 		{"GET", "/api/v1/users/5", true, 200},
-		{"GET", "/api/v1/links", true, 200},
+		{"GET", "/api/v1/links", false, 401},
+		// Its own route, not /api/v1/links/{id}.
+		{"GET", "/api/v1/links/archive", false, 405},
 		{"GET", "/dashboard", true, 200},
 		{"GET", "/api/v1/tags/merge", false, 405},
 		{"PATCH", "/api/v1/tokens", false, 405},

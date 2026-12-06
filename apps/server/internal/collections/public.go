@@ -10,12 +10,14 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/hankeybannister/linkvault/apps/server/internal/api"
 	"github.com/hankeybannister/linkvault/apps/server/internal/httpx"
 	"github.com/hankeybannister/linkvault/apps/server/internal/js"
+	"github.com/hankeybannister/linkvault/apps/server/internal/models"
 )
 
 type publicCollection struct {
-	Collection
+	models.Collection
 	Members []memberWithUser `json:"members"`
 	Count   linkCount        `json:"_count"`
 }
@@ -24,11 +26,11 @@ type publicCollection struct {
 // members, for anyone.
 func (h *Handler) publicCollection(w http.ResponseWriter, r *http.Request) {
 	id := js.Number(r.PathValue("id"))
-	if !prismaRange(id) {
+	if !api.PrismaRange(id) {
 		httpx.ServerError(w, r, errors.New("collection id is not a 32-bit integer"))
 		return
 	}
-	if !prismaInt(id) {
+	if !api.PrismaInt(id) {
 		httpx.Response(w, http.StatusBadRequest, "Collection not found.")
 		return
 	}
@@ -36,8 +38,8 @@ func (h *Handler) publicCollection(w http.ResponseWriter, r *http.Request) {
 
 	var c publicCollection
 	err := h.Pool.QueryRow(ctx, `
-		SELECT `+collectionColumns+`, (SELECT count(*) FROM "Link" l WHERE l."collectionId" = c.id)
-		FROM "Collection" c WHERE c.id = $1 AND c."isPublic"`, int(id)).Scan(append(c.dest(), &c.Count.Links)...)
+		SELECT `+models.CollectionColumns+`, (SELECT count(*) FROM "Link" l WHERE l."collectionId" = c.id)
+		FROM "Collection" c WHERE c.id = $1 AND c."isPublic"`, int(id)).Scan(append(c.Dest(), &c.Count.Links)...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		httpx.Response(w, http.StatusBadRequest, "Collection not found.")
 		return
@@ -63,15 +65,15 @@ func (h *Handler) publicLink(w http.ResponseWriter, r *http.Request) {
 		httpx.Response(w, http.StatusUnauthorized, "Please choose a valid link.")
 		return
 	}
-	if !prismaRange(id) {
+	if !api.PrismaRange(id) {
 		httpx.ServerError(w, r, errors.New("link id is not a 32-bit integer"))
 		return
 	}
-	if !prismaInt(id) {
+	if !api.PrismaInt(id) {
 		httpx.Response(w, http.StatusOK, nil)
 		return
 	}
-	links, err := loadLinks(r.Context(), h.Pool, linkQuery{where: `l.id = $1 AND c."isPublic"`, args: []any{int(id)}, withText: true})
+	links, err := models.LoadLinks(r.Context(), h.Pool, models.LinkQuery{Where: `l.id = $1 AND c."isPublic"`, Args: []any{int(id)}, WithText: true})
 	if err != nil {
 		httpx.ServerError(w, r, err)
 		return
@@ -84,23 +86,23 @@ func (h *Handler) publicLink(w http.ResponseWriter, r *http.Request) {
 }
 
 type countedTag struct {
-	Tag
+	models.Tag
 	Count linkCount `json:"_count"`
 }
 
 // publicTags is getTags for a public collection: the tags of its links by
 // name, each with its number of links.
 func (h *Handler) publicTags(w http.ResponseWriter, r *http.Request) {
-	id := queryNumber(r, "collectionId")
+	id := api.QueryNumber(r, "collectionId")
 	if id != id || id == 0 {
 		httpx.Response(w, http.StatusBadRequest, "Please choose a valid collection.")
 		return
 	}
-	if !prismaRange(id) {
+	if !api.PrismaRange(id) {
 		httpx.ServerError(w, r, errors.New("collection id is not a 32-bit integer"))
 		return
 	}
-	if !prismaInt(id) {
+	if !api.PrismaInt(id) {
 		httpx.Response(w, http.StatusNotFound, "Collection not found.")
 		return
 	}
@@ -117,11 +119,11 @@ func (h *Handler) publicTags(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	sql := `SELECT ` + tagColumns + `, (SELECT count(*) FROM "_LinkToTag" c WHERE c."B" = t.id)
+	sql := `SELECT ` + models.TagColumns + `, (SELECT count(*) FROM "_LinkToTag" c WHERE c."B" = t.id)
 		FROM "Tag" t
 		WHERE EXISTS (SELECT 1 FROM "_LinkToTag" lt JOIN "Link" l ON l.id = lt."A" WHERE lt."B" = t.id AND l."collectionId" = $1)`
 	args := []any{collectionID}
-	raw, _ := queryString(r, "search")
+	raw, _ := api.QueryString(r, "search")
 	if search := normalizeSearch(raw); search != "" {
 		like := "LIKE"
 		// getTags searches case-insensitively when DATABASE_URL says postgresql.
@@ -139,7 +141,7 @@ func (h *Handler) publicTags(w http.ResponseWriter, r *http.Request) {
 	}
 	tags, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (countedTag, error) {
 		var t countedTag
-		err := row.Scan(append(t.dest(), &t.Count.Links)...)
+		err := row.Scan(append(t.Dest(), &t.Count.Links)...)
 		return t, err
 	})
 	if err != nil {

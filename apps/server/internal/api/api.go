@@ -19,6 +19,7 @@ import (
 	"github.com/hankeybannister/linkvault/apps/server/internal/config"
 	"github.com/hankeybannister/linkvault/apps/server/internal/httpx"
 	"github.com/hankeybannister/linkvault/apps/server/internal/nextauth"
+	"github.com/hankeybannister/linkvault/apps/server/internal/storage"
 )
 
 // Deps are the dependencies handlers share.
@@ -28,6 +29,7 @@ type Deps struct {
 	Credentials *auth.Credentials // passwords and emailed codes; Mailer is nil without email
 	Config      *config.Config
 	Analytics   *analytics.Client // nil unless PostHog is configured
+	Storage     storage.Storage   // preserved files: local folder or S3
 	Now         func() time.Time
 }
 

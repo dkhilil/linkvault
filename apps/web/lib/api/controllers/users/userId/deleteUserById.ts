@@ -2,7 +2,6 @@ import { prisma } from "@linkwarden/prisma";
 import checkPassword from "@/lib/api/checkPassword";
 import { removeFolder, removeFile } from "@linkwarden/filesystem";
 import { DeleteUserBody } from "@linkwarden/types/global";
-import { meiliClient } from "@linkwarden/lib/meilisearchClient";
 
 export default async function deleteUserById(
   userId: number,
@@ -59,15 +58,6 @@ export default async function deleteUserById(
   await prisma
     .$transaction(
       async (prisma) => {
-        const links = await prisma.link.findMany({
-          where: { collection: { ownerId: queryId } },
-          select: { id: true },
-        });
-
-        const linkIds = links.map((link) => link.id);
-
-        await meiliClient?.index("links").deleteDocuments(linkIds);
-
         const collections = await prisma.collection.findMany({
           where: { ownerId: queryId },
         });

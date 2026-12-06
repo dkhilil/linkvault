@@ -6,8 +6,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"os"
-	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -17,6 +15,7 @@ import (
 
 	"github.com/hankeybannister/linkvault/apps/server/internal/api"
 	"github.com/hankeybannister/linkvault/apps/server/internal/httpx"
+	"github.com/hankeybannister/linkvault/apps/server/internal/models"
 	"github.com/hankeybannister/linkvault/apps/server/internal/validate"
 )
 
@@ -35,16 +34,8 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	api.Handle(mux, "/api/v1/public/links/{id}", api.Methods{"GET": h.publicLink})
 }
 
-// createFolder is packages/filesystem's createFolder; S3 needs no folders.
-func (h *Handler) createFolder(path string) error {
-	if h.Config.StorageDir == "" {
-		return nil
-	}
-	return os.MkdirAll(filepath.Join(h.Config.StorageDir, path), 0o755)
-}
-
 type listedCollection struct {
-	Collection
+	models.Collection
 	Parent  *collectionRef   `json:"parent"`
 	Members []memberWithUser `json:"members"`
 	Count   linkCount        `json:"_count"`
@@ -71,7 +62,7 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	}
 
 	rows, err := h.Pool.Query(ctx, `
-		SELECT `+collectionColumns+`, p.id, p.name, (SELECT count(*) FROM "Link" l WHERE l."collectionId" = c.id)
+		SELECT `+models.CollectionColumns+`, p.id, p.name, (SELECT count(*) FROM "Link" l WHERE l."collectionId" = c.id)
 		FROM "Collection" c LEFT JOIN "Collection" p ON p.id = c."parentId"
 		WHERE c."ownerId" = $1 OR EXISTS (
 			SELECT 1 FROM "UsersAndCollections" m WHERE m."collectionId" = c.id AND m."userId" = $1)`, user.ID)
@@ -83,7 +74,7 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 		var c listedCollection
 		var parentID *int
 		var parentName *string
-		err := row.Scan(append(c.dest(), &parentID, &parentName, &c.Count.Links)...)
+		err := row.Scan(append(c.Dest(), &parentID, &parentName, &c.Count.Links)...)
 		if parentID != nil {
 			c.Parent = &collectionRef{ID: *parentID, Name: *parentName}
 		}
@@ -140,7 +131,7 @@ var postCollectionSchema = validate.Object(
 )
 
 type createdCollection struct {
-	Collection
+	models.Collection
 	Count   linkCount        `json:"_count"`
 	Members []memberWithUser `json:"members"`
 }
@@ -171,7 +162,7 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 	rootOwnerID := user.ID
 	var parentID *int
 	if p, ok := fields["parentId"].(float64); ok && p != 0 {
-		if !prismaInt(p) {
+		if !api.PrismaInt(p) {
 			httpx.ServerError(w, r, errors.New("parentId out of range"))
 			return
 		}
@@ -218,7 +209,7 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 			placeholders[i] = "$" + strconv.Itoa(i+1)
 		}
 		err := tx.QueryRow(ctx, `INSERT INTO "Collection" AS c (`+strings.Join(columns, ", ")+`)
-			VALUES (`+strings.Join(placeholders, ", ")+`) RETURNING `+collectionColumns, args...).Scan(created.dest()...)
+			VALUES (`+strings.Join(placeholders, ", ")+`) RETURNING `+models.CollectionColumns, args...).Scan(created.Dest()...)
 		if err != nil {
 			return err
 		}
@@ -245,7 +236,7 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 	}
 
 	for _, path := range []string{"archives/" + strconv.Itoa(created.ID), "archives/preview/" + strconv.Itoa(created.ID)} {
-		if err := h.createFolder(path); err != nil {
+		if err := h.Storage.CreateFolder(r.Context(), path); err != nil {
 			httpx.ServerError(w, r, err)
 			return
 		}

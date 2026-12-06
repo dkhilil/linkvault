@@ -12,6 +12,7 @@ import (
 
 	"github.com/hankeybannister/linkvault/apps/server/internal/api"
 	"github.com/hankeybannister/linkvault/apps/server/internal/httpx"
+	"github.com/hankeybannister/linkvault/apps/server/internal/models"
 	"github.com/hankeybannister/linkvault/apps/server/internal/validate"
 )
 
@@ -34,7 +35,7 @@ func (h *Handler) dashboardV1(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
 	order := "l.id DESC"
-	switch queryNumber(r, "sort") {
+	switch api.QueryNumber(r, "sort") {
 	case sortDateOldestFirst:
 		order = "l.id ASC"
 	case sortNameAZ:
@@ -48,16 +49,16 @@ func (h *Handler) dashboardV1(w http.ResponseWriter, r *http.Request) {
 		httpx.ServerError(w, r, err)
 		return
 	}
-	query := linkQuery{args: []any{ids.Accessible, user.ID}, orderBy: order, limit: 10, withText: true, pinnedBy: user.ID}
+	query := models.LinkQuery{Args: []any{ids.Accessible, user.ID}, OrderBy: order, Limit: 10, WithText: true, PinnedBy: user.ID}
 	pinnedQuery := query
-	pinnedQuery.where = `l."collectionId" = ANY($1) AND ` + pinnedByUser
-	pinned, err := loadLinks(ctx, h.Pool, pinnedQuery)
+	pinnedQuery.Where = `l."collectionId" = ANY($1) AND ` + pinnedByUser
+	pinned, err := models.LoadLinks(ctx, h.Pool, pinnedQuery)
 	if err != nil {
 		httpx.ServerError(w, r, err)
 		return
 	}
-	query.where, query.args = `l."collectionId" = ANY($1)`, []any{ids.Accessible}
-	recent, err := loadLinks(ctx, h.Pool, query)
+	query.Where, query.Args = `l."collectionId" = ANY($1)`, []any{ids.Accessible}
+	recent, err := models.LoadLinks(ctx, h.Pool, query)
 	if err != nil {
 		httpx.ServerError(w, r, err)
 		return
@@ -66,8 +67,8 @@ func (h *Handler) dashboardV1(w http.ResponseWriter, r *http.Request) {
 }
 
 // newestFirst merges link lists, each link once, newest (highest id) first.
-func newestFirst(lists ...[]Link) []Link {
-	merged := []Link{}
+func newestFirst(lists ...[]models.Link) []models.Link {
+	merged := []models.Link{}
 	seen := map[int]bool{}
 	for _, list := range lists {
 		for _, l := range list {
@@ -82,10 +83,10 @@ func newestFirst(lists ...[]Link) []Link {
 }
 
 type dashboardData struct {
-	Links               []Link          `json:"links"`
-	CollectionLinks     *map[int][]Link `json:"collectionLinks,omitempty"`
-	NumberOfPinnedLinks int             `json:"numberOfPinnedLinks"`
-	NumberOfTags        int             `json:"numberOfTags"`
+	Links               []models.Link          `json:"links"`
+	CollectionLinks     *map[int][]models.Link `json:"collectionLinks,omitempty"`
+	NumberOfPinnedLinks int                    `json:"numberOfPinnedLinks"`
+	NumberOfTags        int                    `json:"numberOfTags"`
 }
 
 type dashboardResponse struct {
@@ -159,32 +160,32 @@ func dashboardV2Data(ctx context.Context, q api.Querier, userID int) (dashboardD
 		return data, err
 	}
 
-	data.Links = []Link{}
+	data.Links = []models.Link{}
 	if !viewPinned && !viewRecent && len(collectionIDs) == 0 {
 		return data, nil
 	}
 
-	query := linkQuery{orderBy: "l.id DESC", limit: 16, pinnedBy: userID}
-	var pinned, recent []Link
+	query := models.LinkQuery{OrderBy: "l.id DESC", Limit: 16, PinnedBy: userID}
+	var pinned, recent []models.Link
 	if viewPinned {
-		query.where, query.args = `l."collectionId" = ANY($1) AND `+pinnedByUser, []any{ids.Accessible, userID}
-		if pinned, err = loadLinks(ctx, q, query); err != nil {
+		query.Where, query.Args = `l."collectionId" = ANY($1) AND `+pinnedByUser, []any{ids.Accessible, userID}
+		if pinned, err = models.LoadLinks(ctx, q, query); err != nil {
 			return data, err
 		}
 	}
 	if viewRecent {
-		query.where, query.args = `l."collectionId" = ANY($1)`, []any{ids.Accessible}
-		if recent, err = loadLinks(ctx, q, query); err != nil {
+		query.Where, query.Args = `l."collectionId" = ANY($1)`, []any{ids.Accessible}
+		if recent, err = models.LoadLinks(ctx, q, query); err != nil {
 			return data, err
 		}
 	}
-	collectionLinks := map[int][]Link{}
+	collectionLinks := map[int][]models.Link{}
 	data.CollectionLinks = &collectionLinks
 	for _, id := range collectionIDs {
-		links := []Link{}
+		links := []models.Link{}
 		if slices.Contains(ids.Accessible, id) {
-			query.where, query.args = `l."collectionId" = $1`, []any{id}
-			if links, err = loadLinks(ctx, q, query); err != nil {
+			query.Where, query.Args = `l."collectionId" = $1`, []any{id}
+			if links, err = models.LoadLinks(ctx, q, query); err != nil {
 				return data, err
 			}
 		}
@@ -233,12 +234,12 @@ func (h *Handler) updateLayout(w http.ResponseWriter, r *http.Request) {
 	var requested []int
 	for _, s := range sections {
 		if id, ok := s.(map[string]any)["collectionId"].(float64); ok {
-			if !prismaRange(id) {
+			if !api.PrismaRange(id) {
 				httpx.ServerError(w, r, errInvalidSection)
 				return
 			}
 			// A fraction matches no collection, so its section is dropped.
-			if prismaInt(id) {
+			if api.PrismaInt(id) {
 				requested = append(requested, int(id))
 			}
 		}
@@ -268,7 +269,7 @@ func (h *Handler) updateLayout(w http.ResponseWriter, r *http.Request) {
 		fields := s.(map[string]any)
 		var collectionID *int
 		if id, _ := fields["collectionId"].(float64); id != 0 {
-			if !prismaInt(id) || !slices.Contains(reachable, int(id)) {
+			if !api.PrismaInt(id) || !slices.Contains(reachable, int(id)) {
 				continue
 			}
 			n := int(id)
@@ -279,7 +280,7 @@ func (h *Handler) updateLayout(w http.ResponseWriter, r *http.Request) {
 		}
 		// Prisma drops the fraction of an order.
 		order, ok := fields["order"].(float64)
-		if !ok || !prismaRange(order) {
+		if !ok || !api.PrismaRange(order) {
 			httpx.ServerError(w, r, errInvalidSection)
 			return
 		}

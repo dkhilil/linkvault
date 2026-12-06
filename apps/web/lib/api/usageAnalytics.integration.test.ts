@@ -44,7 +44,6 @@ const COOKIE = "next-auth.session-token";
 const IOS_USER_AGENT = "Linkwarden/42 CFNetwork/3826.500.111 Darwin/25.0.0";
 
 let prisma: typeof import("@linkwarden/prisma").prisma;
-let linksRoute: typeof import("@/pages/api/v1/links").default;
 let preferenceRoute: typeof import("@/pages/api/v1/users/[id]/preference").default;
 let migrationRoute: typeof import("@/pages/api/v1/migration").default;
 let archivesRoute: typeof import("@/pages/api/v1/archives").default;
@@ -156,7 +155,6 @@ describe.skipIf(!process.env.DATABASE_URL)(
       vi.stubEnv("POSTHOG_HOST", "https://eu.i.posthog.com");
 
       prisma = (await import("@linkwarden/prisma")).prisma;
-      linksRoute = (await import("@/pages/api/v1/links")).default;
       preferenceRoute = (await import("@/pages/api/v1/users/[id]/preference"))
         .default;
       migrationRoute = (await import("@/pages/api/v1/migration")).default;
@@ -310,91 +308,6 @@ describe.skipIf(!process.env.DATABASE_URL)(
       });
     });
 
-    describe("POST /api/v1/links", () => {
-      it("records the link type, but not the link", async () => {
-        const user = await createUser();
-
-        const created = await call(linksRoute, {
-          ...(await signedIn(user.id)),
-          method: "POST",
-          body: {
-            // A private address, so the route doesn't fetch it
-            url: "http://127.0.0.1:9/private-bookmark",
-            name: "My private bookmark",
-            description: "A note about it",
-            tags: [{ name: "secret-tag" }],
-          },
-        });
-        expect(created.status).toBe(200);
-
-        expect(events()).toEqual([
-          {
-            distinctId: String(user.id),
-            event: "link_created",
-            properties: { type: "url", platform: "web" },
-          },
-        ]);
-        expectNoUserContent(
-          "private-bookmark",
-          "My private bookmark",
-          "A note about it",
-          "secret-tag"
-        );
-      });
-
-      it("records which app the link was added from", async () => {
-        const user = await createUser();
-
-        const created = await call(linksRoute, {
-          ...(await signedInOnPhone(user.id)),
-          method: "POST",
-          body: { url: "http://127.0.0.1:9/from-phone" },
-        });
-        expect(created.status).toBe(200);
-
-        expect(events()[0].properties).toEqual({
-          type: "url",
-          platform: "mobile",
-        });
-      });
-
-      it("records nothing for a user who turned usage analytics off", async () => {
-        const user = await createUser(false);
-
-        const created = await call(linksRoute, {
-          ...(await signedIn(user.id)),
-          method: "POST",
-          body: { url: "http://127.0.0.1:9/opted-out" },
-        });
-        expect(created.status).toBe(200);
-
-        expect(capture).not.toHaveBeenCalled();
-      });
-
-      it("records nothing when the link couldn't be added", async () => {
-        const user = await createUser();
-
-        const rejected = await call(linksRoute, {
-          ...(await signedIn(user.id)),
-          method: "POST",
-          body: { url: "not a url" },
-        });
-        expect(rejected.status).toBe(400);
-
-        expect(capture).not.toHaveBeenCalled();
-      });
-
-      it("records nothing for a request that isn't signed in", async () => {
-        const rejected = await call(linksRoute, {
-          method: "POST",
-          body: { url: "http://127.0.0.1:9/anonymous" },
-        });
-        expect(rejected.status).toBe(401);
-
-        expect(capture).not.toHaveBeenCalled();
-      });
-    });
-
     describe("POST /api/v1/migration", () => {
       const importRequest = (body: unknown) =>
         Readable.from([Buffer.from(JSON.stringify(body))]);
@@ -460,14 +373,6 @@ describe.skipIf(!process.env.DATABASE_URL)(
           (await prisma.user.findUnique({ where: { id: user.id } }))
             ?.shareUsageAnalytics
         ).toBe(false);
-
-        // Links added from now on aren't counted
-        await call(linksRoute, {
-          ...session,
-          method: "POST",
-          body: { url: "http://127.0.0.1:9/after-opt-out" },
-        });
-        expect(capture).not.toHaveBeenCalled();
 
         const on = await call(preferenceRoute, {
           ...session,

@@ -29,6 +29,7 @@ import (
 	"github.com/hankeybannister/linkvault/apps/server/internal/config"
 	"github.com/hankeybannister/linkvault/apps/server/internal/db"
 	"github.com/hankeybannister/linkvault/apps/server/internal/nextauth"
+	"github.com/hankeybannister/linkvault/apps/server/internal/storage"
 )
 
 const (
@@ -75,7 +76,9 @@ func New(t testing.TB) *Env {
 		t.Fatal(err)
 	}
 	authURL, _ := url.Parse("http://127.0.0.1:3000/api/v1/auth")
-	cfg := &config.Config{Secret: Secret, AuthURL: authURL, AdminID: 1, PaginationTake: 50, Version: "v0.0.0-test"}
+	files := t.TempDir()
+	cfg := &config.Config{Secret: Secret, AuthURL: authURL, AdminID: 1, PaginationTake: 50, Version: "v0.0.0-test",
+		Storage: config.StorageConfig{Dir: files}}
 	store := auth.NewStore(p)
 	tokens := &auth.Tokens{Codec: codec, Store: store, Now: time.Now}
 	return &Env{
@@ -85,6 +88,7 @@ func New(t testing.TB) *Env {
 			Tokens:      tokens,
 			Credentials: &auth.Credentials{Store: store, Secret: Secret, Now: time.Now},
 			Config:      cfg,
+			Storage:     storage.Local{Root: files},
 			Now:         time.Now,
 		},
 		Codec: codec,

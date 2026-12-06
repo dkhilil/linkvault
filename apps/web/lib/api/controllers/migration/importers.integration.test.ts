@@ -15,7 +15,6 @@ let importFromLinkwarden: typeof import("./importFromLinkwarden").default;
 let importFromWallabag: typeof import("./importFromWallabag").default;
 let importFromOmnivore: typeof import("./importFromOmnivore").default;
 let importFromPocket: typeof import("./importFromPocket").default;
-let searchLinks: typeof import("../search/searchLinks").default;
 
 const COLLECTION_ORDER_STEP = 65536;
 
@@ -33,7 +32,6 @@ const ensureTestEnv = async () => {
   vi.stubEnv("NODE_ENV", "test");
   process.env.STORAGE_FOLDER = process.env.STORAGE_FOLDER || "data-test";
 
-  delete process.env.MEILI_HOST;
   delete process.env.SPACES_ENDPOINT;
   delete process.env.SPACES_REGION;
   delete process.env.SPACES_KEY;
@@ -87,14 +85,24 @@ const shownTime = (link: { importDate: Date | null; createdAt: Date }) =>
 
 const daysAgo = (days: number) => new Date(Date.now() - days * 86400000);
 
-// The urls a list of links shows, top to bottom
-const listedUrls = async (userId: number, query: LinkRequestQuery) => {
-  const { data } = await searchLinks({ query, userId });
-
-  // Only a Meilisearch search answers with a bare array
-  if (!("links" in data)) throw new Error("Expected a list of links");
-
-  return data.links.map((link) => link.url);
+// The urls a list of links shows, top to bottom, in the orders of the link
+// lists (GET /api/v1/search, served by the Go server): by id, or by custom
+// order within one collection
+const listedUrls = async (
+  userId: number,
+  { sort, collectionId }: Pick<LinkRequestQuery, "sort" | "collectionId">
+) => {
+  const orderBy =
+    sort === Sort.DateOldestFirst
+      ? [{ id: "asc" as const }]
+      : sort === Sort.Custom && collectionId
+        ? [{ collectionOrder: "desc" as const }, { id: "desc" as const }]
+        : [{ id: "desc" as const }];
+  const links = await prisma.link.findMany({
+    where: { createdById: userId, collectionId },
+    orderBy,
+  });
+  return links.map((link) => link.url);
 };
 
 beforeAll(async () => {
@@ -110,7 +118,6 @@ beforeAll(async () => {
   importFromWallabag = (await import("./importFromWallabag")).default;
   importFromOmnivore = (await import("./importFromOmnivore")).default;
   importFromPocket = (await import("./importFromPocket")).default;
-  searchLinks = (await import("../search/searchLinks")).default;
 
   await prisma.$connect();
 });

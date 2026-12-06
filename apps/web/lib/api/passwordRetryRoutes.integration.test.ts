@@ -24,10 +24,6 @@ vi.mock("@linkwarden/filesystem", () => ({
   removeFolder: vi.fn(),
 }));
 
-vi.mock("@linkwarden/lib/meilisearchClient", () => ({
-  meiliClient: null,
-}));
-
 vi.mock("@linkwarden/lib/transporter", () => ({
   default: { sendMail: vi.fn() },
 }));

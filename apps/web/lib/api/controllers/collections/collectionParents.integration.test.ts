@@ -9,17 +9,11 @@ import {
 } from "vitest";
 
 // Runs against a real database (DATABASE_URL), since what matters here is how
-// many queries a walk over parent links runs. Storage and search are mocked.
-
-const { deleteDocuments } = vi.hoisted(() => ({ deleteDocuments: vi.fn() }));
+// many queries a walk over parent links runs. Storage is mocked.
 
 vi.mock("@linkwarden/filesystem", () => ({
   createFolder: vi.fn(),
   removeFolder: vi.fn(),
-}));
-
-vi.mock("@linkwarden/lib/meilisearchClient", () => ({
-  meiliClient: { index: () => ({ deleteDocuments }) },
 }));
 
 let prisma: typeof import("@linkwarden/prisma").prisma;
@@ -107,7 +101,7 @@ describe.skipIf(!process.env.DATABASE_URL)(
     // A failure queued with mockRejectedValueOnce that a test never reached
     // would otherwise fail the next delete
     afterEach(() => {
-      deleteDocuments.mockReset();
+      vi.restoreAllMocks();
     });
 
     afterAll(async () => {
@@ -364,7 +358,6 @@ describe.skipIf(!process.env.DATABASE_URL)(
         const linkY = await addLink(y.id, owner.id);
         await setParent(x.id, y.id);
         await setParent(y.id, x.id);
-        deleteDocuments.mockClear();
 
         const deleted = await settles(deleteCollection(owner.id, x.id));
 
@@ -372,10 +365,11 @@ describe.skipIf(!process.env.DATABASE_URL)(
         expect(
           await prisma.collection.count({ where: { id: { in: [x.id, y.id] } } })
         ).toBe(0);
-        // Both sets of links leave the search index, not only the database
-        expect(deleteDocuments.mock.calls.flat(2).sort()).toEqual(
-          [linkX.id, linkY.id].sort()
-        );
+        expect(
+          await prisma.link.count({
+            where: { id: { in: [linkX.id, linkY.id] } },
+          })
+        ).toBe(0);
       });
 
       it("deletes a collection that is its own parent", async () => {
@@ -400,7 +394,6 @@ describe.skipIf(!process.env.DATABASE_URL)(
           [x, y, z, branch].map((c) => addLink(c.id, owner.id))
         );
         await setParent(x.id, z.id);
-        deleteDocuments.mockClear();
 
         const deleted = await settles(deleteCollection(owner.id, y.id));
 
@@ -410,9 +403,11 @@ describe.skipIf(!process.env.DATABASE_URL)(
             where: { id: { in: [x.id, y.id, z.id, branch.id] } },
           })
         ).toBe(0);
-        expect(deleteDocuments.mock.calls.flat(2).sort()).toEqual(
-          links.map((link) => link.id).sort()
-        );
+        expect(
+          await prisma.link.count({
+            where: { id: { in: links.map((link) => link.id) } },
+          })
+        ).toBe(0);
       });
 
       it("deletes a collection below a cycle and leaves the cycle alone", async () => {
@@ -572,10 +567,12 @@ describe.skipIf(!process.env.DATABASE_URL)(
         await addLink(y.id, owner.id);
         await setParent(x.id, y.id);
         await setParent(y.id, x.id);
-        deleteDocuments.mockRejectedValueOnce(new Error("Search is down"));
+        vi.spyOn(prisma.link, "deleteMany").mockRejectedValueOnce(
+          new Error("Database is down")
+        );
 
         await expect(settles(deleteCollection(owner.id, x.id))).rejects.toThrow(
-          "Search is down"
+          "Database is down"
         );
 
         // x was detached before the failure, so it's at the top level with y
@@ -689,10 +686,12 @@ describe.skipIf(!process.env.DATABASE_URL)(
         const owner = await createUser("tree-delete-fails");
         const a = await create(owner.id);
         const b = await create(owner.id, a.id);
-        deleteDocuments.mockRejectedValueOnce(new Error("Search is down"));
+        vi.spyOn(prisma.link, "deleteMany").mockRejectedValueOnce(
+          new Error("Database is down")
+        );
 
         await expect(settles(deleteCollection(owner.id, b.id))).rejects.toThrow(
-          "Search is down"
+          "Database is down"
         );
         expect(await parentOf(b.id)).toBe(a.id);
       });

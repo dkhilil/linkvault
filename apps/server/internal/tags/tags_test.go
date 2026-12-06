@@ -296,7 +296,7 @@ func TestUpdateTag(t *testing.T) {
 	if tag := r.Response().(map[string]any); r.Code != 200 || tag["name"] != "Renamed" || tag["_count"].(map[string]any)["links"] != float64(2) {
 		t.Errorf("rename: %d %s", r.Code, r.Body)
 	}
-	eq(t, "reindexed links", f.indexVersions(), []any{nil, nil, 1})
+	eq(t, "reindexed links", f.indexVersions(), []any{2, 2, 1})
 }
 
 func TestDeleteTag(t *testing.T) {
@@ -316,7 +316,7 @@ func TestDeleteTag(t *testing.T) {
 	if _, has := tag["_count"]; has {
 		t.Errorf("deleted tag has _count: %v", tag)
 	}
-	eq(t, "reindexed links", f.indexVersions(), []any{nil, 1, 1})
+	eq(t, "reindexed links", f.indexVersions(), []any{2, 1, 1})
 	if r := e.Request("DELETE", fmt.Sprint("/api/v1/tags/", alpha), nil, f.owner.Token); r.Code != 401 {
 		t.Errorf("again: %d", r.Code)
 	}
@@ -351,7 +351,7 @@ func TestBulkDeleteTags(t *testing.T) {
 	if r.Code != 200 || r.Response() != float64(1) {
 		t.Errorf("delete: %d %s", r.Code, r.Body)
 	}
-	eq(t, "reindexed links", f.indexVersions(), []any{nil, 1, 1})
+	eq(t, "reindexed links", f.indexVersions(), []any{2, 1, 1})
 	if r := e.Request("DELETE", "/api/v1/tags", `{"tagIds":[3000000000]}`, f.owner.Token); r.Code != 500 {
 		t.Errorf("out of range: %d", r.Code)
 	}
@@ -382,7 +382,7 @@ func TestMergeTags(t *testing.T) {
 	if _, has := tag["_count"]; has {
 		t.Errorf("merged tag has _count: %v", tag)
 	}
-	eq(t, "reindexed links", f.indexVersions(), []any{nil, nil, 1})
+	eq(t, "reindexed links", f.indexVersions(), []any{2, 2, 1})
 	got := e.Request("GET", fmt.Sprintf("/api/v1/tags/%v", tag["id"]), nil, f.owner.Token).Response().(map[string]any)
 	if got["_count"].(map[string]any)["links"] != float64(2) {
 		t.Errorf("merged tag = %v", got)

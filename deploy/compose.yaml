@@ -17,28 +17,18 @@ services:
       timeout: 5s
       retries: 20
 
-  meilisearch:
-    image: getmeili/meilisearch:v1.13.3
-    env_file: ../.env
-    restart: unless-stopped
-    volumes:
-      - ../meili_data:/meili_data
-
   linkvault:
     build: ..
     image: linkvault:latest
     env_file: ../.env
     environment:
       - DATABASE_URL=postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/postgres
-      - MEILI_HOST=http://meilisearch:7700
     restart: unless-stopped
     volumes:
       - ../data:/data/data
     depends_on:
       postgres:
         condition: service_healthy
-      meilisearch:
-        condition: service_started
 
   caddy:
     image: caddy:2-alpine

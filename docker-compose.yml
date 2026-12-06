@@ -17,11 +17,3 @@ services:
       - ./data:/data/data
     depends_on:
       - postgres
-      - meilisearch
-  meilisearch:
-    image: getmeili/meilisearch:v1.13.3
-    restart: always
-    env_file:
-      - .env
-    volumes:
-      - ./meili_data:/meili_data

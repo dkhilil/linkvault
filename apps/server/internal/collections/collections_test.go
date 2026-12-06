@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/hankeybannister/linkvault/apps/server/internal/api/apitest"
+	"github.com/hankeybannister/linkvault/apps/server/internal/storage"
 	"github.com/hankeybannister/linkvault/apps/server/internal/validate/zodtest"
 )
 
@@ -45,11 +46,11 @@ type env struct {
 }
 
 func newEnv(t *testing.T) env {
-	storage := t.TempDir()
+	dir := t.TempDir()
 	e := apitest.New(t)
-	e.Deps.Config.StorageDir = storage
+	e.Deps.Storage = storage.Local{Root: dir}
 	(&Handler{Deps: e.Deps}).Register(e.Mux)
-	return env{e, storage}
+	return env{e, dir}
 }
 
 func (e env) collection(ownerID int, parentID *int, public bool) int {

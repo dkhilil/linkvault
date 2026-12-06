@@ -3,7 +3,6 @@ import getPermission from "@/lib/api/getPermission";
 import getCollectionAncestorIds from "@/lib/api/getCollectionAncestorIds";
 import { UsersAndCollections } from "@linkwarden/prisma/client";
 import { removeFolder } from "@linkwarden/filesystem";
-import { meiliClient } from "@linkwarden/lib/meilisearchClient";
 
 export default async function deleteCollection(
   userId: number,
@@ -39,15 +38,6 @@ export default async function deleteCollection(
       removeFromOrders(userId, collectionId),
       updateDashboardSectionLayout(userId, collectionId),
     ]);
-
-    await prisma.link.updateMany({
-      where: {
-        collectionId,
-      },
-      data: {
-        indexVersion: null,
-      },
-    });
 
     return { response: deletedUsersAndCollectionsRelation, status: 200 };
   } else if (collectionIsAccessible?.ownerId !== userId) {
@@ -88,19 +78,6 @@ export default async function deleteCollection(
       removeFromOrders(userId, collectionId),
       updateDashboardSectionLayout(userId, collectionId),
     ]);
-
-    const links = await prisma.link.findMany({
-      where: {
-        collectionId: collectionId,
-      },
-      select: {
-        id: true,
-      },
-    });
-
-    const linkIds = links.map((link) => link.id);
-
-    await meiliClient?.index("links").deleteDocuments(linkIds);
 
     await prisma.link.deleteMany({
       where: {
@@ -144,19 +121,6 @@ async function deleteSubCollections(
         },
       },
     });
-
-    const links = await prisma.link.findMany({
-      where: {
-        collectionId: subCollection.id,
-      },
-      select: {
-        id: true,
-      },
-    });
-
-    const linkIds = links.map((link) => link.id);
-
-    await meiliClient?.index("links").deleteDocuments(linkIds);
 
     await prisma.link.deleteMany({
       where: {

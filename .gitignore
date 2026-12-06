@@ -49,9 +49,6 @@ certificates
 
 # generated files and folders
 /data
-/data.ms
-meilisearch
-meili_data
 .idea
 prisma/dev.db
 .turbo

@@ -31,11 +31,8 @@ type Config struct {
 	// Number(PAGINATION_TAKE_COUNT) || 50.
 	PaginationTake int
 
-	// StorageDir is packages/filesystem's local storage folder, STORAGE_FOLDER
-	// (default "data") relative to the repository root, which is this
-	// server's working directory. Empty when files go to S3 (all four
-	// SPACES_* variables set), which needs no folders.
-	StorageDir string
+	// Storage is where preserved files are kept (packages/filesystem).
+	Storage StorageConfig
 
 	// Email is enabled when both are set (EMAIL_SERVER is a nodemailer-style smtp(s):// URL).
 	EmailFrom   string
@@ -48,6 +45,34 @@ type Config struct {
 	Version string
 
 	Public PublicSettings
+}
+
+// StorageConfig is a local folder, or an S3-compatible bucket when all four
+// of SPACES_ENDPOINT, SPACES_REGION, SPACES_KEY and SPACES_SECRET are set.
+type StorageConfig struct {
+	// Dir is STORAGE_FOLDER (default "data") relative to the repository
+	// root, which is this server's working directory.
+	Dir string
+	S3  *S3Config
+}
+
+type S3Config struct {
+	Endpoint, Region, Key, Secret string
+	Bucket                        string // SPACES_BUCKET_NAME
+	ForcePathStyle                bool   // SPACES_FORCE_PATH_STYLE=true
+}
+
+func loadStorage() StorageConfig {
+	s := StorageConfig{Dir: env("STORAGE_FOLDER", "data")}
+	endpoint, region, key, secret := os.Getenv("SPACES_ENDPOINT"), os.Getenv("SPACES_REGION"), os.Getenv("SPACES_KEY"), os.Getenv("SPACES_SECRET")
+	if endpoint != "" && region != "" && key != "" && secret != "" {
+		s.S3 = &S3Config{
+			Endpoint: endpoint, Region: region, Key: key, Secret: secret,
+			Bucket:         os.Getenv("SPACES_BUCKET_NAME"),
+			ForcePathStyle: os.Getenv("SPACES_FORCE_PATH_STYLE") == "true",
+		}
+	}
+	return s
 }
 
 // PublicSettings are the settings the web app and the mobile apps read from
@@ -85,14 +110,11 @@ func Load() (*Config, error) {
 		TemplatesDir: filepath.Join(webDir, "templates"),
 		Public:       LoadPublic(os.Getenv),
 		AdminID:      js.Number(env("NEXT_PUBLIC_ADMIN", "1")),
-		StorageDir:   env("STORAGE_FOLDER", "data"),
+		Storage:      loadStorage(),
 	}
 	c.PaginationTake = 50
 	if n := jsNumber(os.Getenv("PAGINATION_TAKE_COUNT")); n != nil {
 		c.PaginationTake = int(*n)
-	}
-	if os.Getenv("SPACES_ENDPOINT") != "" && os.Getenv("SPACES_REGION") != "" && os.Getenv("SPACES_KEY") != "" && os.Getenv("SPACES_SECRET") != "" {
-		c.StorageDir = ""
 	}
 
 	var errs []error

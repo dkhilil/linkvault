@@ -156,6 +156,9 @@ model Link {
   monolith        String?
   clientSide      Boolean     @default(false)
   metaDescription String?
+  // The link's words for full-text search, written by the worker's indexing
+  // (apps/worker/workers/linkIndexing.ts) whenever indexVersion is behind.
+  searchVector    Unsupported("tsvector")?
   indexVersion    Int?
   lastPreserved   DateTime?
   importDate      DateTime?
@@ -164,6 +167,7 @@ model Link {
 
   @@index([collectionId])
   @@index([collectionId, collectionOrder, id])
+  @@index([searchVector], type: Gin)
 }
 
 model Tag {

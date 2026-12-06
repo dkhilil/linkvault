@@ -14,6 +14,7 @@ import { isUrlSafeForServerSideFetch } from "@linkwarden/lib/ssrf";
 import { ArchivedFormat } from "@linkwarden/types/global";
 import { nextCollectionOrder } from "@linkwarden/lib/linkOrder";
 import captureEvent from "@/lib/api/captureEvent";
+import { SEARCH_INDEX_VERSION } from "@linkwarden/lib/constants";
 
 export const config = {
   api: {
@@ -194,7 +195,7 @@ async function handlePost(req: NextApiRequest, res: NextApiResponse) {
 
           // temporarily prevent archiveHandler and other processes from overwriting the file while we're uploading it
           lastPreserved: new Date(0).toISOString(),
-          indexVersion: 1,
+          indexVersion: SEARCH_INDEX_VERSION,
         },
       });
 

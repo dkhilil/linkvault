@@ -16,7 +16,7 @@ describe("ssrf guard", () => {
   });
 
   it("blocks single-label internal hostnames", () => {
-    expect(isHostnameBlockedForServerSideFetch("meilisearch")).toBe(true);
+    expect(isHostnameBlockedForServerSideFetch("redis")).toBe(true);
     expect(isHostnameBlockedForServerSideFetch("postgres")).toBe(true);
   });
 

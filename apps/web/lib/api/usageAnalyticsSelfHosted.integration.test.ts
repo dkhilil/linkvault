@@ -38,7 +38,6 @@ const SECRET = "usage-analytics-self-hosted-secret";
 const COOKIE = "next-auth.session-token";
 
 let prisma: typeof import("@linkwarden/prisma").prisma;
-let linksRoute: typeof import("@/pages/api/v1/links").default;
 let preferenceRoute: typeof import("@/pages/api/v1/users/[id]/preference").default;
 let migrationRoute: typeof import("@/pages/api/v1/migration").default;
 let archivesRoute: typeof import("@/pages/api/v1/archives").default;
@@ -141,7 +140,6 @@ describe.skipIf(!process.env.DATABASE_URL)(
       vi.stubGlobal("fetch", fetch);
 
       prisma = (await import("@linkwarden/prisma")).prisma;
-      linksRoute = (await import("@/pages/api/v1/links")).default;
       preferenceRoute = (await import("@/pages/api/v1/users/[id]/preference"))
         .default;
       migrationRoute = (await import("@/pages/api/v1/migration")).default;
@@ -167,21 +165,6 @@ describe.skipIf(!process.env.DATABASE_URL)(
       expect(user.shareUsageAnalytics).toBe(true);
 
       const session = await signedIn(userId);
-
-      // Creating collections is served by apps/server now
-      const collection = await prisma.collection.create({
-        data: { name: "Self-hosted collection", ownerId: userId },
-      });
-
-      const link = await call(linksRoute, {
-        ...session,
-        method: "POST",
-        body: {
-          url: "http://localhost/self-hosted",
-          collection: { id: collection.id },
-        },
-      });
-      expect(link.status).toBe(200);
 
       const imported = await call(
         migrationRoute,

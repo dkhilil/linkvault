@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httputil"
+	"os"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -19,9 +20,13 @@ import (
 	"github.com/hankeybannister/linkvault/apps/server/internal/config"
 	"github.com/hankeybannister/linkvault/apps/server/internal/highlights"
 	"github.com/hankeybannister/linkvault/apps/server/internal/httpx"
+	"github.com/hankeybannister/linkvault/apps/server/internal/links"
 	"github.com/hankeybannister/linkvault/apps/server/internal/mail"
 	"github.com/hankeybannister/linkvault/apps/server/internal/nextauth"
+	"github.com/hankeybannister/linkvault/apps/server/internal/safefetch"
+	"github.com/hankeybannister/linkvault/apps/server/internal/search"
 	"github.com/hankeybannister/linkvault/apps/server/internal/settings"
+	"github.com/hankeybannister/linkvault/apps/server/internal/storage"
 	"github.com/hankeybannister/linkvault/apps/server/internal/tags"
 )
 
@@ -50,12 +55,17 @@ func New(cfg *config.Config, pool *pgxpool.Pool) (handler http.Handler, flush fu
 	}
 
 	tokens := &auth.Tokens{Codec: codec, Cookies: cookies, Store: store, Now: now}
+	files, err := storage.New(cfg.Storage)
+	if err != nil {
+		return nil, nil, err
+	}
 	deps := &api.Deps{
 		Pool:        pool,
 		Tokens:      tokens,
 		Credentials: credentials,
 		Config:      cfg,
 		Analytics:   analytics.New(cfg.Public.PostHogKey, cfg.Public.PostHogHost),
+		Storage:     files,
 		Now:         now,
 	}
 
@@ -76,10 +86,10 @@ func New(cfg *config.Config, pool *pgxpool.Pool) (handler http.Handler, flush fu
 	(&tags.Handler{Deps: deps}).Register(mux)
 	(&highlights.Handler{Deps: deps}).Register(mux)
 	(&collections.Handler{Deps: deps}).Register(mux)
+	(&search.Handler{Deps: deps}).Register(mux)
+	(&links.Handler{Deps: deps, Fetch: safefetch.Default, Settings: links.LoadSettings(os.Getenv)}).Register(mux)
 
 	next := nextProxy(cfg)
-	// Still in Next.js, and would otherwise match /api/v1/public/collections/{id}.
-	mux.Handle("/api/v1/public/collections/links", next)
 	mux.Handle("/", next)
 
 	return mux, deps.Analytics.Wait, nil

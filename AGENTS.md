@@ -23,7 +23,7 @@ Shared code, all plain TypeScript source with `main: index.ts` (no build step; c
 | --- | --- | --- |
 | `packages/prisma` | `@linkwarden/prisma` | `schema.prisma`, migrations, generated client, seed. The single source of truth for the data model. |
 | `packages/types` | `@linkwarden/types` | Shared TypeScript types (`global.ts` is the big one). |
-| `packages/lib` | `@linkwarden/lib` | Server and client helpers: Zod schemas (`schemaValidation.ts`), constants, SSRF guards (`ssrf.ts`, `safeFetch.ts`), Meilisearch client, mailer, RSS handling, format helpers. |
+| `packages/lib` | `@linkwarden/lib` | Server and client helpers: Zod schemas (`schemaValidation.ts`), constants, SSRF guards (`ssrf.ts`, `safeFetch.ts`), mailer, RSS handling, format helpers. |
 | `packages/filesystem` | `@linkwarden/filesystem` | Storage abstraction. Writes to local disk or S3-compatible object storage depending on whether S3 env vars are set. |
 | `packages/router` | `@linkwarden/router` | TanStack Query hooks (`useLinks`, `useCollections`, `useTags`, ...) and the session hooks (`session.tsx`) used by the web UI. |
 
@@ -38,7 +38,9 @@ Dependency direction: `prisma` → `types` → `lib`/`filesystem` → `router` �
    - settings: `/api/v1/config`, `/api/v1/logins`;
    - accounts: `/api/v1/tokens[/{id}]`, `/api/v1/users` (list, registration), `/api/v1/users/me`, `/api/v1/public/users/{id}`;
    - tags and highlights: `/api/v1/tags[/{id}|/merge]`, `/api/v1/highlights[/{id}]`, `/api/v1/links/{id}/highlights`;
-   - collections: `/api/v1/collections` (list, create), `/api/v1/dashboard`, `/api/v2/dashboard`, `/api/v1/public/collections/{id}`, `/api/v1/public/collections/tags`, `/api/v1/public/links/{id}`.
+   - collections: `/api/v1/collections` (list, create), `/api/v1/dashboard`, `/api/v2/dashboard`, `/api/v1/public/collections/{id}`, `/api/v1/public/collections/tags`, `/api/v1/public/links/{id}`;
+   - links: `/api/v1/links` (legacy list, create, bulk edit and delete), `/api/v1/links/{id}[/order|/archive]`, `/api/v1/links/archive`;
+   - search: `/api/v1/search`, `/api/v1/public/collections/links` (PostgreSQL full-text search, `internal/search`; words match as prefixes, tokens with punctuation match literally).
 
    Its tokens and cookies are byte-compatible with next-auth v4 (`internal/nextauth`), so Next routes still authenticate Go-issued sessions and the reverse. When porting an endpoint: add it in Go, delete the Next route in the same change, and keep the response contract (status codes, messages, JSON shape) the mobile app and extension rely on. Go conventions:
    - handlers get `*api.Deps` and register with `api.Handle` (405 for other methods, so a deleted Next route can't be reached through the proxy); `Deps.User` / `Deps.Token` are `verifyUser` / `verifyToken`; permission helpers mirror `getPermission` and `getAccessibleCollectionIds`;
@@ -59,11 +61,11 @@ The web app only records intent. The worker does the heavy lifting.
 - `worker.ts` runs the migration worker once, then starts the loops: `linkProcessing`, `linkIndexing`, `rssPolling` (interval from `ARCHIVE_SCRIPT_INTERVAL`, default 10s).
 - `linkProcessing` claims a batch of unpreserved links (`lib/getLinkBatch.ts`, `getLinkBatchFairly.ts` spreads work across users), drives a headless Chromium through `lib/preservationScheme/*` to produce a screenshot, PDF, readability text, preview image and single-file HTML (Rust `monolith` binary), and optionally pushes to the Wayback Machine.
 - Artifacts are written through `@linkwarden/filesystem`, so they land on disk or in S3 without the callers caring.
-- `linkIndexing` pushes link text into Meilisearch; full text search in the web app reads from there.
+- `linkIndexing` writes each link's PostgreSQL full-text vector (`Link."searchVector"`, built by the SQL function `link_search_vector`) whenever its `indexVersion` is behind `SEARCH_INDEX_VERSION` (null after its searchable data changed, or after the version is bumped to re-index everything). Search queries match that column. Go handlers that change searchable data refresh the vector in the same transaction (`internal/searchindex`).
 
 ### Infrastructure dependencies
 
-PostgreSQL (Prisma), Meilisearch (search), Chromium via Playwright plus the `monolith` binary (preservation), optional S3-compatible storage, optional SMTP.
+PostgreSQL (Prisma; also full-text search, with the `unaccent` extension), Chromium via Playwright plus the `monolith` binary (preservation), optional S3-compatible storage, optional SMTP.
 
 ## Commands
 
@@ -93,7 +95,7 @@ yarn prisma:studio      # inspect the database
 yarn web:build          # vite build into apps/web/public, then next build
 yarn server:build       # go build into apps/server/bin
 yarn concurrently:start # Go server + Next + worker in production mode, on :3000
-yarn docker:build       # docker compose up --build (postgres + meilisearch + app)
+yarn docker:build       # docker compose up --build (postgres + app)
 ```
 
 Note: `yarn web:build` writes into `apps/web/.next`, which will disturb a `yarn web:start` already serving from it.
@@ -115,7 +117,7 @@ yarn workspace @linkwarden/web e2e   # Playwright E2E in apps/web/e2e against :3
 
 ## Configuration
 
-A single root `.env` feeds every workspace. `.env.sample` is the documented list and should be updated whenever a new variable is introduced. Groups worth knowing: core (`DATABASE_URL`, `NEXTAUTH_URL`, `NEXTAUTH_SECRET`), storage (`STORAGE_FOLDER` or the `SPACES_*` S3 vars), preservation limits and browser behaviour (`*_MAX_BUFFER`, `BROWSER_*`, `MAX_WORKERS`, `DISABLE_BROWSER`), search (`MEILI_HOST`, `MEILI_MASTER_KEY`), and SSRF controls (`ALLOW_PRIVATE_NETWORK_ACCESS`, `ALLOW_INSECURE_TLS`).
+A single root `.env` feeds every workspace. `.env.sample` is the documented list and should be updated whenever a new variable is introduced. Groups worth knowing: core (`DATABASE_URL`, `NEXTAUTH_URL`, `NEXTAUTH_SECRET`), storage (`STORAGE_FOLDER` or the `SPACES_*` S3 vars), preservation limits and browser behaviour (`*_MAX_BUFFER`, `BROWSER_*`, `MAX_WORKERS`, `DISABLE_BROWSER`), search (`SEARCH_FILTER_LIMIT`, `INDEX_TAKE_COUNT`), and SSRF controls (`ALLOW_PRIVATE_NETWORK_ACCESS`, `ALLOW_INSECURE_TLS`).
 
 ## Branching and CI
 

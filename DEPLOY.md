@@ -1,6 +1,6 @@
 # Deploying LinkVault on one server
 
-`deploy/compose.yaml` runs LinkVault, PostgreSQL, Meilisearch and Caddy on a single Linux host. Caddy gets a Let's Encrypt certificate for the site address on its own. The image is built on the server from this checkout.
+`deploy/compose.yaml` runs LinkVault, PostgreSQL and Caddy on a single Linux host. Full-text search runs in PostgreSQL. Caddy gets a Let's Encrypt certificate for the site address on its own. The image is built on the server from this checkout.
 
 Current instance: https://159-148-104-114.sslip.io, an OpenStack VM `linkvault` (flavor `gp-4-2-96`: 2 vCPU, 4 GB RAM, 96 GB disk; Ubuntu 24.04; security group `linkvault` with TCP 22/80/443 and UDP 443). SSH alias `linkvault` (user `ubuntu`). The app lives in `/opt/linkvault`.
 
@@ -17,7 +17,7 @@ Current instance: https://159-148-104-114.sslip.io, an OpenStack VM `linkvault` 
 
    ```bash
    rsync -az --delete \
-     --exclude /.git --exclude /.env --exclude /data --exclude /pgdata --exclude /meili_data \
+     --exclude /.git --exclude /.env --exclude /data --exclude /pgdata \
      --exclude node_modules --exclude .next --exclude /apps/web/public \
      ./ linkvault:/opt/linkvault/
    ```
@@ -29,7 +29,6 @@ Current instance: https://159-148-104-114.sslip.io, an OpenStack VM `linkvault` 
    NEXTAUTH_URL=https://159-148-104-114.sslip.io/api/v1/auth
    NEXTAUTH_SECRET=<openssl rand -hex 32>
    POSTGRES_PASSWORD=<openssl rand -hex 24>
-   MEILI_MASTER_KEY=<openssl rand -hex 24>
    NEXT_PUBLIC_ADMIN=1
    ```
 
@@ -59,10 +58,20 @@ Run the rsync from step 1, then:
 ssh linkvault 'cd /opt/linkvault && docker compose --env-file .env -f deploy/compose.yaml up -d --build && docker image prune -f'
 ```
 
+### Upgrading from a version with Meilisearch
+
+Search used to run in a separate Meilisearch container. Before the rsync, stop and remove it with the old compose file, and delete its data, which nothing reads anymore:
+
+```bash
+ssh linkvault 'cd /opt/linkvault && docker compose --env-file .env -f deploy/compose.yaml rm -sf meilisearch && sudo rm -rf meili_data'
+```
+
+Then redeploy as above and delete the `MEILI_MASTER_KEY` line from `.env`. On its first start the worker indexes every link again in the background; until it's done, search finds only the links already indexed (Admin, Background jobs shows the progress).
+
 ## Operations
 
 - Logs: `docker compose --env-file .env -f deploy/compose.yaml logs -f linkvault`
-- Data lives next to the checkout on the server: `data/` (preserved files), `pgdata/` (PostgreSQL), `meili_data/` (search index). Caddy's certificates are in the `linkvault_caddy_data` volume.
+- Data lives next to the checkout on the server: `data/` (preserved files) and `pgdata/` (PostgreSQL, including the search index). Caddy's certificates are in the `linkvault_caddy_data` volume.
 - Database backup: `docker compose --env-file .env -f deploy/compose.yaml exec -T postgres pg_dump -U postgres postgres | gzip > linkvault-$(date +%F).sql.gz`
 - Every container restarts on failure and after a reboot (`restart: unless-stopped`).
 
@@ -72,4 +81,4 @@ ssh linkvault 'cd /opt/linkvault && docker compose --env-file .env -f deploy/com
 ssh linkvault 'cd /opt/linkvault && docker compose --env-file .env -f deploy/compose.yaml down'
 ```
 
-Add `-v` and delete `data/`, `pgdata/` and `meili_data/` to remove all data. Delete the VM and the `linkvault` security group in OpenStack to remove the server.
+Add `-v` and delete `data/` and `pgdata/` to remove all data. Delete the VM and the `linkvault` security group in OpenStack to remove the server.

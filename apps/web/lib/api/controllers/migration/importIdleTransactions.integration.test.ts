@@ -41,7 +41,6 @@ const ensureTestEnv = async () => {
   vi.stubEnv("NODE_ENV", "test");
   process.env.STORAGE_FOLDER = process.env.STORAGE_FOLDER || "data-test";
 
-  delete process.env.MEILI_HOST;
   delete process.env.SPACES_ENDPOINT;
   delete process.env.SPACES_REGION;
   delete process.env.SPACES_KEY;

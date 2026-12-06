@@ -1,234 +1,99 @@
-import { meiliClient } from "@linkwarden/lib/meilisearchClient";
 import { delay } from "@linkwarden/lib/utils";
 import { prisma } from "@linkwarden/prisma";
-import getLinkBatch from "../lib/getLinkBatch";
-import { MEILI_INDEX_VERSION } from "@linkwarden/lib/constants";
+import { Prisma } from "@linkwarden/prisma/client";
+import { SEARCH_INDEX_VERSION } from "@linkwarden/lib/constants";
 
-const takeCount = Number(process.env.INDEX_TAKE_COUNT || "") || 50;
+const takeCount = Number(process.env.INDEX_TAKE_COUNT || "") || 200;
 
-// Meilisearch rejects request bodies over its payload size limit (~95 MiB by
-// default), which a batch holding a few links with very large `textContent`
-// can exceed. Send the documents in smaller requests instead.
-function chunkByPayloadSize<T>(items: T[]) {
-  const maxBytes = 80 * 1024 * 1024;
-  const chunks: T[][] = [];
-  const oversized: T[] = [];
-  let chunk: T[] = [];
-  let chunkBytes = 2; // the enclosing "[]"
+// Links without a search vector, or with one built by an older
+// link_search_vector() (the web app also resets "indexVersion" to null when a
+// link's searchable data changes).
+export const notIndexed = Prisma.sql`"indexVersion" IS DISTINCT FROM ${SEARCH_INDEX_VERSION}`;
 
-  for (const item of items) {
-    const itemBytes = Buffer.byteLength(JSON.stringify(item), "utf-8") + 1;
+// Raw SQL so "updatedAt" stays as it is: indexing doesn't change the link.
+const setSearchVector = (ids: number[], withText: boolean) =>
+  prisma.$executeRaw`
+    UPDATE "Link"
+    SET "searchVector" = link_search_vector(id, ${withText}),
+        "indexVersion" = ${SEARCH_INDEX_VERSION}
+    WHERE id IN (${Prisma.join(ids)})`;
 
-    // A single item past the limit can't be split any further, so set it aside
-    // instead of building a request that's bound to be rejected.
-    if (2 + itemBytes > maxBytes) {
-      oversized.push(item);
-      continue;
-    }
+// The database refused the statement, as opposed to not being reachable.
+const isRejected = (err: unknown) =>
+  err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2010";
 
-    if (chunk.length > 0 && chunkBytes + itemBytes > maxBytes) {
-      chunks.push(chunk);
-      chunk = [];
-      chunkBytes = 2;
-    }
-
-    chunk.push(item);
-    chunkBytes += itemBytes;
-  }
-
-  if (chunk.length > 0) chunks.push(chunk);
-
-  return { chunks, oversized };
-}
-
-async function setupLinksIndexSchema() {
-  if (!meiliClient) return;
-
-  let linksIndexExists = true;
+// One link's vector failing to build (too large for a tsvector) fails the
+// whole batch, so the batch is retried link by link: a link that fails with
+// its page text is indexed without it, and one that fails even then is marked
+// indexed without a vector, so it doesn't come back in every batch.
+export async function indexLinks(ids: number[]) {
   try {
-    await meiliClient.getIndex("links");
+    await setSearchVector(ids, true);
+    return;
   } catch (err) {
-    linksIndexExists = false;
+    if (!isRejected(err)) throw err;
   }
 
-  if (!linksIndexExists) {
-    await meiliClient.createIndex("links", { primaryKey: "id" });
-  }
-
-  const updateFilterableAttributes = await meiliClient
-    .index("links")
-    .updateFilterableAttributes([
-      "collectionOwnerId",
-      "collectionMemberIds",
-      "collectionName",
-      "tags",
-      "pinnedBy",
-      "url",
-      "type",
-      "name",
-      "description",
-      "collectionIsPublic",
-      "creationTimestamp",
-    ]);
-  await meiliClient
-    .index("links")
-    .waitForTask(updateFilterableAttributes.taskUid, {
-      timeOutMs: Number(process.env.MEILI_TIMEOUT) || 1000000,
-    })
-    .catch((err) => {
-      console.error("\x1b[34m%s\x1b[0m", `Error indexing links:`, err);
-    });
-
-  const updateSortableAttributes = await meiliClient
-    .index("links")
-    .updateSortableAttributes(["id", "name"]);
-
-  await meiliClient
-    .index("links")
-    .waitForTask(updateSortableAttributes.taskUid, {
-      timeOutMs: Number(process.env.MEILI_TIMEOUT) || 1000000,
-    })
-    .catch((err) => {
-      console.error("\x1b[34m%s\x1b[0m", `Error indexing links:`, err);
-    });
-
-  // if (process.env.NODE_ENV !== "production") await clearIndexes(); // For development/debugging purposes ONLY! This function clears all the indexes and you'll have to reindex everything...
-}
-
-export async function startIndexing(interval = 10) {
-  if (!meiliClient) return;
-
-  await setupLinksIndexSchema();
-
-  console.log("\x1b[34m%s\x1b[0m", "Starting link indexing...");
-
-  while (true) {
-    const links = await getLinkBatch({
-      where: {
-        OR: [
-          { indexVersion: { not: MEILI_INDEX_VERSION } },
-          { indexVersion: null },
-        ],
-      },
-      take: takeCount,
-      include: {
-        collection: {
-          include: {
-            owner: {
-              omit: { password: true },
-            },
-            members: {
-              select: { userId: true },
-            },
-          },
-        },
-        tags: {
-          select: { name: true },
-        },
-        pinnedBy: {
-          select: { id: true },
-        },
-      },
-    });
-
-    if (links.length === 0) {
-      await delay(interval);
+  for (const id of ids) {
+    try {
+      await setSearchVector([id], true);
       continue;
-    }
-
-    const docs = links.map((link) => ({
-      ...link,
-      collectionOwnerId: link.collection.ownerId,
-      collectionMemberIds: link.collection.members.map((m) => m.userId),
-      collectionIsPublic: link.collection.isPublic,
-      collectionName: link.collection.name,
-      tags: link.tags.map((t) => t.name),
-      pinnedBy: link.pinnedBy.map((p) => p.id),
-      creationTimestamp: Date.parse(link.createdAt.toISOString()) / 1000,
-      indexVersion: MEILI_INDEX_VERSION,
-    }));
-
-    const { chunks, oversized } = chunkByPayloadSize(docs);
-    const indexedIds: number[] = [];
-
-    if (oversized.length > 0) {
+    } catch (err) {
+      if (!isRejected(err)) throw err;
       console.error(
         "\x1b[34m%s\x1b[0m",
-        `Skipping ${oversized.length} link${
-          oversized.length === 1 ? "" : "s"
-        } too large to index: ${oversized.map((doc) => doc.id).join(", ")}`
+        `Indexing link ${id} without its page text:`,
+        err
       );
-
-      indexedIds.push(...oversized.map((doc) => doc.id));
     }
 
     try {
-      for (const chunk of chunks) {
-        const task = await meiliClient.index("links").addDocuments(chunk);
-        const result = await meiliClient
-          .index("links")
-          .waitForTask(task.taskUid, {
-            timeOutMs: Number(process.env.MEILI_TIMEOUT) || 1000000,
-          });
-
-        if (result.status !== "succeeded")
-          throw new Error(
-            `Indexing task ${task.taskUid} ${result.status}: ${
-              result.error?.message ?? "no error message"
-            }`
-          );
-
-        indexedIds.push(...chunk.map((doc) => doc.id));
-      }
+      await setSearchVector([id], false);
+      continue;
     } catch (err) {
-      console.error("\x1b[34m%s\x1b[0m", `Error indexing links:`, err);
+      if (!isRejected(err)) throw err;
+      console.error(
+        "\x1b[34m%s\x1b[0m",
+        `Link ${id} can't be indexed, leaving it out of search:`,
+        err
+      );
     }
 
-    if (indexedIds.length > 0)
-      await prisma.link.updateMany({
-        where: { id: { in: indexedIds } },
-        data: { indexVersion: MEILI_INDEX_VERSION },
-      });
-
-    const indexesLeft = await prisma.link.count({
-      where: {
-        OR: [
-          { indexVersion: { not: MEILI_INDEX_VERSION } },
-          { indexVersion: null },
-        ],
-      },
-    });
-
-    console.log(
-      "\x1b[34m%s\x1b[0m",
-      `Indexed ${indexedIds.length} link${
-        indexedIds.length === 1 ? "" : "s"
-      }, ${indexesLeft} left.`
-    );
-
-    await delay(interval);
+    await prisma.$executeRaw`
+      UPDATE "Link"
+      SET "searchVector" = NULL, "indexVersion" = ${SEARCH_INDEX_VERSION}
+      WHERE id = ${id}`;
   }
 }
 
-// const clearIndexes = async () => {
-//   console.log("Clearing db indexes...");
+export async function startIndexing(interval = 10) {
+  console.log("\x1b[34m%s\x1b[0m", "Starting link indexing...");
 
-//   const clearedLinks = await prisma.link.updateMany({
-//     where: {},
-//     data: {
-//       indexVersion: null,
-//     },
-//   });
+  while (true) {
+    let backlog = false;
 
-//   console.log("Cleared db indexes:", clearedLinks);
+    try {
+      // Newest first: those are the links someone is most likely to look for
+      const links = await prisma.$queryRaw<{ id: number }[]>`
+        SELECT id FROM "Link" WHERE ${notIndexed}
+        ORDER BY id DESC LIMIT ${takeCount}`;
 
-//   if (!meiliClient) return;
+      if (links.length > 0) {
+        await indexLinks(links.map((link) => link.id));
 
-//   const deleteAllDocuments = await meiliClient
-//     .index("links")
-//     .deleteAllDocuments();
+        console.log(
+          "\x1b[34m%s\x1b[0m",
+          `Indexed ${links.length} link${links.length === 1 ? "" : "s"}.`
+        );
+      }
 
-//   await meiliClient.index("links").waitForTask(deleteAllDocuments.taskUid, {
-//     timeOutMs: 1000000,
-//   });
-// };
+      // A full batch means more are likely waiting, e.g. every link after an
+      // upgrade to a new SEARCH_INDEX_VERSION
+      backlog = links.length === takeCount;
+    } catch (err) {
+      console.error("\x1b[34m%s\x1b[0m", "Error indexing links:", err);
+    }
+
+    if (!backlog) await delay(interval);
+  }
+}

@@ -41,7 +41,6 @@ const ensureTestEnv = async () => {
   }
 
   vi.stubEnv("NODE_ENV", "test");
-  delete process.env.MEILI_HOST;
   delete process.env.DISABLE_BROWSER;
   delete process.env.DISABLE_PRESERVATION;
   delete process.env.TEXT_CONTENT_LIMIT;

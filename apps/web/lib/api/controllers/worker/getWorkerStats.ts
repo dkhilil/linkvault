@@ -1,4 +1,4 @@
-import { MEILI_INDEX_VERSION } from "@linkwarden/lib/constants";
+import { SEARCH_INDEX_VERSION } from "@linkwarden/lib/constants";
 import { prisma } from "@linkwarden/prisma";
 import { WorkerStats } from "@linkwarden/types/global";
 
@@ -36,7 +36,7 @@ export default async function getWorkerStats(userId: number) {
   const searchPending = await prisma.link.count({
     where: {
       OR: [
-        { indexVersion: { not: MEILI_INDEX_VERSION } },
+        { indexVersion: { not: SEARCH_INDEX_VERSION } },
         { indexVersion: null },
       ],
     },
@@ -44,7 +44,7 @@ export default async function getWorkerStats(userId: number) {
 
   const searchDone = await prisma.link.count({
     where: {
-      indexVersion: MEILI_INDEX_VERSION,
+      indexVersion: SEARCH_INDEX_VERSION,
     },
   });
 
