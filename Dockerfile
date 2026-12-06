@@ -6,6 +6,17 @@ ARG MONOLITH_VERSION=2.11.7
 RUN set -eux && cargo install --locked monolith@${MONOLITH_VERSION}
 
 # ==============================================================================
+# Stage 1b: Go server (serves the ported API, proxies the rest to Next.js)
+# ==============================================================================
+FROM docker.io/golang:1.27-bookworm AS server-builder
+WORKDIR /src
+COPY apps/server/go.mod apps/server/go.sum ./
+RUN --mount=type=cache,target=/go/pkg/mod go mod download
+COPY apps/server ./
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o /out/linkvault-server ./cmd/linkvault
+
+# ==============================================================================
 # Stage 2: App Builder (Where the heavy building happens)
 # ==============================================================================
 FROM node:22.23.4-bookworm-slim AS app-builder
@@ -58,6 +69,8 @@ WORKDIR /data
 
 # Copy the Rust monolith binary
 COPY --from=monolith-builder /usr/local/cargo/bin/monolith /usr/local/bin/monolith
+# The Go server, which runs from /data so it finds apps/web (version, email templates)
+COPY --from=server-builder /out/linkvault-server /usr/local/bin/linkvault-server
 
 # Install minimal runtime system utilities
 # procps provides `ps`, which concurrently -k needs to manage child processes
@@ -97,4 +110,5 @@ HEALTHCHECK --interval=30s \
 
 EXPOSE 3000
 
-CMD ["sh", "-c", "export PATH=/data/node_modules/.bin:$PATH && prisma migrate deploy --schema=/data/packages/prisma/schema.prisma && exec concurrently -k -n web,worker \"cd /data/apps/web && exec next start\" \"cd /data/apps/worker && exec tsx worker.ts\""]
+# The Go server listens on 3000; Next.js only on localhost:3001 behind it.
+CMD ["sh", "-c", "export PATH=/data/node_modules/.bin:$PATH && prisma migrate deploy --schema=/data/packages/prisma/schema.prisma && exec concurrently -k -n server,web,worker \"cd /data && exec linkvault-server\" \"cd /data/apps/web && exec next start -p 3001 -H 127.0.0.1\" \"cd /data/apps/worker && exec tsx worker.ts\""]

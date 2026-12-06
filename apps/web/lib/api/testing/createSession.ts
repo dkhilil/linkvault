@@ -3,6 +3,9 @@ import { PostTokenSchema } from "@linkwarden/lib/schemaValidation";
 import crypto from "crypto";
 import { decode, encode } from "next-auth/jwt";
 
+// For tests that need a signed in app (mobile/extension) session. The apps get
+// theirs from POST /api/v1/session, which apps/server serves now; this mints
+// the same kind of token and access token row.
 export default async function createSession(
   userId: number,
   sessionName?: string

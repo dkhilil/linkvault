@@ -35,6 +35,10 @@ jobs:
     with:
       areas: '["Database"]'
 
+  server:
+    name: Server
+    uses: ./.github/workflows/server-tests.yml
+
   e2e-web:
     name: E2E web
     needs: build
@@ -55,7 +59,7 @@ jobs:
   required:
     name: Required
     if: ${{ !cancelled() }}
-    needs: [build, unit, integration, e2e-web, e2e-email]
+    needs: [build, unit, integration, server, e2e-web, e2e-email]
     runs-on: ubuntu-latest
     steps:
       - name: Check that every job passed

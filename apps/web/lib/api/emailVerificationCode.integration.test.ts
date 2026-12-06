@@ -19,7 +19,6 @@ vi.mock("@/lib/api/sendVerificationRequest", () => ({
 let prisma: typeof import("@linkwarden/prisma").prisma;
 let sendVerificationRequest: typeof import("@/lib/api/sendVerificationRequest").default;
 let codes: typeof import("./emailVerificationCode");
-let verifyByCredentials: typeof import("./verifyByCredentials").default;
 
 const password = "E2ePassw0rd!";
 const createdEmails: string[] = [];
@@ -52,9 +51,7 @@ describe.skipIf(!process.env.DATABASE_URL)(
   "email verification codes with a real database",
   () => {
     beforeAll(async () => {
-      // emailEnabled is read when verifyByCredentials loads
-      vi.stubEnv("EMAIL_FROM", "e2e@lab.test");
-      vi.stubEnv("EMAIL_SERVER", "smtp://127.0.0.1:1");
+      // The stored codes are HMACs keyed with it
       vi.stubEnv("NEXTAUTH_SECRET", "integration-secret");
 
       prisma = (await import("@linkwarden/prisma")).prisma;
@@ -62,7 +59,6 @@ describe.skipIf(!process.env.DATABASE_URL)(
         await import("@/lib/api/sendVerificationRequest")
       ).default;
       codes = await import("./emailVerificationCode");
-      verifyByCredentials = (await import("./verifyByCredentials")).default;
     });
 
     afterEach(async () => {
@@ -77,28 +73,6 @@ describe.skipIf(!process.env.DATABASE_URL)(
     afterAll(async () => {
       vi.unstubAllEnvs();
       await prisma.$disconnect();
-    });
-
-    it("verifies an account with the password and the emailed code", async () => {
-      const email = uniqueEmail("db-verify");
-      const user = await createUnverifiedUser(email);
-
-      expect(
-        (await verifyByCredentials({ username: email, password })).status
-      ).toBe("email_not_verified");
-      const [code] = sentCodes(email);
-
-      expect(
-        (await verifyByCredentials({ username: email, password, code })).status
-      ).toBe("success");
-
-      const after = await prisma.user.findUnique({ where: { id: user.id } });
-      expect(after?.emailVerified).not.toBeNull();
-      expect(
-        await prisma.emailVerificationCode.findUnique({
-          where: { identifier: email },
-        })
-      ).toBeNull();
     });
 
     it("handles parallel requests for a new address without a database error", async () => {

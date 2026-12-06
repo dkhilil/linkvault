@@ -11,7 +11,7 @@ let verifyToken: typeof import("./verifyToken").default;
 let isAuthenticatedRequest: typeof import("./isAuthenticatedRequest").default;
 let updateUserById: typeof import("./controllers/users/userId/updateUserById").default;
 let postToken: typeof import("./controllers/tokens/postToken").default;
-let createSession: typeof import("./controllers/session/createSession").default;
+let createSession: typeof import("./testing/createSession").default;
 let deleteToken: typeof import("./controllers/tokens/tokenId/deleteTokenById").default;
 let resetPassword: typeof import("@/pages/api/v1/auth/reset-password").default;
 
@@ -133,9 +133,7 @@ describe("session revocation", () => {
       "./controllers/users/userId/updateUserById"
     ));
     ({ default: postToken } = await import("./controllers/tokens/postToken"));
-    ({ default: createSession } = await import(
-      "./controllers/session/createSession"
-    ));
+    ({ default: createSession } = await import("./testing/createSession"));
     ({ default: deleteToken } = await import(
       "./controllers/tokens/tokenId/deleteTokenById"
     ));

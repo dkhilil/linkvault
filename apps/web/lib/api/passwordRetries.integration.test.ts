@@ -10,7 +10,9 @@ import {
 import bcrypt from "bcrypt";
 
 // Runs against a real database (DATABASE_URL), since what matters here is how
-// Postgres handles parallel password attempts for the same account.
+// Postgres handles parallel password attempts for the same account. Logging in
+// shares the count but is served by apps/server, so this goes through
+// checkPassword, the check behind every password prompt still in Next.js.
 
 vi.mock("next-i18next.config", () => ({
   i18n: { locales: ["en"] },
@@ -36,7 +38,7 @@ vi.mock("@/lib/api/sendChangeEmailVerificationRequest", () => ({
 }));
 
 let prisma: typeof import("@linkwarden/prisma").prisma;
-let verifyByCredentials: typeof import("./verifyByCredentials").default;
+let checkPassword: typeof import("./checkPassword").default;
 let updateUserById: typeof import("./controllers/users/userId/updateUserById").default;
 let deleteUserById: typeof import("./controllers/users/userId/deleteUserById").default;
 let resetPassword: typeof import("@/pages/api/v1/auth/reset-password").default;
@@ -49,28 +51,32 @@ const uniqueName = (label: string) =>
     .toString(36)
     .slice(2, 7)}`;
 
-const createUser = async (label: string, withPassword = true) => {
+const createUser = async (label: string) => {
   const username = uniqueName(label);
   const user = await prisma.user.create({
     data: {
       username,
       email: `${username}@lab.test`,
       name: label,
-      password: withPassword ? bcrypt.hashSync(password, 4) : null,
+      password: bcrypt.hashSync(password, 4),
     },
   });
   createdIds.push(user.id);
   return user;
 };
 
-const login = (username: string, attempt: string) =>
-  verifyByCredentials({ username, password: attempt });
+// Against the account's current password, which a change or reset replaces
+const check = async (id: number, attempt: string) => {
+  const user = await prisma.user.findUniqueOrThrow({
+    where: { id },
+    select: { password: true },
+  });
+  return checkPassword(id, user.password!, attempt);
+};
 
-const failLogins = async (username: string, count: number) => {
+const failChecks = async (id: number, count: number) => {
   for (let i = 0; i < count; i++)
-    expect((await login(username, `wrong-${i}`)).status).toBe(
-      "invalid_credentials"
-    );
+    expect((await check(id, `wrong-${i}`)).status).toBe("incorrect");
 };
 
 const retries = (id: number) =>
@@ -123,7 +129,7 @@ describe.skipIf(!process.env.DATABASE_URL)(
   () => {
     beforeAll(async () => {
       prisma = (await import("@linkwarden/prisma")).prisma;
-      verifyByCredentials = (await import("./verifyByCredentials")).default;
+      checkPassword = (await import("./checkPassword")).default;
       updateUserById = (
         await import("./controllers/users/userId/updateUserById")
       ).default;
@@ -135,6 +141,7 @@ describe.skipIf(!process.env.DATABASE_URL)(
     });
 
     afterEach(async () => {
+      vi.restoreAllMocks();
       const ids = createdIds.splice(0, createdIds.length);
       await prisma.passwordResetToken.deleteMany({
         where: { token: { startsWith: "retries-" } },
@@ -146,32 +153,21 @@ describe.skipIf(!process.env.DATABASE_URL)(
       await prisma.$disconnect();
     });
 
-    describe("logging in", () => {
-      it("logs in with the right password and rejects a wrong one", async () => {
-        const user = await createUser("login");
+    describe("checking a password", () => {
+      it("accepts the right password and rejects a wrong one", async () => {
+        const user = await createUser("check");
 
-        expect((await login(user.username!, "wrong-password")).status).toBe(
-          "invalid_credentials"
+        expect((await check(user.id, "wrong-password")).status).toBe(
+          "incorrect"
         );
-        expect((await login(user.username!, password)).status).toBe("success");
-      });
-
-      it("rejects unknown usernames and accounts without a password", async () => {
-        const passwordless = await createUser("passwordless", false);
-
-        expect((await login(uniqueName("nobody"), password)).status).toBe(
-          "invalid_credentials"
-        );
-        expect((await login(passwordless.username!, password)).status).toBe(
-          "invalid_credentials"
-        );
+        expect((await check(user.id, password)).status).toBe("correct");
       });
 
       it("refuses the next attempt right after 15 wrong passwords, even the right one", async () => {
         const user = await createUser("throttled");
-        await failLogins(user.username!, 15);
+        await failChecks(user.id, 15);
 
-        expect(await login(user.username!, password)).toEqual({
+        expect(await check(user.id, password)).toEqual({
           status: "too_many_attempts",
           response:
             "Too many incorrect passwords. Please try again in 25 seconds.",
@@ -183,13 +179,11 @@ describe.skipIf(!process.env.DATABASE_URL)(
         const user = await createUser("parallel");
 
         const results = await Promise.all(
-          Array.from({ length: 40 }, (_, i) =>
-            login(user.username!, `parallel-${i}`)
-          )
+          Array.from({ length: 40 }, (_, i) => check(user.id, `parallel-${i}`))
         );
 
         expect(tally(results.map((result) => result.status))).toEqual({
-          invalid_credentials: 15,
+          incorrect: 15,
           too_many_attempts: 25,
         });
       });
@@ -197,12 +191,12 @@ describe.skipIf(!process.env.DATABASE_URL)(
       it("doesn't slow down other accounts", async () => {
         const target = await createUser("target");
         const other = await createUser("bystander");
-        await failLogins(target.username!, 15);
+        await failChecks(target.id, 15);
 
-        expect((await login(other.username!, "wrong-password")).status).toBe(
-          "invalid_credentials"
+        expect((await check(other.id, "wrong-password")).status).toBe(
+          "incorrect"
         );
-        expect((await login(other.username!, password)).status).toBe("success");
+        expect((await check(other.id, password)).status).toBe("correct");
       });
     });
 
@@ -242,9 +236,7 @@ describe.skipIf(!process.env.DATABASE_URL)(
           }) as any
         );
         expect(changed.status).toBe(200);
-        expect((await login(user.username!, "N3w-password")).status).toBe(
-          "success"
-        );
+        expect((await check(user.id, "N3w-password")).status).toBe("correct");
       });
 
       it("checks the password when changing the email", async () => {
@@ -320,7 +312,7 @@ describe.skipIf(!process.env.DATABASE_URL)(
           }) as any
         );
         expect(result.status).toBe(429);
-        expect((await login(user.username!, password)).status).toBe(
+        expect((await check(user.id, password)).status).toBe(
           "too_many_attempts"
         );
       });
@@ -348,14 +340,12 @@ describe.skipIf(!process.env.DATABASE_URL)(
         );
 
         expect(state.statusCode).toBe(200);
-        expect((await login(user.username!, "R3set-password")).status).toBe(
-          "success"
-        );
+        expect((await check(user.id, "R3set-password")).status).toBe("correct");
       });
 
       it("starts the count over", async () => {
         const user = await createUser("reset-count");
-        await failLogins(user.username!, 15);
+        await failChecks(user.id, 15);
         const token = `retries-${uniqueName("token")}`;
         await prisma.passwordResetToken.create({
           data: {
@@ -379,25 +369,21 @@ describe.skipIf(!process.env.DATABASE_URL)(
           passwordRetries: 0,
           passwordRetryAt: null,
         });
-        expect((await login(user.username!, "R3set-password")).status).toBe(
-          "success"
-        );
+        expect((await check(user.id, "R3set-password")).status).toBe("correct");
       });
     });
 
     describe("after 15 wrong passwords", () => {
       it("lets one attempt through every 25 seconds", async () => {
         const user = await createUser("window");
-        await failLogins(user.username!, 15);
-        expect((await login(user.username!, "wrong-again")).status).toBe(
+        await failChecks(user.id, 15);
+        expect((await check(user.id, "wrong-again")).status).toBe(
           "too_many_attempts"
         );
 
         await moveLastAttempt(user.id, -26_000);
-        expect((await login(user.username!, "wrong-again")).status).toBe(
-          "invalid_credentials"
-        );
-        expect(await login(user.username!, password)).toMatchObject({
+        expect((await check(user.id, "wrong-again")).status).toBe("incorrect");
+        expect(await check(user.id, password)).toMatchObject({
           status: "too_many_attempts",
           retryAfter: 25,
         });
@@ -406,10 +392,10 @@ describe.skipIf(!process.env.DATABASE_URL)(
 
       it("says how long is left", async () => {
         const user = await createUser("countdown");
-        await failLogins(user.username!, 15);
+        await failChecks(user.id, 15);
 
         await moveLastAttempt(user.id, -10_000);
-        expect(await login(user.username!, password)).toEqual({
+        expect(await check(user.id, password)).toEqual({
           status: "too_many_attempts",
           response:
             "Too many incorrect passwords. Please try again in 15 seconds.",
@@ -417,39 +403,37 @@ describe.skipIf(!process.env.DATABASE_URL)(
         });
 
         await moveLastAttempt(user.id, -24_500);
-        expect(await login(user.username!, password)).toMatchObject({
+        expect(await check(user.id, password)).toMatchObject({
           response:
             "Too many incorrect passwords. Please try again in 1 second.",
           retryAfter: 1,
         });
       });
 
-      it("logs in with the right password once the wait is over, and starts the count over", async () => {
+      it("accepts the right password once the wait is over, and starts the count over", async () => {
         const user = await createUser("recovered");
-        await failLogins(user.username!, 15);
+        await failChecks(user.id, 15);
 
         await moveLastAttempt(user.id, -26_000);
-        expect((await login(user.username!, password)).status).toBe("success");
+        expect((await check(user.id, password)).status).toBe("correct");
         expect(await retries(user.id)).toEqual({
           passwordRetries: 0,
           passwordRetryAt: null,
         });
-        await failLogins(user.username!, 15);
+        await failChecks(user.id, 15);
       });
 
       it("checks only one of 20 parallel wrong passwords once the wait is over", async () => {
         const user = await createUser("parallel-window");
-        await failLogins(user.username!, 15);
+        await failChecks(user.id, 15);
         await moveLastAttempt(user.id, -26_000);
 
         const results = await Promise.all(
-          Array.from({ length: 20 }, (_, i) =>
-            login(user.username!, `parallel-${i}`)
-          )
+          Array.from({ length: 20 }, (_, i) => check(user.id, `parallel-${i}`))
         );
 
         expect(tally(results.map((result) => result.status))).toEqual({
-          invalid_credentials: 1,
+          incorrect: 1,
           too_many_attempts: 19,
         });
         expect((await retries(user.id)).passwordRetries).toBe(16);
@@ -459,36 +443,36 @@ describe.skipIf(!process.env.DATABASE_URL)(
       // after it can go through too. Only the right password can do that.
       it("lets the right password through among parallel attempts once the wait is over", async () => {
         const user = await createUser("parallel-right");
-        await failLogins(user.username!, 15);
+        await failChecks(user.id, 15);
         await moveLastAttempt(user.id, -26_000);
 
         const results = await Promise.all(
-          Array.from({ length: 20 }, () => login(user.username!, password))
+          Array.from({ length: 20 }, () => check(user.id, password))
         );
         const statuses = tally(results.map((result) => result.status));
 
-        expect(statuses.success).toBeGreaterThanOrEqual(1);
-        expect(statuses.success + (statuses.too_many_attempts || 0)).toBe(20);
+        expect(statuses.correct).toBeGreaterThanOrEqual(1);
+        expect(statuses.correct + (statuses.too_many_attempts || 0)).toBe(20);
         expect((await retries(user.id)).passwordRetries).toBe(0);
       });
 
       it("isn't locked by a last attempt far in the future, like one written by a wrong clock", async () => {
         const user = await createUser("clock");
-        await failLogins(user.username!, 15);
+        await failChecks(user.id, 15);
 
         // Within the delay it still counts as recent
         await moveLastAttempt(user.id, 20_000);
-        expect((await login(user.username!, password)).status).toBe(
+        expect((await check(user.id, password)).status).toBe(
           "too_many_attempts"
         );
 
         await moveLastAttempt(user.id, 60 * 60 * 1000);
-        expect((await login(user.username!, password)).status).toBe("success");
+        expect((await check(user.id, password)).status).toBe("correct");
       });
 
       it("refuses the email and delete account prompts too", async () => {
         const user = await createUser("shared");
-        await failLogins(user.username!, 15);
+        await failChecks(user.id, 15);
 
         expect(
           await updateUserById(
@@ -504,9 +488,9 @@ describe.skipIf(!process.env.DATABASE_URL)(
         ).not.toBeNull();
       });
 
-      it("counts wrong passwords from the prompts toward the login limit", async () => {
+      it("counts wrong passwords from every prompt toward one limit", async () => {
         const user = await createUser("prompt-count");
-        await failLogins(user.username!, 10);
+        await failChecks(user.id, 10);
 
         for (let i = 0; i < 5; i++)
           expect(
@@ -518,14 +502,14 @@ describe.skipIf(!process.env.DATABASE_URL)(
             )
           ).toEqual({ response: "Invalid credentials.", status: 401 });
 
-        expect((await login(user.username!, password)).status).toBe(
+        expect((await check(user.id, password)).status).toBe(
           "too_many_attempts"
         );
       });
 
       it("keeps the count when other settings are saved", async () => {
         const user = await createUser("other-settings");
-        await failLogins(user.username!, 15);
+        await failChecks(user.id, 15);
 
         const saved = await updateUserById(
           user.id,
@@ -534,6 +518,55 @@ describe.skipIf(!process.env.DATABASE_URL)(
 
         expect(saved.status).toBe(200);
         expect((await retries(user.id)).passwordRetries).toBe(15);
+      });
+    });
+
+    describe("timing", () => {
+      const throttle = (id: number, lastAttempt: Date) =>
+        prisma.user.update({
+          where: { id },
+          data: { passwordRetries: 15, passwordRetryAt: lastAttempt },
+        });
+
+      const at = (time: number) => vi.spyOn(Date, "now").mockReturnValue(time);
+
+      it("checks an attempt exactly 25 seconds after the last one", async () => {
+        const user = await createUser("boundary-old");
+        const lastAttempt = new Date(Date.now() - 60_000);
+        await throttle(user.id, lastAttempt);
+
+        at(lastAttempt.getTime() + 25_000);
+        expect((await check(user.id, password)).status).toBe("correct");
+      });
+
+      it("refuses one a millisecond sooner, with 1 second left", async () => {
+        const user = await createUser("boundary-recent");
+        const lastAttempt = new Date(Date.now() - 60_000);
+        await throttle(user.id, lastAttempt);
+
+        at(lastAttempt.getTime() + 24_999);
+        expect(await check(user.id, password)).toEqual({
+          status: "too_many_attempts",
+          response:
+            "Too many incorrect passwords. Please try again in 1 second.",
+          retryAfter: 1,
+        });
+      });
+
+      it("treats a last attempt up to 25 seconds ahead as recent, and one further ahead as a wrong clock", async () => {
+        const user = await createUser("boundary-future");
+        const lastAttempt = new Date(Date.now() + 60_000);
+        await throttle(user.id, lastAttempt);
+
+        // Up to 50 seconds are left, but no more than 25 are shown
+        at(lastAttempt.getTime() - 25_000);
+        expect(await check(user.id, password)).toMatchObject({
+          status: "too_many_attempts",
+          retryAfter: 25,
+        });
+
+        at(lastAttempt.getTime() - 25_001);
+        expect((await check(user.id, password)).status).toBe("correct");
       });
     });
   }

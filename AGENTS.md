@@ -10,8 +10,9 @@ Yarn 4 workspaces monorepo (`apps/*` and `packages/*`). No Turborepo; orchestrat
 
 | Path | Workspace | What it is |
 | --- | --- | --- |
+| `apps/server` | (Go module) | Go HTTP server in front of everything, on port 3000. Serves the endpoints ported to Go so far and reverse-proxies the rest to Next.js on 127.0.0.1:3001. Needs Go 1.27. |
 | `apps/ui` | `@linkwarden/ui` | Web UI: Vite + React Router single-page app. Built into `apps/web/public`. |
-| `apps/web` | `@linkwarden/web` | Next.js (Pages Router) server: the whole REST API, and the built UI as static files (every non-`/api` path falls back to `index.html`). |
+| `apps/web` | `@linkwarden/web` | Next.js (Pages Router) server: the REST API not yet in Go, and the built UI as static files (every non-`/api` path falls back to `index.html`). |
 | `apps/worker` | `@linkwarden/worker` | Long-running Node/tsx process. Preservation, search indexing, RSS polling, data migrations. |
 
 ### Packages
@@ -32,11 +33,12 @@ Dependency direction: `prisma` → `types` → `lib`/`filesystem` → `router` �
 
 ### Request path (web)
 
-1. `apps/web/pages/api/v1/**` (plus a small `v2/` for the new dashboard) are thin Next API route handlers. They authenticate via `verifyUser` / `getTokenFromRequest` (NextAuth credentials session or API token), parse and coerce query params, and check demo mode. The `/api/v1` contract must stay compatible with the official Linkwarden mobile app and browser extension, which users point at LinkVault servers.
-2. Business logic lives in `apps/web/lib/api/controllers/<resource>/`. Routes stay dumb; controllers return `{ status, response }`.
-3. Permissions for shared collections go through `apps/web/lib/api/getPermission.ts` and `getAccessibleCollectionIds.ts`. Any new link or collection query must respect collection membership, not just ownership.
-4. Client components never call `axios` directly; they use the hooks in `packages/router`, which own cache keys, optimistic updates and invalidation rules.
-5. The UI is a client-only app: no server rendering, no Next.js imports in `apps/ui` or `packages/router`. Inside `apps/ui`, `@/` means `apps/ui/src`; inside `apps/web` it means `apps/web`.
+1. The Go server (`apps/server`) answers first. Ported so far: `/api/v1/config`, `/api/v1/logins`, `/api/v1/session` (app sign-in tokens) and the web sign-in routes `/api/v1/auth/{csrf,session,callback/credentials,signout}`, which keep next-auth's protocol. Its tokens and cookies are byte-compatible with next-auth v4 (`internal/nextauth`), so Next routes still authenticate Go-issued sessions and the reverse. When porting an endpoint: add it in Go, delete the Next route in the same change, and keep the response contract (status codes, messages, JSON shape) the mobile app and extension rely on.
+2. `apps/web/pages/api/v1/**` (plus a small `v2/` for the new dashboard) are thin Next API route handlers. They authenticate via `verifyUser` / `getTokenFromRequest` (session cookie or API token), parse and coerce query params, and check demo mode. The `/api/v1` contract must stay compatible with the official Linkwarden mobile app and browser extension, which users point at LinkVault servers.
+3. Business logic lives in `apps/web/lib/api/controllers/<resource>/`. Routes stay dumb; controllers return `{ status, response }`.
+4. Permissions for shared collections go through `apps/web/lib/api/getPermission.ts` and `getAccessibleCollectionIds.ts`. Any new link or collection query must respect collection membership, not just ownership.
+5. Client components never call `axios` directly; they use the hooks in `packages/router`, which own cache keys, optimistic updates and invalidation rules.
+6. The UI is a client-only app: no server rendering, no Next.js imports in `apps/ui` or `packages/router`. Inside `apps/ui`, `@/` means `apps/ui/src`; inside `apps/web` it means `apps/web`.
 
 ### Preservation path (worker)
 
@@ -66,9 +68,10 @@ yarn prisma:deploy      # apply migrations (use prisma:dev to create one)
 **Develop**
 
 ```bash
-yarn concurrently:dev   # UI (Vite, :3000) + API (Next, :3001) + worker; the usual one
-yarn ui:dev             # UI only, localhost:3000, proxies /api to :3001
-yarn web:dev            # API only, localhost:3001
+yarn concurrently:dev   # UI (Vite, :5173) + Go server (:3000) + Next API (:3001) + worker; open :5173
+yarn ui:dev             # UI only, localhost:5173, proxies /api to the Go server on :3000
+yarn server:dev         # Go server only, localhost:3000, proxies the rest to :3001
+yarn web:dev            # Next API only, localhost:3001
 yarn worker:dev         # worker only, tsx watch
 yarn prisma:studio      # inspect the database
 ```
@@ -77,7 +80,8 @@ yarn prisma:studio      # inspect the database
 
 ```bash
 yarn web:build          # vite build into apps/web/public, then next build
-yarn concurrently:start # web + worker in production mode
+yarn server:build       # go build into apps/server/bin
+yarn concurrently:start # Go server + Next + worker in production mode, on :3000
 yarn docker:build       # docker compose up --build (postgres + meilisearch + app)
 ```
 
@@ -92,7 +96,8 @@ Note: `yarn web:build` writes into `apps/web/.next`, which will disturb a `yarn 
 ```bash
 yarn test               # vitest (watch), unit tests colocated as *.test.ts
 yarn coverage           # vitest run --coverage
-yarn workspace @linkwarden/web e2e   # Playwright E2E in apps/web/e2e (needs yarn web:build)
+yarn server:test        # Go tests; database tests need DATABASE_URL with the Prisma schema applied
+yarn workspace @linkwarden/web e2e   # Playwright E2E in apps/web/e2e against :3000 (needs web:build, server:build and both servers running)
 ```
 
 **Other**: `yarn format` (Prettier across workspaces), `yarn workspace @linkwarden/worker typecheck`, `yarn workspace @linkwarden/ui typecheck`.

@@ -50,7 +50,7 @@ let collectionsRoute: typeof import("@/pages/api/v1/collections").default;
 let preferenceRoute: typeof import("@/pages/api/v1/users/[id]/preference").default;
 let migrationRoute: typeof import("@/pages/api/v1/migration").default;
 let archivesRoute: typeof import("@/pages/api/v1/archives").default;
-let createSession: typeof import("./controllers/session/createSession").default;
+let createSession: typeof import("./testing/createSession").default;
 
 const createdUserIds: number[] = [];
 
@@ -165,8 +165,7 @@ describe.skipIf(!process.env.DATABASE_URL)(
         .default;
       migrationRoute = (await import("@/pages/api/v1/migration")).default;
       archivesRoute = (await import("@/pages/api/v1/archives")).default;
-      createSession = (await import("./controllers/session/createSession"))
-        .default;
+      createSession = (await import("./testing/createSession")).default;
     });
 
     beforeEach(() => {

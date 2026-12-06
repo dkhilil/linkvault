@@ -40,23 +40,27 @@ The app listens on port 3000. Put it behind a reverse proxy with HTTPS before ex
 
 ## Development
 
-Yarn 4 monorepo:
+Yarn 4 monorepo plus a Go server. The API is moving from Next.js to Go one endpoint at a time; the Go server sits in front and passes everything it doesn't handle yet to Next.js.
 
 | Path | What it is |
 | --- | --- |
+| `apps/server` | Go server on port 3000: sign-in, sessions and instance settings so far, the rest proxied to Next.js |
 | `apps/ui` | Web UI: Vite + React Router single-page app |
-| `apps/web` | Next.js server: the REST API under `/api/v1`, and the built UI |
+| `apps/web` | Next.js server on port 3001: the rest of the REST API under `/api/v1`, and the built UI |
 | `apps/worker` | Background worker: page preservation (headless Chromium + `monolith`), search indexing, RSS polling |
 | `packages/prisma` | Database schema and migrations (PostgreSQL) |
 | `packages/types`, `packages/lib`, `packages/filesystem`, `packages/router` | Shared types, helpers, storage (local disk or S3) and TanStack Query hooks |
 
 Workspace package names keep the upstream `@linkwarden/*` scope so upstream changes can still be merged.
 
+Needs Node 22, Yarn (via corepack) and Go 1.27.
+
 ```bash
 yarn install
 yarn prisma:deploy
-yarn concurrently:dev   # UI on :3000, API on :3001, plus the worker
+yarn concurrently:dev   # UI on :5173, Go server on :3000, Next.js on :3001, plus the worker
 yarn test               # unit tests (vitest)
+yarn server:test        # Go tests
 ```
 
 ## License

@@ -45,7 +45,6 @@ let collectionsRoute: typeof import("@/pages/api/v1/collections").default;
 let preferenceRoute: typeof import("@/pages/api/v1/users/[id]/preference").default;
 let migrationRoute: typeof import("@/pages/api/v1/migration").default;
 let archivesRoute: typeof import("@/pages/api/v1/archives").default;
-let configRoute: typeof import("@/pages/api/v1/config").default;
 
 const createdUserIds: number[] = [];
 
@@ -152,7 +151,6 @@ describe.skipIf(!process.env.DATABASE_URL)(
         .default;
       migrationRoute = (await import("@/pages/api/v1/migration")).default;
       archivesRoute = (await import("@/pages/api/v1/archives")).default;
-      configRoute = (await import("@/pages/api/v1/config")).default;
     });
 
     afterAll(async () => {
@@ -239,15 +237,6 @@ describe.skipIf(!process.env.DATABASE_URL)(
 
       expect(PostHog).not.toHaveBeenCalled();
       expect(fetch).not.toHaveBeenCalled();
-    });
-
-    it("tells the apps there's nothing to set up", async () => {
-      const config = await call(configRoute);
-
-      expect(config.body.response).toMatchObject({
-        POSTHOG_KEY: null,
-        POSTHOG_HOST: null,
-      });
     });
   }
 );

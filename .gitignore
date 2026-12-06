@@ -59,3 +59,6 @@ prisma/dev.db
 service-account-file.json
 # Built web UI (apps/ui), served by Next.js
 apps/web/public
+
+# Go server binary (yarn server:build)
+apps/server/bin

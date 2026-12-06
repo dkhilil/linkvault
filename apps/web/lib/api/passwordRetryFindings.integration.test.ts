@@ -54,19 +54,13 @@ describe.skipIf(!process.env.DATABASE_URL)("password retry findings", () => {
   it.fails(
     "keeps the limit when requests alternate between two servers whose clocks are a minute apart",
     async () => {
-      const verifyByCredentials = (await import("./verifyByCredentials"))
-        .default;
+      const checkPassword = (await import("./checkPassword")).default;
       const user = await createUser("skewed-servers");
 
       for (let i = 0; i < 15; i++)
         expect(
-          (
-            await verifyByCredentials({
-              username: user.username!,
-              password: `wrong-${i}`,
-            })
-          ).status
-        ).toBe("invalid_credentials");
+          (await checkPassword(user.id, user.password!, `wrong-${i}`)).status
+        ).toBe("incorrect");
 
       const realNow = Date.now;
       const statuses: string[] = [];
@@ -77,19 +71,14 @@ describe.skipIf(!process.env.DATABASE_URL)("password retry findings", () => {
           .spyOn(Date, "now")
           .mockReturnValue(realNow() + (i % 2 ? 60_000 : 0));
         statuses.push(
-          (
-            await verifyByCredentials({
-              username: user.username!,
-              password: `guess-${i}`,
-            })
-          ).status
+          (await checkPassword(user.id, user.password!, `guess-${i}`)).status
         );
         spy.mockRestore();
       }
 
       // These all happen within a second or two, so at most one guess should be checked
       expect(
-        statuses.filter((status) => status === "invalid_credentials").length
+        statuses.filter((status) => status === "incorrect").length
       ).toBeLessThanOrEqual(1);
     }
   );

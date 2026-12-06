@@ -17,7 +17,7 @@ const TIME_ZONE = "Pacific/Kiritimati"; // UTC+14
 const PASSWORD = "Corr3ct-horse";
 
 let prisma: typeof import("@linkwarden/prisma").prisma;
-let verifyByCredentials: typeof import("./verifyByCredentials").default;
+let checkPassword: typeof import("./checkPassword").default;
 
 const createdIds: number[] = [];
 
@@ -35,7 +35,7 @@ describe.skipIf(!process.env.DATABASE_URL)(
       );
 
       prisma = (await import("@linkwarden/prisma")).prisma;
-      verifyByCredentials = (await import("./verifyByCredentials")).default;
+      checkPassword = (await import("./checkPassword")).default;
     });
 
     afterEach(() => {
@@ -59,16 +59,16 @@ describe.skipIf(!process.env.DATABASE_URL)(
       const username = `timezone-${Date.now().toString(36)}${Math.random()
         .toString(36)
         .slice(2, 7)}`;
+      const hash = bcrypt.hashSync(PASSWORD, 4);
       const user = await prisma.user.create({
-        data: { username, password: bcrypt.hashSync(PASSWORD, 4) },
+        data: { username, password: hash },
       });
       createdIds.push(user.id);
 
       for (let i = 0; i < 15; i++)
-        expect(
-          (await verifyByCredentials({ username, password: `wrong-${i}` }))
-            .status
-        ).toBe("invalid_credentials");
+        expect((await checkPassword(user.id, hash, `wrong-${i}`)).status).toBe(
+          "incorrect"
+        );
 
       const { passwordRetryAt } = await prisma.user.findUniqueOrThrow({
         where: { id: user.id },
@@ -78,16 +78,17 @@ describe.skipIf(!process.env.DATABASE_URL)(
         10_000
       );
 
-      expect(
-        await verifyByCredentials({ username, password: PASSWORD })
-      ).toMatchObject({ status: "too_many_attempts", retryAfter: 25 });
+      expect(await checkPassword(user.id, hash, PASSWORD)).toMatchObject({
+        status: "too_many_attempts",
+        retryAfter: 25,
+      });
 
       // 26 seconds later by the app's clock
       const later = Date.now() + 26_000;
       vi.spyOn(Date, "now").mockReturnValue(later);
-      expect(
-        (await verifyByCredentials({ username, password: PASSWORD })).status
-      ).toBe("success");
+      expect((await checkPassword(user.id, hash, PASSWORD)).status).toBe(
+        "correct"
+      );
     });
   }
 );

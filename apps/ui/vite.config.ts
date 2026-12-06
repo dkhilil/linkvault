@@ -2,8 +2,9 @@ import path from "node:path";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
-// The Next.js API server: `yarn web:dev` runs it on 3001 next to this dev server.
-const api = "http://localhost:3001";
+// The Go server (`yarn server:dev`, port 3000) answers /api itself or passes
+// it on to the Next.js API (`yarn web:dev`, port 3001).
+const api = "http://localhost:3000";
 
 export default defineConfig({
   plugins: [react()],
@@ -11,7 +12,7 @@ export default defineConfig({
     alias: { "@": path.join(import.meta.dirname, "src") },
   },
   server: {
-    port: 3000,
+    port: 5173,
     host: true,
     proxy: {
       "/api": api,
