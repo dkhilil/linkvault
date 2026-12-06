@@ -1,12 +1,12 @@
 import { Tag } from "@linkwarden/prisma/client";
 import { useQuery, UseQueryResult } from "@tanstack/react-query";
-import { useRouter } from "next/router";
+import { useMatch, useParams } from "react-router";
 
 type TagIncludingCount = Tag & { _count: { links: number } };
 
 const usePublicTags = (): UseQueryResult<TagIncludingCount[]> => {
-  const router = useRouter();
-  const collectionId = Number(router.query.id);
+  const { id } = useParams();
+  const collectionId = Number(id);
 
   return useQuery({
     queryKey: ["publicTags", collectionId],

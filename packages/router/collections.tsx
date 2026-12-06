@@ -1,11 +1,8 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import {
-  CollectionIncludingMembersAndLinkCount,
-  MobileAuth,
-} from "@linkwarden/types/global";
-import { useSession } from "next-auth/react";
+import { CollectionIncludingMembersAndLinkCount } from "@linkwarden/types/global";
+import { useSession } from "./session";
 import type toaster from "react-hot-toast";
-import { TFunction } from "next-i18next";
+import type { TFunction } from "i18next";
 
 const getCollectionSubtreeIds = (collections: any[] = [], rootId: number) => {
   const byParent = new Map<number, number[]>();
@@ -73,29 +70,13 @@ const removeCollectionsFromDashboard = (
   };
 };
 
-const useCollections = (auth?: MobileAuth) => {
-  let status: "loading" | "authenticated" | "unauthenticated";
-
-  if (!auth) {
-    const session = useSession();
-    status = session.status;
-  } else {
-    status = auth?.status;
-  }
+const useCollections = () => {
+  const { status } = useSession();
 
   return useQuery({
     queryKey: ["collections"],
     queryFn: async (): Promise<CollectionIncludingMembersAndLinkCount[]> => {
-      const response = await fetch(
-        (auth?.instance ? auth?.instance : "") + "/api/v1/collections",
-        auth?.session
-          ? {
-              headers: {
-                Authorization: `Bearer ${auth.session}`,
-              },
-            }
-          : undefined
-      );
+      const response = await fetch("/api/v1/collections");
       const data = await response.json();
 
       if (Array.isArray(data.response)) return data.response;
@@ -105,24 +86,18 @@ const useCollections = (auth?: MobileAuth) => {
   });
 };
 
-const useCreateCollection = (auth?: MobileAuth) => {
+const useCreateCollection = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: async (body: any) => {
-      const response = await fetch(
-        (auth?.instance ? auth?.instance : "") + "/api/v1/collections",
-        {
-          body: JSON.stringify(body),
-          headers: {
-            "Content-Type": "application/json",
-            ...(auth?.session
-              ? { Authorization: `Bearer ${auth.session}` }
-              : {}),
-          },
-          method: "POST",
-        }
-      );
+      const response = await fetch("/api/v1/collections", {
+        body: JSON.stringify(body),
+        headers: {
+          "Content-Type": "application/json",
+        },
+        method: "POST",
+      });
 
       const data = await response.json();
 
@@ -178,12 +153,10 @@ const useUpdateCollection = () => {
 };
 
 const useDeleteCollection = ({
-  auth,
   Alert,
   toast,
   t,
 }: {
-  auth?: MobileAuth;
   Alert?: any;
   toast?: typeof toaster;
   t?: TFunction;
@@ -192,18 +165,12 @@ const useDeleteCollection = ({
 
   return useMutation({
     mutationFn: async (id: number) => {
-      const response = await fetch(
-        (auth?.instance ? auth?.instance : "") + `/api/v1/collections/${id}`,
-        {
-          method: "DELETE",
-          headers: {
-            "Content-Type": "application/json",
-            ...(auth?.session
-              ? { Authorization: `Bearer ${auth.session}` }
-              : {}),
-          },
-        }
-      );
+      const response = await fetch(`/api/v1/collections/${id}`, {
+        method: "DELETE",
+        headers: {
+          "Content-Type": "application/json",
+        },
+      });
 
       const data = await response.json();
 

@@ -27,7 +27,7 @@ jobs:
     name: Unit
     uses: ./.github/workflows/unit-tests.yml
     with:
-      areas: '["Web", "Worker and packages"]'
+      areas: '["Web", "UI", "Worker and packages"]'
 
   integration:
     name: Integration

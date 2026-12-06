@@ -2,7 +2,7 @@ import { prisma } from "@linkwarden/prisma";
 import { UsersAndCollections } from "@linkwarden/prisma/client";
 import getPermission from "@/lib/api/getPermission";
 import { moveFiles, removeFiles } from "@linkwarden/filesystem";
-import isValidUrl from "@/lib/shared/isValidUrl";
+import isValidUrl from "@linkwarden/lib/isValidUrl";
 import {
   UpdateLinkSchema,
   UpdateLinkSchemaType,

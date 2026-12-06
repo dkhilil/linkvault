@@ -10,7 +10,8 @@ Yarn 4 workspaces monorepo (`apps/*` and `packages/*`). No Turborepo; orchestrat
 
 | Path | Workspace | What it is |
 | --- | --- | --- |
-| `apps/web` | `@linkwarden/web` | Next.js app (Pages Router). Serves the UI and the whole REST API. |
+| `apps/ui` | `@linkwarden/ui` | Web UI: Vite + React Router single-page app. Built into `apps/web/public`. |
+| `apps/web` | `@linkwarden/web` | Next.js (Pages Router) server: the whole REST API, and the built UI as static files (every non-`/api` path falls back to `index.html`). |
 | `apps/worker` | `@linkwarden/worker` | Long-running Node/tsx process. Preservation, search indexing, RSS polling, data migrations. |
 
 ### Packages
@@ -23,7 +24,7 @@ Shared code, all plain TypeScript source with `main: index.ts` (no build step; c
 | `packages/types` | `@linkwarden/types` | Shared TypeScript types (`global.ts` is the big one). |
 | `packages/lib` | `@linkwarden/lib` | Server and client helpers: Zod schemas (`schemaValidation.ts`), constants, SSRF guards (`ssrf.ts`, `safeFetch.ts`), Meilisearch client, mailer, RSS handling, format helpers. |
 | `packages/filesystem` | `@linkwarden/filesystem` | Storage abstraction. Writes to local disk or S3-compatible object storage depending on whether S3 env vars are set. |
-| `packages/router` | `@linkwarden/router` | TanStack Query hooks (`useLinks`, `useCollections`, `useTags`, ...) used by the web UI. |
+| `packages/router` | `@linkwarden/router` | TanStack Query hooks (`useLinks`, `useCollections`, `useTags`, ...) and the session hooks (`session.tsx`) used by the web UI. |
 
 Dependency direction: `prisma` → `types` → `lib`/`filesystem` → `router` → apps. Nothing in `packages/` imports from `apps/`.
 
@@ -35,6 +36,7 @@ Dependency direction: `prisma` → `types` → `lib`/`filesystem` → `router` �
 2. Business logic lives in `apps/web/lib/api/controllers/<resource>/`. Routes stay dumb; controllers return `{ status, response }`.
 3. Permissions for shared collections go through `apps/web/lib/api/getPermission.ts` and `getAccessibleCollectionIds.ts`. Any new link or collection query must respect collection membership, not just ownership.
 4. Client components never call `axios` directly; they use the hooks in `packages/router`, which own cache keys, optimistic updates and invalidation rules.
+5. The UI is a client-only app: no server rendering, no Next.js imports in `apps/ui` or `packages/router`. Inside `apps/ui`, `@/` means `apps/ui/src`; inside `apps/web` it means `apps/web`.
 
 ### Preservation path (worker)
 
@@ -64,8 +66,9 @@ yarn prisma:deploy      # apply migrations (use prisma:dev to create one)
 **Develop**
 
 ```bash
-yarn concurrently:dev   # web + worker together (the usual one)
-yarn web:dev            # web only, localhost:3000
+yarn concurrently:dev   # UI (Vite, :3000) + API (Next, :3001) + worker; the usual one
+yarn ui:dev             # UI only, localhost:3000, proxies /api to :3001
+yarn web:dev            # API only, localhost:3001
 yarn worker:dev         # worker only, tsx watch
 yarn prisma:studio      # inspect the database
 ```
@@ -73,7 +76,7 @@ yarn prisma:studio      # inspect the database
 **Build and run production locally**
 
 ```bash
-yarn web:build          # next build
+yarn web:build          # vite build into apps/web/public, then next build
 yarn concurrently:start # web + worker in production mode
 yarn docker:build       # docker compose up --build (postgres + meilisearch + app)
 ```
@@ -89,10 +92,10 @@ Note: `yarn web:build` writes into `apps/web/.next`, which will disturb a `yarn 
 ```bash
 yarn test               # vitest (watch), unit tests colocated as *.test.ts
 yarn coverage           # vitest run --coverage
-yarn workspace @linkwarden/web e2e   # Playwright E2E in apps/web/e2e
+yarn workspace @linkwarden/web e2e   # Playwright E2E in apps/web/e2e (needs yarn web:build)
 ```
 
-**Other**: `yarn format` (Prettier across workspaces), `yarn workspace @linkwarden/worker typecheck`.
+**Other**: `yarn format` (Prettier across workspaces), `yarn workspace @linkwarden/worker typecheck`, `yarn workspace @linkwarden/ui typecheck`.
 
 ## Configuration
 
@@ -102,7 +105,7 @@ A single root `.env` feeds every workspace. `.env.sample` is the documented list
 
 `main` is the only long-lived branch. CI in `.github/workflows/`: build, unit, integration and Playwright E2E checks on push and PR (`ci.yml`, areas defined in `.github/scripts/test-areas.mjs`), and release containers published to `ghcr.io/hankeybannister/linkvault` on tag.
 
-Translations live in `apps/web/public/locales/<lang>/common.json`. Add new keys to `en` first; other languages fall back to English for missing keys.
+Translations live in `apps/ui/src/locales/<lang>/common.json`; the languages offered are listed in `packages/lib/languages.ts`. Add new keys to `en` first; other languages fall back to English for missing keys.
 
 ## Upstream
 
@@ -114,5 +117,5 @@ Translations live in `apps/web/public/locales/<lang>/common.json`. Add new keys 
 - Validate request bodies with the Zod schemas in `packages/lib/schemaValidation.ts` rather than ad-hoc checks.
 - Any outbound fetch of a user-supplied URL goes through `safeFetch` / the SSRF helpers. This is a security boundary; do not bypass it.
 - Server-side data access belongs in a controller under `apps/web/lib/api/controllers/`, client-side data access in a `packages/router` hook. Logic shared by the web app and the worker belongs in `packages/lib`, not in `apps/web`.
-- UI is Tailwind plus DaisyUI with some Radix primitives. Prefer existing components in `apps/web/components/` over new one-off ones.
+- UI is Tailwind plus DaisyUI with some Radix primitives. Prefer existing components in `apps/ui/src/components/` over new one-off ones.
 - Styling and copy: plain, direct tone. When something is blocked by a site (paywalls, bot protection), describe it as that site's restriction.

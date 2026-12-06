@@ -1,39 +1,18 @@
 import { UpdateUserPreferenceSchemaType } from "@linkwarden/lib/schemaValidation";
 import { resolveTheme } from "@linkwarden/lib/utils";
 import { User } from "@linkwarden/prisma/client";
-import { GetUserByIdResponse, MobileAuth } from "@linkwarden/types/global";
+import { GetUserByIdResponse } from "@linkwarden/types/global";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useSession } from "next-auth/react";
+import { useSession } from "./session";
 
-const useUser = (auth?: MobileAuth) => {
-  let status: "authenticated" | "loading" | "unauthenticated";
-  let userId: string = "";
-
-  if (!auth) {
-    const { data, status: s } = useSession();
-    status = s;
-    userId = (data?.user as any)?.id;
-  } else {
-    status = auth.status;
-  }
-
-  const url = auth
-    ? auth?.instance + "/api/v1/users/me"
-    : "/api/v1/users/" + userId;
+const useUser = () => {
+  const { data: session, status } = useSession();
+  const userId = session?.user?.id;
 
   return useQuery({
     queryKey: ["user"],
     queryFn: async () => {
-      const response = await fetch(
-        url,
-        auth?.session
-          ? {
-              headers: {
-                Authorization: `Bearer ${auth.session}`,
-              },
-            }
-          : undefined
-      );
+      const response = await fetch("/api/v1/users/" + userId);
 
       if (!response.ok)
         throw Object.assign(new Error("Failed to fetch user data."), {
@@ -42,16 +21,13 @@ const useUser = (auth?: MobileAuth) => {
 
       const data = (await response.json()).response as GetUserByIdResponse;
 
-      if (!auth)
-        document
-          .querySelector("html")
-          ?.setAttribute("data-theme", resolveTheme(data.theme) || "dark");
+      document
+        .querySelector("html")
+        ?.setAttribute("data-theme", resolveTheme(data.theme) || "dark");
 
       return data;
     },
-    enabled: !auth
-      ? !!userId && status === "authenticated"
-      : status === "authenticated",
+    enabled: !!userId && status === "authenticated",
     placeholderData: {} as GetUserByIdResponse,
   });
 };
@@ -90,29 +66,21 @@ const useUpdateUser = () => {
   });
 };
 
-const useUpdateUserPreference = (auth?: MobileAuth) => {
+const useUpdateUserPreference = () => {
   const queryClient = useQueryClient();
-  const { data: session } = auth ? { data: null } : useSession();
+  const { data: session } = useSession();
 
   return useMutation({
     mutationFn: async (preference: UpdateUserPreferenceSchemaType) => {
-      const userId = auth
-        ? queryClient.getQueryData<GetUserByIdResponse>(["user"])?.id
-        : (session?.user as any)?.id;
+      const userId = session?.user?.id;
 
-      const response = await fetch(
-        (auth ? auth.instance : "") + `/api/v1/users/${userId}/preference`,
-        {
-          method: "PUT",
-          headers: {
-            "Content-Type": "application/json",
-            ...(auth?.session
-              ? { Authorization: `Bearer ${auth.session}` }
-              : {}),
-          },
-          body: JSON.stringify(preference),
-        }
-      );
+      const response = await fetch(`/api/v1/users/${userId}/preference`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(preference),
+      });
 
       const data = await response.json();
 
@@ -127,10 +95,9 @@ const useUpdateUserPreference = (auth?: MobileAuth) => {
         ...data,
       }));
 
-      if (!auth)
-        document
-          .querySelector("html")
-          ?.setAttribute("data-theme", resolveTheme(data.theme) || "dark");
+      document
+        .querySelector("html")
+        ?.setAttribute("data-theme", resolveTheme(data.theme) || "dark");
     },
     onMutate: async (user) => {
       await queryClient.cancelQueries({ queryKey: ["user"] });

@@ -4,38 +4,19 @@ import {
   useQueryClient,
   UseQueryResult,
 } from "@tanstack/react-query";
-import { useSession } from "next-auth/react";
+import { useSession } from "./session";
 import { Highlight } from "@linkwarden/prisma/client";
 import { PostHighlightSchemaType } from "@linkwarden/lib/schemaValidation";
-import { MobileAuth } from "@linkwarden/types/global";
 
 const useGetLinkHighlights = (
-  linkId: number,
-  auth?: MobileAuth
+  linkId: number
 ): UseQueryResult<Highlight[], Error> => {
-  let status: "loading" | "authenticated" | "unauthenticated";
-
-  if (!auth) {
-    const session = useSession();
-    status = session.status;
-  } else {
-    status = auth.status;
-  }
+  const { status } = useSession();
 
   return useQuery({
     queryKey: ["highlights", linkId],
     queryFn: async () => {
-      const response = await fetch(
-        (auth?.instance ? auth.instance : "") +
-          `/api/v1/links/${linkId}/highlights`,
-        auth?.session
-          ? {
-              headers: {
-                Authorization: `Bearer ${auth.session}`,
-              },
-            }
-          : undefined
-      );
+      const response = await fetch(`/api/v1/links/${linkId}/highlights`);
       if (!response.ok) throw new Error("Failed to fetch highlights.");
 
       const data = await response.json();
@@ -45,24 +26,18 @@ const useGetLinkHighlights = (
   });
 };
 
-const usePostHighlight = (linkId: number, auth?: MobileAuth) => {
+const usePostHighlight = (linkId: number) => {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: async (highlight: PostHighlightSchemaType) => {
-      const response = await fetch(
-        (auth?.instance ? auth.instance : "") + "/api/v1/highlights",
-        {
-          body: JSON.stringify({ ...highlight }),
-          headers: {
-            "Content-Type": "application/json",
-            ...(auth?.session
-              ? { Authorization: `Bearer ${auth.session}` }
-              : {}),
-          },
-          method: "POST",
-        }
-      );
+      const response = await fetch("/api/v1/highlights", {
+        body: JSON.stringify({ ...highlight }),
+        headers: {
+          "Content-Type": "application/json",
+        },
+        method: "POST",
+      });
 
       const data = await response.json();
       if (!response.ok) throw new Error(data.response);
@@ -87,23 +62,14 @@ const usePostHighlight = (linkId: number, auth?: MobileAuth) => {
   });
 };
 
-const useRemoveHighlight = (linkId: number, auth?: MobileAuth) => {
+const useRemoveHighlight = (linkId: number) => {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: async (highlightId: number) => {
-      const response = await fetch(
-        (auth?.instance ? auth.instance : "") +
-          `/api/v1/highlights/${highlightId}`,
-        {
-          method: "DELETE",
-          headers: {
-            ...(auth?.session
-              ? { Authorization: `Bearer ${auth.session}` }
-              : {}),
-          },
-        }
-      );
+      const response = await fetch(`/api/v1/highlights/${highlightId}`, {
+        method: "DELETE",
+      });
 
       const data = await response.json();
       if (!response.ok) throw new Error(data.response);

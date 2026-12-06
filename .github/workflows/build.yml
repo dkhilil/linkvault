@@ -33,5 +33,6 @@ jobs:
           path: |
             apps/web/.next
             !apps/web/.next/cache
+            apps/web/public
           include-hidden-files: true
           retention-days: 1

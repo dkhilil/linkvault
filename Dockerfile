@@ -22,6 +22,7 @@ RUN corepack enable
 
 # Copy only structure first for optimized caching
 COPY package.json yarn.lock .yarnrc.yml ./
+COPY apps/ui/package.json ./apps/ui/
 COPY apps/web/package.json ./apps/web/
 COPY apps/worker/package.json ./apps/worker/
 COPY packages/filesystem/package.json ./packages/filesystem/
@@ -32,7 +33,7 @@ COPY packages/types/package.json ./packages/types/
 
 # Install everything needed to build
 RUN --mount=type=cache,sharing=locked,target=/root/.yarn/berry/cache \
-    yarn workspaces focus linkwarden @linkwarden/web @linkwarden/worker
+    yarn workspaces focus linkwarden @linkwarden/ui @linkwarden/web @linkwarden/worker
 
 # Copy source and build
 COPY . .

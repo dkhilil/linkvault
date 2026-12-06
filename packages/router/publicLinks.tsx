@@ -6,22 +6,18 @@ import {
 } from "@linkwarden/types/global";
 import { anyPreservationPending } from "@linkwarden/lib/formatStats";
 import { PRESERVATION_POLL_INTERVAL } from "./links";
-import { useRouter } from "next/router";
+import { useMatch, useParams } from "react-router";
 
 const usePublicLinks = (params: LinkRequestQuery = {}) => {
-  const router = useRouter();
+  const { id } = useParams();
+  const isTagRoute = useMatch("/tags/:id") !== null;
+  const isPinnedRoute = useMatch("/links/pinned") !== null;
 
   const queryParamsObject = {
     sort: params.sort ?? Number(window.localStorage.getItem("sortBy")) ?? 0,
-    collectionId: params.collectionId ?? router.query.id,
-    tagId:
-      params.tagId ?? router.pathname === "/tags/[id]"
-        ? router.query.id
-        : undefined,
-    pinnedOnly:
-      params.pinnedOnly ?? router.pathname === "/links/pinned"
-        ? true
-        : undefined,
+    collectionId: params.collectionId ?? id,
+    tagId: params.tagId ?? isTagRoute ? id : undefined,
+    pinnedOnly: params.pinnedOnly ?? isPinnedRoute ? true : undefined,
     searchQueryString: params.searchQueryString,
   } as LinkRequestQuery;
 

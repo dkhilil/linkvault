@@ -36,7 +36,7 @@ cp .env.sample .env
 docker compose up -d
 ```
 
-The app listens on port 3000. Put it behind a reverse proxy with HTTPS before exposing it.
+The app listens on port 3000. Put it behind a reverse proxy with HTTPS before exposing it. [DEPLOY.md](./DEPLOY.md) describes a single-server setup with Caddy and automatic HTTPS.
 
 ## Development
 
@@ -44,7 +44,8 @@ Yarn 4 monorepo:
 
 | Path | What it is |
 | --- | --- |
-| `apps/web` | Next.js app: UI and the REST API under `/api/v1` |
+| `apps/ui` | Web UI: Vite + React Router single-page app |
+| `apps/web` | Next.js server: the REST API under `/api/v1`, and the built UI |
 | `apps/worker` | Background worker: page preservation (headless Chromium + `monolith`), search indexing, RSS polling |
 | `packages/prisma` | Database schema and migrations (PostgreSQL) |
 | `packages/types`, `packages/lib`, `packages/filesystem`, `packages/router` | Shared types, helpers, storage (local disk or S3) and TanStack Query hooks |
@@ -54,7 +55,7 @@ Workspace package names keep the upstream `@linkwarden/*` scope so upstream chan
 ```bash
 yarn install
 yarn prisma:deploy
-yarn concurrently:dev   # web on :3000 plus the worker
+yarn concurrently:dev   # UI on :3000, API on :3001, plus the worker
 yarn test               # unit tests (vitest)
 ```
 

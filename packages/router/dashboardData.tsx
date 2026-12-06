@@ -1,36 +1,17 @@
 import { UpdateDashboardLayoutSchemaType } from "@linkwarden/lib/schemaValidation";
-import {
-  LinkIncludingShortenedCollectionAndTags,
-  MobileAuth,
-} from "@linkwarden/types/global";
+import { LinkIncludingShortenedCollectionAndTags } from "@linkwarden/types/global";
 import { anyPreservationPending } from "@linkwarden/lib/formatStats";
 import { PRESERVATION_POLL_INTERVAL } from "./links";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useSession } from "next-auth/react";
+import { useSession } from "./session";
 
-const useDashboardData = (auth?: MobileAuth) => {
-  let status: "loading" | "authenticated" | "unauthenticated";
-
-  if (!auth) {
-    const session = useSession();
-    status = session.status;
-  } else {
-    status = auth?.status;
-  }
+const useDashboardData = () => {
+  const { status } = useSession();
 
   return useQuery({
     queryKey: ["dashboardData"],
     queryFn: async () => {
-      const response = await fetch(
-        (auth?.instance ? auth?.instance : "") + "/api/v2/dashboard",
-        auth?.session
-          ? {
-              headers: {
-                Authorization: `Bearer ${auth.session}`,
-              },
-            }
-          : undefined
-      );
+      const response = await fetch("/api/v2/dashboard");
       const data = await response.json();
 
       if (!response.ok)

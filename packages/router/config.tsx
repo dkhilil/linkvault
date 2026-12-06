@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { MobileAuth } from "@linkwarden/types/global";
 
 export type Config = {
   DISABLE_REGISTRATION: boolean | null;
@@ -52,24 +51,11 @@ const isAtLeastInstanceVersion = (
   return compareInstanceVersions(version, minimumVersion) >= 0;
 };
 
-const useConfig = (auth?: MobileAuth) => {
-  const isMobile = auth !== undefined;
-
+const useConfig = () => {
   return useQuery({
-    queryKey: ["config", auth?.instance ?? "web"],
-    enabled:
-      !isMobile || (auth.status === "authenticated" && Boolean(auth.instance)),
+    queryKey: ["config"],
     queryFn: async () => {
-      const response = await fetch(
-        (auth?.instance ? auth.instance : "") + "/api/v1/config",
-        auth?.session
-          ? {
-              headers: {
-                Authorization: `Bearer ${auth.session}`,
-              },
-            }
-          : undefined
-      );
+      const response = await fetch("/api/v1/config");
       const data = await response.json();
 
       return data.response as Config;

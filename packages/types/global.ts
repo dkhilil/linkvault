@@ -182,12 +182,6 @@ export interface ArchivalSettings {
   archiveAsWaybackMachine: boolean;
 }
 
-export interface MobileAuth {
-  status: "loading" | "authenticated" | "unauthenticated";
-  session: string | null;
-  instance: string | null;
-}
-
 export interface MobileData {
   shareIntent: {
     hasShareIntent: boolean;

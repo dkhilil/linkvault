@@ -7,14 +7,14 @@
     "@linkwarden/lib": "*",
     "@linkwarden/prisma": "*",
     "@linkwarden/types": "*",
-    "next": "15.5.29",
-    "next-i18next": "^15.3.0",
     "react-hot-toast": "^2.4.1"
   },
   "peerDependencies": {
     "@tanstack/react-query": "^5.51.15",
     "@tanstack/react-query-devtools": "^5.51.15",
-    "next-auth": "^4.22.1",
-    "react": "^19.1.0"
+    "i18next": "^23.11.5",
+    "react": "^19.1.0",
+    "react-i18next": "^14.1.2",
+    "react-router": "^7.18.7"
   }
 }

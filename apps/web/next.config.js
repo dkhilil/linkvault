@@ -1,19 +1,49 @@
 /** @type {import('next').NextConfig} */
 const path = require("path");
 const { version } = require("./package.json");
-const { i18n } = require("./next-i18next.config");
 
+// The web UI is a Vite single-page app (apps/ui) built into ./public. Next.js
+// only serves the REST API under /api and hands every other path to the SPA.
 const nextConfig = {
-  i18n,
   reactStrictMode: true,
   devIndicators: false,
-  staticPageGenerationTimeout: 1000,
-  images: {
-    minimumCacheTTL: 10,
-  },
   transpilePackages: ["@linkwarden/prisma"],
   env: {
     version,
+  },
+  async rewrites() {
+    return {
+      beforeFiles: [
+        {
+          source: "/public/collections/:id/rss",
+          destination: "/api/v1/public/collections/:id/rss",
+        },
+      ],
+      fallback: [
+        {
+          source: "/:path((?!api/|assets/).*)",
+          destination: "/index.html",
+        },
+      ],
+    };
+  },
+  async headers() {
+    return [
+      {
+        // Vite fingerprints everything it emits under /assets
+        source: "/assets/:path*",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=31536000, immutable",
+          },
+        ],
+      },
+      {
+        source: "/index.html",
+        headers: [{ key: "Cache-Control", value: "no-cache" }],
+      },
+    ];
   },
   webpack(config, { dev, webpack }) {
     config.resolve.fallback = {

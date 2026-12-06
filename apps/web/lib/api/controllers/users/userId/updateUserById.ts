@@ -5,7 +5,7 @@ import { removeFile, createFile, createFolder } from "@linkwarden/filesystem";
 import sendChangeEmailVerificationRequest from "@/lib/api/sendChangeEmailVerificationRequest";
 import revokeUserSessions from "@/lib/api/revokeUserSessions";
 import checkPassword from "@/lib/api/checkPassword";
-import { i18n } from "next-i18next.config";
+import { DEFAULT_LANGUAGE, LANGUAGES } from "@linkwarden/lib/languages";
 import { UpdateUserSchema } from "@linkwarden/lib/schemaValidation";
 
 const emailEnabled =
@@ -215,7 +215,9 @@ export default async function updateUserById(
       collectionOrder: data.collectionOrder?.filter(
         (value, index, self) => self.indexOf(value) === index
       ),
-      locale: i18n.locales.includes(data.locale || "") ? data.locale : "en",
+      locale: LANGUAGES.includes(data.locale || "")
+        ? data.locale
+        : DEFAULT_LANGUAGE,
       archiveAsScreenshot: data.archiveAsScreenshot,
       archiveAsMonolith: data.archiveAsMonolith,
       archiveAsPDF: data.archiveAsPDF,

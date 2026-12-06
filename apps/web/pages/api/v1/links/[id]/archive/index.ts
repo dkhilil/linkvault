@@ -1,7 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { prisma } from "@linkwarden/prisma";
 import verifyUser from "@/lib/api/verifyUser";
-import isValidUrl from "@/lib/shared/isValidUrl";
+import isValidUrl from "@linkwarden/lib/isValidUrl";
 import { UsersAndCollections } from "@linkwarden/prisma/client";
 import getPermission from "@/lib/api/getPermission";
 import { removeFiles } from "@linkwarden/filesystem";

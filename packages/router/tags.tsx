@@ -7,12 +7,11 @@ import {
 } from "@tanstack/react-query";
 import { useMemo } from "react";
 import {
-  MobileAuth,
   TagIncludingLinkCount,
   TagRequestQuery,
   TagSort,
 } from "@linkwarden/types/global";
-import { useSession } from "next-auth/react";
+import { useSession } from "./session";
 import { ArchivalTagOption } from "@linkwarden/types/inputSelect";
 import {
   MergeTagsSchemaType,
@@ -43,15 +42,6 @@ const buildQueryString = (params: TagRequestQuery) => {
         )}`
     )
     .join("&");
-};
-
-const getAuthStatus = (auth?: MobileAuth) => {
-  if (!auth) {
-    const session = useSession();
-    return session.status;
-  }
-
-  return auth.status;
 };
 
 const supportsTagPagination = (version?: string | null) => {
@@ -162,9 +152,9 @@ const removeTagFromQueryData = (
   };
 };
 
-const useTags = (auth?: MobileAuth, options: UseTagsOptions = {}) => {
-  const status = getAuthStatus(auth);
-  const config = useConfig(auth);
+const useTags = (options: UseTagsOptions = {}) => {
+  const { status } = useSession();
+  const config = useConfig();
   const normalizedSearch = options.search?.trim() || undefined;
 
   const params = useMemo(
@@ -181,14 +171,10 @@ const useTags = (auth?: MobileAuth, options: UseTagsOptions = {}) => {
   );
 
   const query = useInfiniteQuery({
-    queryKey: [
-      "tags",
-      { params, shouldUsePaginatedSchema, auth: auth?.instance },
-    ],
+    queryKey: ["tags", { params, shouldUsePaginatedSchema }],
     queryFn: async ({ pageParam, queryKey }) => {
       const supportsPagination = (queryKey[1] as any).shouldUsePaginatedSchema;
       const url =
-        (auth?.instance ? auth.instance : "") +
         "/api/v1/tags" +
         (supportsPagination
           ? `?cursor=${pageParam}${
@@ -200,16 +186,7 @@ const useTags = (auth?: MobileAuth, options: UseTagsOptions = {}) => {
             ? `?${(queryKey[1] as any).params}`
             : "");
 
-      const response = await fetch(
-        url,
-        auth?.session
-          ? {
-              headers: {
-                Authorization: `Bearer ${auth.session}`,
-              },
-            }
-          : undefined
-      );
+      const response = await fetch(url);
 
       if (!response.ok) throw new Error("Failed to fetch tags.");
 
@@ -244,27 +221,19 @@ const useTags = (auth?: MobileAuth, options: UseTagsOptions = {}) => {
   };
 };
 
-const useTag = (tagId?: number, auth?: MobileAuth) => {
-  const status = getAuthStatus(auth);
-  const config = useConfig(auth);
+const useTag = (tagId?: number) => {
+  const { status } = useSession();
+  const config = useConfig();
 
   return useQuery({
-    queryKey: ["tag", tagId, auth?.instance ?? "web"],
+    queryKey: ["tag", tagId],
     queryFn: async () => {
       const shouldUsePaginatedSchema = supportsTagPagination(
         config.data?.INSTANCE_VERSION
       );
 
       const response = await fetch(
-        (auth?.instance ? auth.instance : "") +
-          (shouldUsePaginatedSchema ? `/api/v1/tags/${tagId}` : "/api/v1/tags"),
-        auth?.session
-          ? {
-              headers: {
-                Authorization: `Bearer ${auth.session}`,
-              },
-            }
-          : undefined
+        shouldUsePaginatedSchema ? `/api/v1/tags/${tagId}` : "/api/v1/tags"
       );
 
       const data = await response.json();
@@ -319,24 +288,18 @@ const useUpdateTag = () => {
   });
 };
 
-const useUpsertTags = (auth?: MobileAuth) => {
+const useUpsertTags = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: async (tags: ArchivalTagOption[]) => {
-      const response = await fetch(
-        (auth?.instance ? auth.instance : "") + "/api/v1/tags",
-        {
-          body: JSON.stringify({ tags }),
-          headers: {
-            "Content-Type": "application/json",
-            ...(auth?.session
-              ? { Authorization: `Bearer ${auth.session}` }
-              : {}),
-          },
-          method: "POST",
-        }
-      );
+      const response = await fetch("/api/v1/tags", {
+        body: JSON.stringify({ tags }),
+        headers: {
+          "Content-Type": "application/json",
+        },
+        method: "POST",
+      });
 
       const data = await response.json();
       if (!response.ok) throw new Error(data.response);
@@ -350,22 +313,14 @@ const useUpsertTags = (auth?: MobileAuth) => {
   });
 };
 
-const useRemoveTag = (auth?: MobileAuth) => {
+const useRemoveTag = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: async (tagId: number) => {
-      const response = await fetch(
-        (auth?.instance ? auth.instance : "") + `/api/v1/tags/${tagId}`,
-        {
-          method: "DELETE",
-          headers: {
-            ...(auth?.session
-              ? { Authorization: `Bearer ${auth.session}` }
-              : {}),
-          },
-        }
-      );
+      const response = await fetch(`/api/v1/tags/${tagId}`, {
+        method: "DELETE",
+      });
 
       const data = await response.json();
       if (!response.ok) throw new Error(data.response);

@@ -1,0 +1,59 @@
+# Single-server production stack: LinkVault behind Caddy with automatic HTTPS.
+# Run from the repository root: docker compose -f deploy/compose.yaml up -d --build
+# Settings come from the repository's .env (see DEPLOY.md).
+name: linkvault
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    env_file: ../.env
+    restart: unless-stopped
+    volumes:
+      - ../pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  meilisearch:
+    image: getmeili/meilisearch:v1.13.3
+    env_file: ../.env
+    restart: unless-stopped
+    volumes:
+      - ../meili_data:/meili_data
+
+  linkvault:
+    build: ..
+    image: linkvault:latest
+    env_file: ../.env
+    environment:
+      - DATABASE_URL=postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/postgres
+      - MEILI_HOST=http://meilisearch:7700
+    restart: unless-stopped
+    volumes:
+      - ../data:/data/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+      meilisearch:
+        condition: service_started
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    env_file: ../.env
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - linkvault
+
+volumes:
+  caddy_data:
+  caddy_config:

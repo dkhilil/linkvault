@@ -10,10 +10,9 @@ import {
   ArchivedFormat,
   LinkIncludingShortenedCollectionAndTags,
   LinkRequestQuery,
-  MobileAuth,
   TagIncludingLinkCount,
 } from "@linkwarden/types/global";
-import { useSession } from "next-auth/react";
+import { useSession } from "./session";
 import {
   LinkArchiveActionSchemaType,
   PostLinkSchemaType,
@@ -25,11 +24,11 @@ import {
   isPreservationPending,
 } from "@linkwarden/lib/formatStats";
 import type toaster from "react-hot-toast";
-import { TFunction } from "next-i18next";
+import type { TFunction } from "i18next";
 
 export const PRESERVATION_POLL_INTERVAL = 5000;
 
-const useLinks = (params: LinkRequestQuery = {}, auth?: MobileAuth) => {
+const useLinks = (params: LinkRequestQuery = {}) => {
   const sort =
     params.sort ??
     (typeof window !== "undefined"
@@ -53,7 +52,7 @@ const useLinks = (params: LinkRequestQuery = {}, auth?: MobileAuth) => {
     params.searchQueryString,
   ]);
 
-  const query = useFetchLinks(queryString, auth);
+  const query = useFetchLinks(queryString);
 
   const links = useMemo(() => {
     return query.data?.pages?.flatMap((p) => p.links ?? []) ?? [];
@@ -67,36 +66,19 @@ const useLinks = (params: LinkRequestQuery = {}, auth?: MobileAuth) => {
   };
 };
 
-const useFetchLinks = (params: string, auth?: MobileAuth) => {
-  let status: "loading" | "authenticated" | "unauthenticated";
-
-  if (!auth) {
-    const session = useSession();
-    status = session.status;
-  } else {
-    status = auth?.status;
-  }
+const useFetchLinks = (params: string) => {
+  const { status } = useSession();
 
   return useInfiniteQuery({
     queryKey: ["links", { params }],
     queryFn: async (params) => {
       const url =
-        (auth?.instance ? auth?.instance : "") +
         "/api/v1/search?cursor=" +
         params.pageParam +
         ((params.queryKey[1] as any).params
           ? "&" + (params.queryKey[1] as any).params
           : "");
-      const response = await fetch(
-        url,
-        auth?.session
-          ? {
-              headers: {
-                Authorization: `Bearer ${auth.session}`,
-              },
-            }
-          : undefined
-      );
+      const response = await fetch(url);
       const data = await response.json();
 
       return {
@@ -448,12 +430,10 @@ const applyPinnedDelta = (oldData: any, delta: number) => {
 };
 
 const useAddLink = ({
-  auth,
   Alert,
   toast,
   t,
 }: {
-  auth?: MobileAuth;
   Alert?: any;
   toast?: typeof toaster;
   t?: TFunction;
@@ -470,19 +450,13 @@ const useAddLink = ({
         }
       }
 
-      const response = await fetch(
-        (auth?.instance ? auth?.instance : "") + "/api/v1/links",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            ...(auth?.session
-              ? { Authorization: `Bearer ${auth.session}` }
-              : {}),
-          },
-          body: JSON.stringify(link),
-        }
-      );
+      const response = await fetch("/api/v1/links", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(link),
+      });
 
       const data = await response.json();
 
@@ -616,12 +590,10 @@ const useAddLink = ({
 };
 
 const useUpdateLink = ({
-  auth,
   Alert,
   toast,
   t,
 }: {
-  auth?: MobileAuth;
   Alert?: any;
   toast?: typeof toaster;
   t?: TFunction;
@@ -630,19 +602,13 @@ const useUpdateLink = ({
 
   return useMutation({
     mutationFn: async (link: LinkIncludingShortenedCollectionAndTags) => {
-      const response = await fetch(
-        (auth?.instance ? auth?.instance : "") + `/api/v1/links/${link.id}`,
-        {
-          method: "PUT",
-          headers: {
-            "Content-Type": "application/json",
-            ...(auth?.session
-              ? { Authorization: `Bearer ${auth.session}` }
-              : {}),
-          },
-          body: JSON.stringify(link),
-        }
-      );
+      const response = await fetch(`/api/v1/links/${link.id}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(link),
+      });
 
       const data = await response.json();
 
@@ -773,12 +739,10 @@ const useUpdateLink = ({
 };
 
 const useDeleteLink = ({
-  auth,
   Alert,
   toast,
   t,
 }: {
-  auth?: MobileAuth;
   Alert?: any;
   toast?: typeof toaster;
   t?: TFunction;
@@ -787,17 +751,9 @@ const useDeleteLink = ({
 
   return useMutation({
     mutationFn: async (id: number) => {
-      const response = await fetch(
-        (auth?.instance ? auth?.instance : "") + `/api/v1/links/${id}`,
-        {
-          method: "DELETE",
-          headers: {
-            ...(auth?.session
-              ? { Authorization: `Bearer ${auth.session}` }
-              : {}),
-          },
-        }
-      );
+      const response = await fetch(`/api/v1/links/${id}`, {
+        method: "DELETE",
+      });
 
       const data = await response.json();
 
@@ -880,14 +836,12 @@ const useDeleteLink = ({
 type UseGetLinkParams = {
   id: number;
   isPublicRoute?: boolean;
-  auth?: MobileAuth;
   enabled?: boolean;
 };
 
 const useGetLink = ({
   id,
   isPublicRoute = false,
-  auth,
   enabled = false,
 }: UseGetLinkParams) => {
   const queryClient = useQueryClient();
@@ -903,20 +857,11 @@ const useGetLink = ({
           ? PRESERVATION_POLL_INTERVAL
           : false,
       queryFn: async () => {
-        const base = auth?.instance ?? "";
-        const route = isPublicRoute
+        const url = isPublicRoute
           ? `/api/v1/public/links/${id}`
           : `/api/v1/links/${id}`;
-        const url = `${base}${route}`;
 
-        const res = await fetch(
-          url,
-          auth?.session
-            ? {
-                headers: { Authorization: `Bearer ${auth.session}` },
-              }
-            : undefined
-        );
+        const res = await fetch(url);
         const payload = await res.json();
         if (!res.ok) {
           throw new Error(payload.response ?? "Failed to fetch link");
@@ -1136,12 +1081,10 @@ const useUploadFile = () => {
 };
 
 const useUpdateFile = ({
-  auth,
   Alert,
   toast,
   t,
 }: {
-  auth?: MobileAuth;
   Alert?: any;
   toast?: typeof toaster;
   t?: TFunction;
@@ -1170,18 +1113,12 @@ const useUpdateFile = ({
       formBody.append("file", file as any);
 
       const res = await fetch(
-        (auth?.instance ? auth?.instance : "") +
-          `/api/v1/archives/${linkId}?format=` +
+        `/api/v1/archives/${linkId}?format=` +
           format +
           (isPreview ? "&preview=true" : ""),
         {
           body: formBody,
           method: "POST",
-          headers: {
-            ...(auth?.session
-              ? { Authorization: `Bearer ${auth.session}` }
-              : {}),
-          },
         }
       );
 
@@ -1247,25 +1184,17 @@ const useBulkEditLinks = () => {
 };
 
 const useUpdateArchive = ({
-  auth,
   onAfterSuccess,
 }: {
-  auth?: MobileAuth;
   onAfterSuccess?: (linkId: number) => void | Promise<void>;
 } = {}) => {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: async (linkId: number) => {
-      const response = await fetch(
-        (auth?.instance ?? "") + `/api/v1/links/${linkId}/archive`,
-        {
-          method: "PUT",
-          headers: auth?.session
-            ? { Authorization: `Bearer ${auth.session}` }
-            : undefined,
-        }
-      );
+      const response = await fetch(`/api/v1/links/${linkId}/archive`, {
+        method: "PUT",
+      });
 
       const data = await response.json().catch(() => ({}));
       if (!response.ok)
