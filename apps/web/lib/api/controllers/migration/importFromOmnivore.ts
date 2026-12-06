@@ -35,7 +35,7 @@ export default async function importFromOmnivore(
   const hasTooManyLinks = await hasPassedLimit(userId, totalImports);
   if (hasTooManyLinks) {
     return {
-      response: `Your subscription has reached the maximum number of links allowed.`,
+      response: `You have reached the maximum number of links allowed.`,
       status: 400,
     };
   }

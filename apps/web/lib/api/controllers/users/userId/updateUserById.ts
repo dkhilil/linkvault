@@ -101,19 +101,7 @@ export default async function updateUserById(
 
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    include: {
-      accounts: {
-        select: {
-          type: true,
-        },
-      },
-    },
   });
-
-  const hasOAuthAccount =
-    user?.accounts.some((account) =>
-      ["oauth", "oidc"].includes(account.type)
-    ) || false;
 
   // The email arrives lowercased, but an older account's can be stored with
   // capitals, so one sent back the way it was loaded is unchanged too
@@ -135,7 +123,7 @@ export default async function updateUserById(
     if (!user.password) {
       return {
         response:
-          "User has no password. Please create one from the password settings page.",
+          "User has no password. Please set one by resetting your password.",
         status: 400,
       };
     }
@@ -162,71 +150,54 @@ export default async function updateUserById(
     sendChangeEmailVerificationRequest(
       user.email,
       data.email,
-      data.name?.trim() || user.name || "Linkwarden User"
+      data.name?.trim() || user.name || "LinkVault User"
     );
   }
 
   // Password Settings
 
   if (data.newPassword || data.oldPassword) {
-    const isCreatingPassword = !user?.password && hasOAuthAccount;
-
-    if (!data.newPassword || (!isCreatingPassword && !data.oldPassword))
+    if (!user?.password)
+      return {
+        response:
+          "User has no password. Please set one by resetting your password.",
+        status: 400,
+      };
+    else if (!data.newPassword || !data.oldPassword)
       return {
         response: "Please fill out all the fields.",
         status: 400,
       };
-    else if (!user?.password && !isCreatingPassword)
+
+    const passwordCheck = await checkPassword(
+      user.id,
+      user.password,
+      data.oldPassword
+    );
+
+    if (passwordCheck.status === "too_many_attempts")
       return {
-        response:
-          "User has no password. Please create one from the password settings page.",
+        response: passwordCheck.response,
+        status: 429,
+      };
+    else if (passwordCheck.status === "incorrect")
+      return {
+        response: "Old password is incorrect.",
         status: 400,
       };
-
-    if (!isCreatingPassword && user?.password && data.oldPassword) {
-      const passwordCheck = await checkPassword(
-        user.id,
-        user.password,
-        data.oldPassword
-      );
-
-      if (passwordCheck.status === "too_many_attempts")
-        return {
-          response: passwordCheck.response,
-          status: 429,
-        };
-      else if (passwordCheck.status === "incorrect")
-        return {
-          response: "Old password is incorrect.",
-          status: 400,
-        };
-      else if (data.newPassword === data.oldPassword)
-        return {
-          response: "New password must be different from the old password.",
-          status: 400,
-        };
-    }
+    else if (data.newPassword === data.oldPassword)
+      return {
+        response: "New password must be different from the old password.",
+        status: 400,
+      };
   }
 
   // Other settings / Apply changes
 
-  const isInvited =
-    user?.name === null && user.parentSubscriptionId && !user.password;
-
-  if (isInvited && data.password === "")
-    return {
-      response: "Password is required.",
-      status: 400,
-    };
-
-  const setsPassword =
-    isInvited || (data.newPassword && data.newPassword !== "");
-
   const saltRounds = 10;
-  const newHashedPassword = bcrypt.hashSync(
-    data.newPassword || data.password || "",
-    saltRounds
-  );
+  const newHashedPassword = data.newPassword
+    ? bcrypt.hashSync(data.newPassword, saltRounds)
+    : undefined;
 
   const updatedUser = await prisma.user.update({
     where: {
@@ -244,9 +215,6 @@ export default async function updateUserById(
       collectionOrder: data.collectionOrder?.filter(
         (value, index, self) => self.indexOf(value) === index
       ),
-      aiTaggingMethod: data.aiTaggingMethod,
-      aiPredefinedTags: data.aiPredefinedTags,
-      aiTagExistingLinks: data.aiTagExistingLinks,
       locale: i18n.locales.includes(data.locale || "") ? data.locale : "en",
       archiveAsScreenshot: data.archiveAsScreenshot,
       archiveAsMonolith: data.archiveAsMonolith,
@@ -255,51 +223,25 @@ export default async function updateUserById(
       archiveAsWaybackMachine: data.archiveAsWaybackMachine,
       linksRouteTo: data.linksRouteTo,
       preventDuplicateLinks: data.preventDuplicateLinks,
-      referredBy:
-        !user?.referredBy && data.referredBy ? data.referredBy : undefined,
-      password: setsPassword ? newHashedPassword : undefined,
+      password: newHashedPassword,
       // A new password starts with no wrong attempts
-      passwordRetries: setsPassword ? 0 : undefined,
-      passwordRetryAt: setsPassword ? null : undefined,
+      passwordRetries: newHashedPassword ? 0 : undefined,
+      passwordRetryAt: newHashedPassword ? null : undefined,
     },
     include: {
-      subscriptions: true,
       dashboardSections: true,
-      parentSubscription: {
-        include: {
-          user: true,
-        },
-      },
     },
   });
 
   // A changed password signs out every session and revokes every access token
-  if (data.newPassword && user?.password) await revokeUserSessions(userId);
+  if (newHashedPassword) await revokeUserSessions(userId);
 
-  const {
-    password,
-    subscriptions,
-    dashboardSections,
-    parentSubscription,
-    ...userInfo
-  } = updatedUser;
+  const { password, dashboardSections, ...userInfo } = updatedUser;
 
   const response = {
     ...userInfo,
     image: userInfo.image ? `${userInfo.image}?${Date.now()}` : "",
-    subscription: {
-      active: subscriptions?.active,
-      quantity: subscriptions?.quantity,
-      provider: subscriptions?.provider,
-    },
-    parentSubscription: {
-      active: parentSubscription?.active,
-      user: {
-        email: parentSubscription?.user.email,
-      },
-    },
     hasPassword: !!password,
-    hasOAuthAccount,
     dashboardSections: dashboardSections,
   };
 

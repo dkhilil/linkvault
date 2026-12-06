@@ -1,6 +1,6 @@
 import { UpdateUserPreferenceSchemaType } from "@linkwarden/lib/schemaValidation";
 import { resolveTheme } from "@linkwarden/lib/utils";
-import { Subscription, User } from "@linkwarden/prisma/client";
+import { User } from "@linkwarden/prisma/client";
 import { GetUserByIdResponse, MobileAuth } from "@linkwarden/types/global";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useSession } from "next-auth/react";
@@ -118,15 +118,7 @@ const useUpdateUserPreference = (auth?: MobileAuth) => {
 
       if (!response.ok) throw new Error(data.response);
 
-      return data.response as Omit<User, "password"> &
-        Partial<{ subscription: Subscription }> & {
-          parentSubscription: {
-            active: boolean | undefined;
-            user: {
-              email: string | null | undefined;
-            };
-          };
-        };
+      return data.response as Omit<User, "password">;
     },
     onSuccess: (data) => {
       // Merged, since this response leaves out fields like hasPassword

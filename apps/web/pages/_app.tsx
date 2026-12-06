@@ -55,7 +55,7 @@ function App({ Component, pageProps }: AppPropsWithLayout) {
       >
         <Analytics />
         <Head>
-          <title>Linkwarden</title>
+          <title>LinkVault</title>
           <meta name="viewport" content="width=device-width, initial-scale=1" />
           <meta name="theme-color" content="#ffffff" />
           <link

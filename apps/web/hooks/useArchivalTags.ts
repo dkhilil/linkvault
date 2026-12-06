@@ -22,7 +22,6 @@ const useArchivalTags = (initialTags: Tag[]) => {
       archiveAsPDF: tag.archiveAsPDF || false,
       archiveAsReadable: tag.archiveAsReadable || false,
       archiveAsWaybackMachine: tag.archiveAsWaybackMachine || false,
-      aiTag: tag.aiTag || false,
     });
 
     const archival = initialTags.filter(isArchivalTag).map(transformTag);
@@ -50,7 +49,6 @@ const useArchivalTags = (initialTags: Tag[]) => {
           archiveAsPDF: false,
           archiveAsReadable: false,
           archiveAsWaybackMachine: false,
-          aiTag: false,
         };
       }
 
@@ -62,7 +60,6 @@ const useArchivalTags = (initialTags: Tag[]) => {
         archiveAsPDF: false,
         archiveAsReadable: false,
         archiveAsWaybackMachine: false,
-        aiTag: false,
       };
     });
 
@@ -105,7 +102,6 @@ const useArchivalTags = (initialTags: Tag[]) => {
                 archiveAsPDF: null,
                 archiveAsReadable: null,
                 archiveAsWaybackMachine: null,
-                aiTag: null,
               }
             : t
         )
@@ -118,7 +114,6 @@ const useArchivalTags = (initialTags: Tag[]) => {
         archiveAsPDF: false,
         archiveAsReadable: false,
         archiveAsWaybackMachine: false,
-        aiTag: false,
       };
 
       setOptions((prev) => {
@@ -139,7 +134,6 @@ const useArchivalTags = (initialTags: Tag[]) => {
     icon: string;
     label: string;
   }[] = [
-    { type: "aiTag", icon: "bi-tag", label: t("ai_tagging") },
     {
       type: "archiveAsScreenshot",
       icon: "bi-file-earmark-image",

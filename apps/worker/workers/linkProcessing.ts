@@ -3,7 +3,7 @@ import { LinkWithCollectionOwnerAndTags } from "@linkwarden/types/global";
 import { delay } from "@linkwarden/lib/utils";
 import getLinkBatchFairly from "../lib/getLinkBatchFairly";
 import { launchBrowser } from "../lib/browser";
-import { countUnprocessedBillableLinks } from "../lib/countUnprocessedBillableLinks";
+import { countUnprocessedLinks } from "../lib/countUnprocessedLinks";
 import { Browser } from "playwright";
 
 const ARCHIVE_TAKE_COUNT = Number(process.env.ARCHIVE_TAKE_COUNT || "") || 5;
@@ -62,7 +62,7 @@ async function processBatch(
     })
   );
 
-  const unprocessedLinkCount = await countUnprocessedBillableLinks();
+  const unprocessedLinkCount = await countUnprocessedLinks();
 
   logInfo(
     `Processed ${links.length} link${
@@ -93,7 +93,6 @@ async function linkProcessingPersistent(interval: number) {
 
     const links = await getLinkBatchFairly({
       maxBatchLinks: ARCHIVE_TAKE_COUNT,
-      mode: "links",
     });
 
     if (links.length === 0) {
@@ -145,7 +144,6 @@ async function linkProcessingOnDemand(interval: number) {
   while (true) {
     const links = await getLinkBatchFairly({
       maxBatchLinks: ARCHIVE_TAKE_COUNT,
-      mode: "links",
     });
 
     if (links.length === 0) {

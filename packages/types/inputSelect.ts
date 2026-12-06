@@ -10,7 +10,6 @@ export interface ArchivalTagOption extends Option {
   archiveAsPDF?: boolean | null;
   archiveAsReadable?: boolean | null;
   archiveAsWaybackMachine?: boolean | null;
-  aiTag?: boolean | null;
 }
 
 export type ArchivalOptionKeys = keyof Omit<

@@ -1,12 +1,7 @@
 # Security
 
-The Linkwarden team and community take security bugs in Linkwarden seriously. We appreciate your efforts to responsibly disclose your findings, and will make every effort to acknowledge your contributions.
+Please do not report security vulnerabilities through public GitHub issues.
 
-# Reporting Security Issues
+Report them privately through the repository's [Security Advisory](https://github.com/hankeybannister/linkvault/security/advisories/new) form. Include the affected version, steps to reproduce and the impact you expect.
 
-**Please do not report security vulnerabilities through public GitHub issues.**
-
-Instead, please use the GitHub Security Advisory ["Report a Vulnerability"](https://github.com/linkwarden/linkwarden/security/advisories/new) tab.
-
-
-After the initial reply to your report, the security team will keep you informed of the progress towards a fix and full announcement, and may ask for additional information or guidance.
+Vulnerabilities that also affect upstream Linkwarden should be reported to the Linkwarden project as well: https://github.com/linkwarden/linkwarden/security/advisories/new

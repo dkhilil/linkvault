@@ -9,11 +9,6 @@ const nextConfig = {
   devIndicators: false,
   staticPageGenerationTimeout: 1000,
   images: {
-    remotePatterns: [
-      // For profile pictures (Google OAuth)
-      { hostname: "*.googleusercontent.com" },
-    ],
-
     minimumCacheTTL: 10,
   },
   transpilePackages: ["@linkwarden/prisma"],

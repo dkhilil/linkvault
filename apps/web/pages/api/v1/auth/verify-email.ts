@@ -1,5 +1,4 @@
 import { prisma } from "@linkwarden/prisma";
-import updateCustomerEmail from "@/lib/api/billing/updateStripeCustomerEmail";
 import { VerifyEmailSchema } from "@linkwarden/lib/schemaValidation";
 import type { NextApiRequest, NextApiResponse } from "next";
 
@@ -11,7 +10,7 @@ export default async function verifyEmail(
     if (process.env.NEXT_PUBLIC_DEMO === "true")
       return res.status(400).json({
         response:
-          "This action is disabled because this is a read-only demo of Linkwarden.",
+          "This action is disabled because this is a read-only demo of LinkVault.",
       });
 
     const dataValidation = VerifyEmailSchema.safeParse(req.query);
@@ -93,17 +92,8 @@ export default async function verifyEmail(
       });
     }
 
-    // Remove SSO provider
-    await prisma.account.deleteMany({
-      where: {
-        user: {
-          email: oldEmail,
-        },
-      },
-    });
-
     // Update email in db
-    const user = await prisma.user.update({
+    await prisma.user.update({
       where: {
         email: oldEmail,
       },
@@ -111,14 +101,7 @@ export default async function verifyEmail(
         email: newEmail.toLowerCase().trim(),
         unverifiedNewEmail: null,
       },
-      include: {
-        subscriptions: true,
-      },
     });
-
-    if (process.env.STRIPE_SECRET_KEY) {
-      await updateCustomerEmail(oldEmail, newEmail);
-    }
 
     // Clean up existing tokens
     await prisma.verificationToken.deleteMany({

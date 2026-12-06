@@ -6,7 +6,7 @@ import useLocalSettingsStore from "@/store/localSettings";
 import { useTranslation } from "next-i18next";
 import getServerSideProps from "@/lib/client/getServerSideProps";
 import { TagSort } from "@linkwarden/types/global";
-import { AiTaggingMethod, LinksRouteTo } from "@linkwarden/prisma/client";
+import { LinksRouteTo } from "@linkwarden/prisma/client";
 import {
   useUpdateUser,
   useUpdateUserPreference,
@@ -46,7 +46,6 @@ const Page: NextPageWithLayout = () => {
     removeTag,
   } = useArchivalTags(tags ? tags : []);
   const updateUser = useUpdateUser();
-  const [aiSubmitLoader, setAiSubmitLoader] = useState(false);
   const [archiveSubmitLoader, setArchiveSubmitLoader] = useState(false);
   const [linkSubmitLoader, setLinkSubmitLoader] = useState(false);
 
@@ -66,13 +65,6 @@ const Page: NextPageWithLayout = () => {
   const [archiveAsWaybackMachine, setArchiveAsWaybackMachine] =
     useState<boolean>(account.archiveAsWaybackMachine || false);
   const [linksRouteTo, setLinksRouteTo] = useState(account.linksRouteTo);
-  const [aiTaggingMethod, setAiTaggingMethod] = useState<AiTaggingMethod>(
-    account.aiTaggingMethod
-  );
-  const [aiPredefinedTags, setAiPredefinedTags] = useState<string[]>();
-  const [aiTagExistingLinks, setAiTagExistingLinks] = useState<boolean>(
-    account.aiTagExistingLinks ?? false
-  );
   const [hasArchiveTagChanges, setHasArchiveTagChanges] = useState(false);
   const { data: config } = useConfig();
 
@@ -89,9 +81,6 @@ const Page: NextPageWithLayout = () => {
       setArchiveAsWaybackMachine(account.archiveAsWaybackMachine ?? false);
       setLinksRouteTo(account.linksRouteTo);
       setPreventDuplicateLinks(account.preventDuplicateLinks ?? false);
-      setAiTaggingMethod(account.aiTaggingMethod);
-      setAiPredefinedTags(account.aiPredefinedTags);
-      setAiTagExistingLinks(account.aiTagExistingLinks ?? false);
     }
   }, [account]);
 
@@ -108,32 +97,18 @@ const Page: NextPageWithLayout = () => {
         newTag.archiveAsMonolith !== originalTag.archiveAsMonolith ||
         newTag.archiveAsPDF !== originalTag.archiveAsPDF ||
         newTag.archiveAsReadable !== originalTag.archiveAsReadable ||
-        newTag.archiveAsWaybackMachine !==
-          originalTag.archiveAsWaybackMachine ||
-        newTag.aiTag !== originalTag.aiTag
+        newTag.archiveAsWaybackMachine !== originalTag.archiveAsWaybackMachine
       );
     });
 
     setHasArchiveTagChanges(hasChanges);
   }, [archivalTags, tags]);
 
-  const areStringArraysEqual = (a: string[] = [], b: string[] = []) =>
-    a.length === b.length && a.every((value, index) => value === b[index]);
-
   const baseUserPayload = () => ({
     id: account?.id,
     username: account?.username,
     email: account?.email,
   });
-
-  const hasAiChanges =
-    !!account?.id &&
-    (aiTaggingMethod !== account.aiTaggingMethod ||
-      aiTagExistingLinks !== (account.aiTagExistingLinks ?? false) ||
-      !areStringArraysEqual(
-        aiPredefinedTags || [],
-        account.aiPredefinedTags || []
-      ));
 
   const hasArchivePreferenceChanges =
     !!account?.id &&
@@ -149,33 +124,6 @@ const Page: NextPageWithLayout = () => {
     !!account?.id &&
     (preventDuplicateLinks !== (account.preventDuplicateLinks ?? false) ||
       linksRouteTo !== account.linksRouteTo);
-
-  const saveAiSection = async () => {
-    if (!account?.id || !hasAiChanges) return;
-
-    setAiSubmitLoader(true);
-    const load = toast.loading(t("applying_settings"));
-
-    try {
-      const payload: any = {
-        ...baseUserPayload(),
-        aiTaggingMethod,
-        aiTagExistingLinks,
-      };
-
-      if (aiPredefinedTags !== undefined) {
-        payload.aiPredefinedTags = aiPredefinedTags;
-      }
-
-      await updateUser.mutateAsync(payload);
-      toast.success(t("settings_applied"));
-    } catch (error: any) {
-      toast.error(error.message);
-    } finally {
-      setAiSubmitLoader(false);
-      toast.dismiss(load);
-    }
-  };
 
   const saveArchiveSection = async () => {
     if (!account?.id || !hasArchiveChanges) return;
@@ -328,140 +276,6 @@ const Page: NextPageWithLayout = () => {
             </div>
           </div>
         </div>
-
-        {config?.AI_ENABLED && (
-          <div>
-            <div className="flex items-center gap-2">
-              <i className="bi-cpu text-primary text-2xl"></i>
-              <p className="capitalize text-3xl font-thin inline">
-                {t("ai_settings")}
-              </p>
-            </div>
-
-            <Separator className="my-3" />
-
-            <p>{t("ai_tagging_method")}</p>
-
-            <div className="p-3 max-w-screen-sm">
-              <label
-                className="label cursor-pointer flex gap-2 justify-start w-fit"
-                tabIndex={0}
-                role="button"
-              >
-                <input
-                  type="radio"
-                  name="ai-tagging-method-radio"
-                  className="radio checked:bg-primary"
-                  value="DISABLED"
-                  checked={aiTaggingMethod === AiTaggingMethod.DISABLED}
-                  onChange={() => setAiTaggingMethod(AiTaggingMethod.DISABLED)}
-                />
-                <span className="label-text">{t("disabled")}</span>
-              </label>
-              <p className="text-neutral text-sm pl-5">
-                {t("ai_tagging_disabled_desc")}
-              </p>
-
-              <label
-                className="label cursor-pointer flex gap-2 justify-start w-fit"
-                tabIndex={0}
-                role="button"
-              >
-                <input
-                  type="radio"
-                  name="ai-tagging-method-radio"
-                  className="radio checked:bg-primary"
-                  value="GENERATE"
-                  checked={aiTaggingMethod === AiTaggingMethod.GENERATE}
-                  onChange={() => setAiTaggingMethod(AiTaggingMethod.GENERATE)}
-                />
-                <span className="label-text">{t("auto_generate_tags")}</span>
-              </label>
-              <p className="text-neutral text-sm pl-5">
-                {t("auto_generate_tags_desc")}
-              </p>
-
-              <label
-                className="label cursor-pointer flex gap-2 justify-start w-fit"
-                tabIndex={0}
-                role="button"
-              >
-                <input
-                  type="radio"
-                  name="ai-tagging-method-radio"
-                  className="radio checked:bg-primary"
-                  value="EXISTING"
-                  checked={aiTaggingMethod === AiTaggingMethod.EXISTING}
-                  onChange={() => setAiTaggingMethod(AiTaggingMethod.EXISTING)}
-                />
-                <span className="label-text">
-                  {t("based_on_existing_tags")}
-                </span>
-              </label>
-              <p className="text-neutral text-sm pl-5">
-                {t("based_on_existing_tags_desc")}
-              </p>
-
-              <label
-                className="label cursor-pointer flex gap-2 justify-start w-fit"
-                tabIndex={0}
-                role="button"
-              >
-                <input
-                  type="radio"
-                  name="ai-tagging-method-radio"
-                  className="radio checked:bg-primary"
-                  value="PREDEFINED"
-                  checked={aiTaggingMethod === AiTaggingMethod.PREDEFINED}
-                  onChange={() =>
-                    setAiTaggingMethod(AiTaggingMethod.PREDEFINED)
-                  }
-                />
-                <span className="label-text">
-                  {t("based_on_predefined_tags")}
-                </span>
-              </label>
-              <div className="pl-5">
-                <p className="text-neutral text-sm mb-2">
-                  {t("based_on_predefined_tags_desc")}
-                </p>
-                {aiPredefinedTags && (
-                  <TagSelection
-                    onChange={(e: any) => {
-                      setAiPredefinedTags(e.map((e: any) => e.label));
-                    }}
-                    defaultValue={aiPredefinedTags
-                      .map((e) => ({ label: e }))
-                      .filter((e) => e.label !== "")}
-                  />
-                )}
-              </div>
-            </div>
-            <div
-              className={`mb-3 ${
-                aiTaggingMethod === AiTaggingMethod.DISABLED ? "opacity-50" : ""
-              }`}
-            >
-              <Checkbox
-                label={t("generate_tags_for_existing_links")}
-                state={aiTagExistingLinks}
-                onClick={() =>
-                  aiTaggingMethod !== AiTaggingMethod.DISABLED &&
-                  setAiTagExistingLinks(!aiTagExistingLinks)
-                }
-                disabled={aiTaggingMethod === AiTaggingMethod.DISABLED}
-              />
-            </div>
-            <Button
-              onClick={saveAiSection}
-              disabled={aiSubmitLoader || !hasAiChanges}
-              className="mt-2 w-full sm:w-fit"
-              variant="primary"
-            >
-              {t("save_changes")}
-            </Button>
-          </div>
-        )}
 
         <div>
           <div className="flex items-center gap-2">

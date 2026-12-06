@@ -115,14 +115,14 @@ const applySetCookies = (jar: Record<string, string>, setCookies: string[]) => {
   return next;
 };
 
-const createUser = async ({ withPassword = true } = {}) => {
+const createUser = async () => {
   const suffix = `${Date.now()}_${Math.random().toString(16).slice(2)}`;
   const user = await prisma.user.create({
     data: {
       username: `session_routes_${suffix}`,
       email: `session_routes_${suffix}@example.com`,
       emailVerified: new Date(),
-      password: withPassword ? bcrypt.hashSync(PASSWORD, 4) : undefined,
+      password: bcrypt.hashSync(PASSWORD, 4),
     },
   });
 
@@ -209,7 +209,6 @@ describe.skipIf(!process.env.DATABASE_URL)(
       // Read when the routes load
       vi.stubEnv("NEXTAUTH_SECRET", SECRET);
       vi.stubEnv("NEXTAUTH_URL", "http://127.0.0.1:3000/api/v1/auth");
-      vi.stubEnv("STRIPE_SECRET_KEY", "");
       vi.stubEnv("NEXT_PUBLIC_DEMO", "false");
       vi.stubEnv("EMAIL_FROM", "");
       vi.stubEnv("EMAIL_SERVER", "");
@@ -292,30 +291,6 @@ describe.skipIf(!process.env.DATABASE_URL)(
 
         expect(signedOut.status).toBe(401);
       });
-
-      it("works when logging in with credentials is disabled", async () => {
-        const user = await createUser();
-        const phone = await appSession(user.id);
-
-        vi.stubEnv("NEXT_PUBLIC_CREDENTIALS_ENABLED", "false");
-        try {
-          const signedOut = await call(sessionRoute, {
-            ...bearer(phone),
-            method: "DELETE",
-          });
-          expect(signedOut.status).toBe(200);
-
-          const login = await call(sessionRoute, {
-            method: "POST",
-            body: { username: user.username, password: PASSWORD },
-          });
-          expect(login.status).toBe(400);
-        } finally {
-          vi.stubEnv("NEXT_PUBLIC_CREDENTIALS_ENABLED", "true");
-        }
-
-        expect(await isSignedIn(bearer(phone))).toBe(false);
-      });
     });
 
     describe("PUT /api/v1/users/:id with a new password", () => {
@@ -345,8 +320,8 @@ describe.skipIf(!process.env.DATABASE_URL)(
         expect(refreshed.body?.user?.id).toBe(user.id);
       });
 
-      // Azure AD puts the profile photo in the session as a data URL, which
-      // can make the cookie big enough for next-auth to split it
+      // A profile photo kept in the session as a data URL can make the cookie
+      // big enough for next-auth to split it
       it("keeps a browser signed in when its session cookie is split into chunks", async () => {
         const user = await createUser();
         const browser = await encode({
@@ -403,35 +378,6 @@ describe.skipIf(!process.env.DATABASE_URL)(
         expect(updated.status).toBe(200);
         expect(cookieValue(updated.setCookies)).toBeUndefined();
         expect(await isSignedIn(withCookie(browser))).toBe(true);
-      });
-
-      it("keeps an SSO user's sessions when they create their first password", async () => {
-        const user = await createUser({ withPassword: false });
-        await prisma.account.create({
-          data: {
-            userId: user.id,
-            type: "oidc",
-            provider: "oidc",
-            providerAccountId: `session_routes_${user.id}`,
-          },
-        });
-        const browser = await webSession(user.id);
-        const phone = await appSession(user.id);
-
-        const created = await call(userRoute, {
-          ...withCookie(browser),
-          method: "PUT",
-          query: { id: String(user.id) },
-          body: {
-            username: user.username,
-            email: user.email,
-            newPassword: NEW_PASSWORD,
-          },
-        });
-        expect(created.status).toBe(200);
-
-        expect(await isSignedIn(withCookie(browser))).toBe(true);
-        expect(await isSignedIn(bearer(phone))).toBe(true);
       });
     });
 

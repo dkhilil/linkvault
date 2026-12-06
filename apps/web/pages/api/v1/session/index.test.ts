@@ -43,7 +43,6 @@ const user = { id: 4, email: "user@lab.test" } as any;
 
 describe("/api/v1/session", () => {
   beforeEach(() => {
-    vi.stubEnv("NEXT_PUBLIC_CREDENTIALS_ENABLED", "");
     vi.mocked(createSession).mockResolvedValue({
       status: 200,
       response: { token: "session-token" },
@@ -52,24 +51,6 @@ describe("/api/v1/session", () => {
 
   afterEach(() => {
     vi.clearAllMocks();
-    vi.unstubAllEnvs();
-  });
-
-  it("rejects the request without checking the password when credentials are disabled", async () => {
-    vi.stubEnv("NEXT_PUBLIC_CREDENTIALS_ENABLED", "false");
-
-    const { res, state } = createMockResponse();
-    await handler(
-      request({ username: "user", password: "Passw0rd!", sessionName: "a" }),
-      res
-    );
-
-    expect(state.statusCode).toBe(400);
-    expect(state.jsonBody).toEqual({
-      response: "Login with credentials is disabled.",
-    });
-    expect(verifyByCredentials).not.toHaveBeenCalled();
-    expect(createSession).not.toHaveBeenCalled();
   });
 
   it("creates a session for valid credentials", async () => {

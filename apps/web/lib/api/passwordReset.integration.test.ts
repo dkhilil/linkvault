@@ -46,7 +46,7 @@ const call = async (handler: any, body: unknown) => {
   return state;
 };
 
-// Stored as given, like an account an SSO provider created
+// Stored as given, like an older account created with capitals
 async function createAccount(label: string, email: string) {
   const user = await prisma.user.create({
     data: {

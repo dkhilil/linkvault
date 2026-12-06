@@ -106,10 +106,10 @@ export default function PublicCollections() {
       >
         {collection && (
           <Head>
-            <title>{collection.name} | Linkwarden</title>
+            <title>{collection.name} | LinkVault</title>
             <meta
               property="og:title"
-              content={`${collection.name} | Linkwarden`}
+              content={`${collection.name} | LinkVault`}
               key="title"
             />
           </Head>
@@ -186,11 +186,14 @@ export default function PublicCollections() {
               <TooltipProvider>
                 <Tooltip>
                   <TooltipTrigger>
-                    <Link href="https://linkwarden.app/" target="_blank">
+                    <Link
+                      href="https://github.com/hankeybannister/linkvault"
+                      target="_blank"
+                    >
                       <Image
                         src={`/icon.png`}
-                        width={551}
-                        height={551}
+                        width={512}
+                        height={512}
                         alt={t("linkwarden_icon")}
                         className="h-8 w-fit mx-auto rounded"
                       />
@@ -307,10 +310,6 @@ export default function PublicCollections() {
             {!data.isLoading && links && !links[0] && (
               <p>{t("nothing_found")}</p>
             )}
-
-            {/* <p className="text-center text-neutral">
-        List created with <span className="text-black">Linkwarden.</span>
-        </p> */}
           </div>
         </div>
         {editCollectionSharingModal && (

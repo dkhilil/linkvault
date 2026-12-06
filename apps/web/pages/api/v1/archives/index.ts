@@ -74,7 +74,7 @@ async function handlePost(req: NextApiRequest, res: NextApiResponse) {
   if (isDemoMode()) {
     return res.status(400).json({
       response:
-        "This action is disabled because this is a read-only demo of Linkwarden.",
+        "This action is disabled because this is a read-only demo of LinkVault.",
     });
   }
 
@@ -194,7 +194,6 @@ async function handlePost(req: NextApiRequest, res: NextApiResponse) {
 
           // temporarily prevent archiveHandler and other processes from overwriting the file while we're uploading it
           lastPreserved: new Date(0).toISOString(),
-          aiTagged: true,
           indexVersion: 1,
         },
       });
@@ -233,7 +232,6 @@ async function handlePost(req: NextApiRequest, res: NextApiResponse) {
           updatedAt: new Date().toISOString(),
 
           lastPreserved: null,
-          aiTagged: false,
           indexVersion: null,
         },
       });

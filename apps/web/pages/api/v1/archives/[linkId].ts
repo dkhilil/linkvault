@@ -137,7 +137,7 @@ async function handlePost(req: NextApiRequest, res: NextApiResponse) {
   if (isDemoMode()) {
     return res.status(400).json({
       response:
-        "This action is disabled because this is a read-only demo of Linkwarden.",
+        "This action is disabled because this is a read-only demo of LinkVault.",
     });
   }
 

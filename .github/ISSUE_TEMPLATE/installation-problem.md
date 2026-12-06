@@ -1,19 +1,18 @@
 ---
 name: Installation Problem
-about: Report a problem with installing or setting up Linkwarden
+about: Report a problem with installing or setting up LinkVault
 title: ''
 labels: installation
 assignees: ''
 
 ---
 
-<!-- You can also get help with installation on our Discord server: https://discord.linkwarden.app -->
 
 **Describe the problem**
 A clear and concise description of what's going wrong.
 
-**How are you installing Linkwarden?**
-Ex. Docker Compose, manual install, or another platform. Include the Linkwarden version (or Docker image tag).
+**How are you installing LinkVault?**
+Ex. Docker Compose, manual install, or another platform. Include the LinkVault version (or Docker image tag).
 
 **Steps to reproduce**
 What you ran, and where it fails.

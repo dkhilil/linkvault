@@ -22,7 +22,6 @@ export default async function createOrUpdateTags(
         archiveAsPDF: tag.archiveAsPDF,
         archiveAsReadable: tag.archiveAsReadable,
         archiveAsWaybackMachine: tag.archiveAsWaybackMachine,
-        aiTag: tag.aiTag,
       },
       create: {
         name: tag.label,
@@ -32,7 +31,6 @@ export default async function createOrUpdateTags(
         archiveAsPDF: tag.archiveAsPDF,
         archiveAsReadable: tag.archiveAsReadable,
         archiveAsWaybackMachine: tag.archiveAsWaybackMachine,
-        aiTag: tag.aiTag,
       },
       include: {
         _count: true,

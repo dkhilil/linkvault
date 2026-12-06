@@ -1,5 +1,3 @@
-import { Page } from "@playwright/test";
-import { randomUUID } from "crypto";
 import { expect, test } from "../../index";
 import {
   completeVerification,
@@ -11,9 +9,6 @@ import {
   uniqueEmail,
   waitForMessage,
 } from "../../support/accounts";
-
-// Read before anything loads Prisma, which fills it in from packages/prisma/.env
-const DATABASE_URL = process.env.DATABASE_URL;
 
 const password = "OldPassw0rd!";
 const newPassword = "NewPassw0rd!";
@@ -35,46 +30,6 @@ async function verifiedAccount(email: string) {
   ).toBeNull();
 
   return web;
-}
-
-async function oidcSignInInBrowser(
-  page: Page,
-  identity: { sub: string; email: string; email_verified: boolean }
-) {
-  await fetch(`${process.env.E2E_OIDC_URL}/__identity`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(identity),
-  });
-
-  await page.goto("/login");
-  await page.getByRole("button", { name: "OIDC" }).click();
-  await expect(page.getByTestId("dashboard-wrapper")).toBeVisible({
-    timeout: 30000,
-  });
-}
-
-async function savePassword(
-  page: Page,
-  passwords: { oldPassword?: string; newPassword: string }
-) {
-  // The form only submits once the account has loaded
-  const accountLoaded = page.waitForResponse(
-    (res) => /\/api\/v1\/users\/\d+$/.test(res.url()) && res.ok()
-  );
-  await page.goto("/settings/password");
-  await accountLoaded;
-
-  const inputs = page.locator('input[type="password"]');
-  if (passwords.oldPassword) {
-    await inputs.nth(0).fill(passwords.oldPassword);
-    await inputs.nth(1).fill(passwords.newPassword);
-  } else {
-    await expect(inputs).toHaveCount(1);
-    await inputs.first().fill(passwords.newPassword);
-  }
-  await page.getByRole("button", { name: "Save Changes" }).click();
-  await expect(page.getByText("Settings Applied!")).toBeVisible();
 }
 
 test.describe("Session revocation", { tag: "@sessions" }, () => {
@@ -130,46 +85,5 @@ test.describe("Session revocation", { tag: "@sessions" }, () => {
       data: { username: email, password: newPassword },
     });
     expect(newSession.ok()).toBe(true);
-  });
-});
-
-test.describe("Big SSO sessions", { tag: "@sessions" }, () => {
-  test.skip(
-    !process.env.E2E_OIDC_URL || !DATABASE_URL,
-    "Needs E2E_OIDC_URL (support/oidc-provider.mjs) and DATABASE_URL"
-  );
-
-  // Azure AD stores the profile photo as a data URL, which goes into the
-  // session and can make it too big for one cookie, so next-auth splits it
-  test("Changing the password keeps the browser signed in when its session cookie is in chunks", async ({
-    page,
-  }) => {
-    const email = uniqueEmail("chunked-session");
-    const identity = { sub: randomUUID(), email, email_verified: true };
-    await oidcSignInInBrowser(page, identity);
-
-    const { PrismaClient } = await import("@prisma/client");
-    const prisma = new PrismaClient({ datasourceUrl: DATABASE_URL });
-    await prisma.user.update({
-      where: { email },
-      data: { image: `data:image/jpeg;base64, ${"A".repeat(3000)}` },
-    });
-    await prisma.$disconnect();
-
-    await page.context().clearCookies();
-    await oidcSignInInBrowser(page, identity);
-    expect((await page.context().cookies()).map((c) => c.name)).toContain(
-      "next-auth.session-token.0"
-    );
-
-    await savePassword(page, { newPassword: password });
-    await savePassword(page, { oldPassword: password, newPassword });
-
-    expect((await page.request.get("/api/v1/users/me")).status()).toBe(200);
-    await page.reload();
-    await expect(
-      page.getByRole("button", { name: "Save Changes" })
-    ).toBeVisible({ timeout: 15000 });
-    await expect(page).toHaveURL(/\/settings\/password/);
   });
 });

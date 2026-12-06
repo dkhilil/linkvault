@@ -27,7 +27,7 @@ jobs:
     name: Unit
     uses: ./.github/workflows/unit-tests.yml
     with:
-      areas: '["Web", "Extension", "Mobile", "Worker and packages"]'
+      areas: '["Web", "Worker and packages"]'
 
   integration:
     name: Integration
@@ -49,21 +49,13 @@ jobs:
     uses: ./.github/workflows/e2e-tests.yml
     with:
       suite: e2e-email
-      areas: '["Verification and codes", "Pre-hijacking and OIDC", "Delivery and upgrades"]'
-
-  e2e-extension:
-    name: E2E extension
-    needs: build
-    uses: ./.github/workflows/e2e-tests.yml
-    with:
-      suite: e2e-extension
-      areas: '["Popup", "Options"]'
+      areas: '["Verification and codes", "Pre-hijacking and sessions", "Delivery and upgrades"]'
 
   # The only check branch protection needs to require.
   required:
     name: Required
     if: ${{ !cancelled() }}
-    needs: [build, unit, integration, e2e-web, e2e-email, e2e-extension]
+    needs: [build, unit, integration, e2e-web, e2e-email]
     runs-on: ubuntu-latest
     steps:
       - name: Check that every job passed

@@ -157,12 +157,12 @@ describe.skipIf(!process.env.DATABASE_URL)(
       });
 
       it("rejects unknown usernames and accounts without a password", async () => {
-        const sso = await createUser("sso", false);
+        const passwordless = await createUser("passwordless", false);
 
         expect((await login(uniqueName("nobody"), password)).status).toBe(
           "invalid_credentials"
         );
-        expect((await login(sso.username!, password)).status).toBe(
+        expect((await login(passwordless.username!, password)).status).toBe(
           "invalid_credentials"
         );
       });
@@ -520,36 +520,6 @@ describe.skipIf(!process.env.DATABASE_URL)(
 
         expect((await login(user.username!, password)).status).toBe(
           "too_many_attempts"
-        );
-      });
-
-      it("starts the count over when a password is created for an SSO account", async () => {
-        const user = await createUser("sso-create", false);
-        await prisma.account.create({
-          data: {
-            userId: user.id,
-            type: "oidc",
-            provider: "authentik",
-            providerAccountId: uniqueName("sso"),
-          },
-        });
-        await prisma.user.update({
-          where: { id: user.id },
-          data: { passwordRetries: 15, passwordRetryAt: new Date() },
-        });
-
-        const created = await updateUserById(
-          user.id,
-          settings(user, { newPassword: "N3w-password" }) as any
-        );
-
-        expect(created.status).toBe(200);
-        expect(await retries(user.id)).toEqual({
-          passwordRetries: 0,
-          passwordRetryAt: null,
-        });
-        expect((await login(user.username!, "N3w-password")).status).toBe(
-          "success"
         );
       });
 

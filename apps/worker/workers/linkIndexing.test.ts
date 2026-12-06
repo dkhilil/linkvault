@@ -169,7 +169,7 @@ describe("startIndexing", () => {
     await runOneBatch();
 
     const { where } = vi.mocked(getLinkBatch).mock.calls[0][0] as any;
-    expect(where.AND[0].OR).toEqual([
+    expect(where.OR).toEqual([
       { indexVersion: { not: MEILI_INDEX_VERSION } },
       { indexVersion: null },
     ]);

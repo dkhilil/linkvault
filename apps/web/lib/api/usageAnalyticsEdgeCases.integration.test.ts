@@ -15,9 +15,8 @@ import { encode, JWT } from "next-auth/jwt";
 
 // The real posthog-node client, pointed at a local server. Only the batching
 // and retry timings are shortened.
-const { clients, paymentCheckout } = vi.hoisted(() => ({
+const { clients } = vi.hoisted(() => ({
   clients: [] as { flush: () => Promise<void> }[],
-  paymentCheckout: vi.fn(),
 }));
 
 vi.mock("posthog-node", async (importOriginal) => {
@@ -44,8 +43,6 @@ vi.mock("@linkwarden/filesystem", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@linkwarden/filesystem")>()),
   createFolder: vi.fn(),
 }));
-
-vi.mock("@/lib/api/paymentCheckout", () => ({ default: paymentCheckout }));
 
 vi.mock("next-i18next.config", () => ({
   i18n: { locales: ["en"] },
@@ -127,13 +124,12 @@ const timed = async (run: () => Promise<{ status: number; body: any }>) => {
   return { ...result, ms: performance.now() - started };
 };
 
-const createUser = async (data: Record<string, unknown> = {}) => {
+const createUser = async () => {
   const suffix = `${Date.now()}_${Math.random().toString(16).slice(2)}`;
   const user = await prisma.user.create({
     data: {
       username: `analytics_resilience_${suffix}`,
       email: `analytics_resilience_${suffix}@example.com`,
-      ...data,
     },
   });
 
@@ -220,18 +216,16 @@ describe.skipIf(!process.env.DATABASE_URL)(
       vi.restoreAllMocks();
     });
 
-    describe("on an instance without billing", () => {
+    describe("through the API routes", () => {
       let usersRoute: any;
       let linksRoute: any;
       let collectionsRoute: any;
 
       beforeAll(async () => {
         vi.resetModules();
-        vi.stubEnv("STRIPE_SECRET_KEY", "");
         usersRoute = (await import("@/pages/api/v1/users")).default;
         linksRoute = (await import("@/pages/api/v1/links")).default;
-        collectionsRoute = (await import("@/pages/api/v1/collections"))
-          .default;
+        collectionsRoute = (await import("@/pages/api/v1/collections")).default;
       });
 
       it.each<Mode>(["hang", "error"])(
@@ -315,149 +309,6 @@ describe.skipIf(!process.env.DATABASE_URL)(
 
         vi.stubEnv("NEXT_PUBLIC_ADMIN", "");
       });
-    });
-
-    describe("on an instance with billing and email, when a subscriber invites a member", () => {
-      let usersRoute: any;
-
-      beforeAll(async () => {
-        vi.resetModules();
-        vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_not_used");
-        vi.stubEnv("EMAIL_FROM", "no-reply@example.com");
-        vi.stubEnv("EMAIL_SERVER", "smtp://127.0.0.1:9");
-        vi.stubEnv("NEXT_PUBLIC_ADMIN", "2147483647");
-        usersRoute = (await import("@/pages/api/v1/users")).default;
-      });
-
-      afterAll(() => {
-        vi.stubEnv("STRIPE_SECRET_KEY", "");
-        vi.stubEnv("EMAIL_FROM", "");
-        vi.stubEnv("EMAIL_SERVER", "");
-        vi.stubEnv("NEXT_PUBLIC_ADMIN", "");
-      });
-
-      it("records the invite for the member who sent it and no sign up for the new account", async () => {
-        const owner = await createUser({
-          subscriptions: {
-            create: {
-              active: true,
-              provider: "STRIPE",
-              stripeSubscriptionId: `sub_${Date.now()}`,
-              currentPeriodStart: new Date(),
-              currentPeriodEnd: new Date(Date.now() + 30 * 86400000),
-              quantity: 5,
-            },
-          },
-        });
-        const invitedEmail = `invited_${Date.now()}@example.com`;
-
-        const invited = await call(usersRoute, {
-          ...(await signedIn(owner.id)),
-          method: "POST",
-          body: { email: invitedEmail, invite: true },
-        });
-        expect(invited.status).toBe(201);
-        createdUserIds.push(invited.body.response.id);
-
-        await settle();
-        expect(eventNamesFor(owner.id)).toEqual(["member_invited"]);
-        expect(eventsFor(invited.body.response.id)).toEqual([]);
-        expect(JSON.stringify(batches)).not.toContain(invitedEmail);
-      });
-
-      it("records nothing for an invite from an account that turned usage analytics off", async () => {
-        const owner = await createUser({
-          shareUsageAnalytics: false,
-          subscriptions: {
-            create: {
-              active: true,
-              provider: "STRIPE",
-              stripeSubscriptionId: `sub_off_${Date.now()}`,
-              currentPeriodStart: new Date(),
-              currentPeriodEnd: new Date(Date.now() + 30 * 86400000),
-              quantity: 5,
-            },
-          },
-        });
-
-        const invited = await call(usersRoute, {
-          ...(await signedIn(owner.id)),
-          method: "POST",
-          body: { email: `invited_off_${Date.now()}@example.com`, invite: true },
-        });
-        expect(invited.status).toBe(201);
-        createdUserIds.push(invited.body.response.id);
-
-        await settle();
-        expect(eventsFor(owner.id, invited.body.response.id)).toEqual([]);
-      });
-    });
-
-    describe("on an instance with billing, for an account whose trial ended", () => {
-      let preferenceRoute: any;
-      let meRoute: any;
-      let paymentRoute: any;
-
-      beforeAll(async () => {
-        vi.resetModules();
-        vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_not_used");
-        vi.stubEnv("MONTHLY_PRICE_ID", "price_monthly");
-        vi.stubEnv("YEARLY_PRICE_ID", "price_yearly");
-        vi.stubEnv("NEXT_PUBLIC_TRIAL_PERIOD_DAYS", "14");
-        vi.stubEnv("NEXT_PUBLIC_REQUIRE_CC", "false");
-        preferenceRoute = (
-          await import("@/pages/api/v1/users/[id]/preference")
-        ).default;
-        meRoute = (await import("@/pages/api/v1/users/me")).default;
-        paymentRoute = (await import("@/pages/api/v1/payment")).default;
-      });
-
-      const trialEnded = () =>
-        createUser({ createdAt: new Date(Date.now() - 30 * 86400000) });
-
-      it("counts the account, which shares usage analytics by default", async () => {
-        const user = await trialEnded();
-        const session = await signedIn(user.id);
-
-        const me = await call(meRoute, session);
-        expect(me.status).toBe(200);
-        expect(me.body.response.shareUsageAnalytics).toBe(true);
-
-        paymentCheckout.mockResolvedValue({
-          status: 200,
-          response: "https://checkout.stripe.com/c/pay/test",
-        });
-        const checkout = await call(paymentRoute, {
-          ...session,
-          query: { plan: "0" },
-        });
-        expect(checkout.status).toBe(200);
-
-        await settle();
-        expect(eventNamesFor(user.id)).toContain("subscription_checkout_started");
-      });
-
-      // The preference route requires an active subscription, so an account
-      // that can't use the app yet has no way to stop being counted.
-      it.fails(
-        "lets the account turn usage analytics off",
-        async () => {
-          const user = await trialEnded();
-
-          const off = await call(preferenceRoute, {
-            ...(await signedIn(user.id)),
-            method: "PUT",
-            query: { id: String(user.id) },
-            body: { shareUsageAnalytics: false },
-          });
-
-          expect(off.status).toBe(200);
-          expect(
-            (await prisma.user.findUnique({ where: { id: user.id } }))
-              ?.shareUsageAnalytics
-          ).toBe(false);
-        }
-      );
     });
   }
 );

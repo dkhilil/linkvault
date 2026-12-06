@@ -1,6 +1,4 @@
 import { useTranslation } from "next-i18next";
-import { useUser } from "@linkwarden/router/user";
-import { useConfig } from "@linkwarden/router/config";
 import SecondarySidebar, {
   SecondarySidebarLink,
 } from "@/components/SecondarySidebar";
@@ -15,8 +13,6 @@ export default function SettingsSidebar({
   sidebarIsCollapsed?: boolean;
 }) {
   const { t } = useTranslation();
-  const { data: user } = useUser();
-  const { data: config } = useConfig();
 
   const links: SecondarySidebarLink[] = [
     {
@@ -45,14 +41,6 @@ export default function SettingsSidebar({
       icon: "bi-lock",
     },
   ];
-
-  if (config?.STRIPE_ENABLED && !user?.parentSubscriptionId) {
-    links.push({
-      title: t("billing"),
-      href: "/settings/billing",
-      icon: "bi-credit-card",
-    });
-  }
 
   return (
     <SecondarySidebar

@@ -11,7 +11,7 @@ export default async function forgotPassword(
     if (process.env.NEXT_PUBLIC_DEMO === "true")
       return res.status(400).json({
         response:
-          "This action is disabled because this is a read-only demo of Linkwarden.",
+          "This action is disabled because this is a read-only demo of LinkVault.",
       });
 
     const dataValidation = ForgotPasswordSchema.safeParse(req.body);
@@ -28,7 +28,7 @@ export default async function forgotPassword(
     const lowercaseEmail = email.toLowerCase();
 
     // Reset tokens are stored under the account's email, which is lowercase
-    // unless an SSO provider created the account with capitals
+    // unless an older account was created with capitals
     const recentPasswordRequestsCount = await prisma.passwordResetToken.count({
       where: {
         identifier: { in: Array.from(new Set([email, lowercaseEmail])) },
@@ -55,7 +55,7 @@ export default async function forgotPassword(
         : null);
 
     if (user && user.email) {
-      sendPasswordResetRequest(user.email, user.name || "Linkwarden User");
+      sendPasswordResetRequest(user.email, user.name || "LinkVault User");
     }
 
     return res.status(200).json({

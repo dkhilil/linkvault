@@ -11,14 +11,9 @@ async function main() {
   const defaultPassword = "11111111";
   const hashedPassword = bcrypt.hashSync(defaultPassword, saltRounds);
 
-  // Subscription dates
-  const currentPeriodStart = new Date();
-  const currentPeriodEnd = new Date();
-  currentPeriodEnd.setFullYear(currentPeriodEnd.getFullYear() + 10);
-
   // Operations to be executed within a transaction
   const transaction = await prisma.$transaction(async (prisma) => {
-    // Create users with subscriptions
+    // Create users
     const user1 = await prisma.user.create({
       data: {
         name: "John Doe",
@@ -26,15 +21,6 @@ async function main() {
         email: "user1@example.com",
         emailVerified: new Date(),
         password: hashedPassword,
-        subscriptions: {
-          create: {
-            stripeSubscriptionId: "sub_4323",
-            active: true,
-            provider: "STRIPE",
-            currentPeriodStart,
-            currentPeriodEnd,
-          },
-        },
         dashboardSections: {
           createMany: {
             data: [
@@ -63,15 +49,6 @@ async function main() {
         email: "user2@example.com",
         emailVerified: new Date(),
         password: hashedPassword,
-        subscriptions: {
-          create: {
-            stripeSubscriptionId: "sub_5435",
-            active: true,
-            provider: "STRIPE",
-            currentPeriodStart,
-            currentPeriodEnd,
-          },
-        },
         dashboardSections: {
           createMany: {
             data: [
@@ -100,15 +77,6 @@ async function main() {
         email: "user3@example.com",
         emailVerified: new Date(),
         password: hashedPassword,
-        subscriptions: {
-          create: {
-            stripeSubscriptionId: "sub_6435",
-            active: true,
-            provider: "STRIPE",
-            currentPeriodStart,
-            currentPeriodEnd,
-          },
-        },
         dashboardSections: {
           createMany: {
             data: [
@@ -137,15 +105,6 @@ async function main() {
         email: "user4@example.com",
         emailVerified: new Date(),
         password: hashedPassword,
-        subscriptions: {
-          create: {
-            stripeSubscriptionId: "sub_7868",
-            active: true,
-            provider: "STRIPE",
-            currentPeriodStart,
-            currentPeriodEnd,
-          },
-        },
         dashboardSections: {
           createMany: {
             data: [
@@ -174,15 +133,6 @@ async function main() {
         email: "user5@example.com",
         emailVerified: new Date(),
         password: hashedPassword,
-        subscriptions: {
-          create: {
-            stripeSubscriptionId: "sub_5653",
-            active: true,
-            provider: "STRIPE",
-            currentPeriodStart,
-            currentPeriodEnd,
-          },
-        },
         dashboardSections: {
           createMany: {
             data: [

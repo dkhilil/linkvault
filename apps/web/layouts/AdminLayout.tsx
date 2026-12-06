@@ -21,7 +21,6 @@ export default function AdminLayout({ children }: Props) {
           sidebarIsCollapsed ? "" : "lg:w-[calc(100%-288px)]"
         } w-[calc(100%-56px)] sm:pb-0 pb-20 flex flex-col h-screen overflow-y-auto`}
       >
-        {/* <TrialBanner /> */}
         <div className="p-5 mx-auto w-full max-w-7xl">{children}</div>
       </div>
     </div>

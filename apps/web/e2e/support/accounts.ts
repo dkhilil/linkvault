@@ -93,10 +93,10 @@ export async function register(
   });
 }
 
-/** Asks NextAuth for an email link (magic link or invitation) to this address. */
+/** Asks NextAuth for a magic email link to this address. */
 export async function requestEmailLink(
   actor: APIRequestContext,
-  provider: "email" | "invite",
+  provider: "email",
   email: string
 ) {
   return actor.post(`/api/v1/auth/signin/${provider}`, {
@@ -151,28 +151,4 @@ export async function completeVerificationInPage(page: Page, message: string) {
     );
     await page.goto(url.pathname + url.search);
   } else throw new Error("Verification email has neither a code nor a link");
-}
-
-/** Signs in through the e2e OIDC provider as the given identity. */
-export async function oidcSignIn(
-  actor: APIRequestContext,
-  identity: {
-    sub: string;
-    email: string;
-    email_verified: boolean;
-    name?: string;
-  }
-) {
-  await fetch(`${process.env.E2E_OIDC_URL}/__identity`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(identity),
-  });
-
-  const response = await actor.post("/api/v1/auth/signin/oidc", {
-    form: { csrfToken: await csrfToken(actor), callbackUrl: "/", json: "true" },
-  });
-  const final = await actor.get((await response.json()).url);
-
-  return new URL(final.url()).searchParams.get("error");
 }

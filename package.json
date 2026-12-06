@@ -24,15 +24,14 @@
     "format": "yarn workspaces run format",
     "test": "vitest",
     "coverage": "vitest run --coverage",
-    "postinstall": "yarn workspace @linkwarden/web run postinstall && patch-package"
+    "postinstall": "yarn workspace @linkwarden/web run postinstall"
   },
   "devDependencies": {
     "vitest": "^4.1.0"
   },
   "dependencies": {
     "concurrently": "^9.1.2",
-    "dotenv-cli": "^8.0.0",
-    "patch-package": "^8.0.1"
+    "dotenv-cli": "^8.0.0"
   },
   "resolutions": {
     "react": "19.2.3",

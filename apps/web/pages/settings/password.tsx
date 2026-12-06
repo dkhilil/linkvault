@@ -17,12 +17,11 @@ const Page: NextPageWithLayout = () => {
   const [submitLoader, setSubmitLoader] = useState(false);
   const { data: account } = useUser();
   const updateUser = useUpdateUser();
-  const canCreatePassword = !!account?.hasOAuthAccount && !account?.hasPassword;
 
   const submit = async () => {
     if (!account?.id) return;
 
-    if (newPassword === "" || (!canCreatePassword && oldPassword === "")) {
+    if (newPassword === "" || oldPassword === "") {
       return toast.error(t("fill_all_fields"));
     }
     if (newPassword.length < 8) return toast.error(t("password_length_error"));
@@ -37,7 +36,7 @@ const Page: NextPageWithLayout = () => {
         username: account.username,
         email: account.email,
         newPassword,
-        oldPassword: canCreatePassword ? undefined : oldPassword,
+        oldPassword,
       },
       {
         onSettled: (data, error) => {
@@ -62,20 +61,16 @@ const Page: NextPageWithLayout = () => {
       <div className="flex items-center gap-2">
         <i className="bi-lock text-primary text-2xl"></i>
         <p className="capitalize text-3xl font-thin inline">
-          {canCreatePassword ? t("create_password") : t("change_password")}
+          {t("change_password")}
         </p>
       </div>
 
       <Separator className="my-3" />
 
-      <p className="mb-3">
-        {canCreatePassword
-          ? t("password_create_instructions")
-          : t("password_change_instructions")}
-      </p>
-      <div className="w-full flex flex-col gap-2 justify-between max-w-screen-sm">
-        {!canCreatePassword && (
-          <>
+      {account?.hasPassword ? (
+        <>
+          <p className="mb-3">{t("password_change_instructions")}</p>
+          <div className="w-full flex flex-col gap-2 justify-between max-w-screen-sm">
             <p>{t("old_password")}</p>
 
             <TextInput
@@ -85,38 +80,35 @@ const Page: NextPageWithLayout = () => {
               placeholder="••••••••••••••"
               type="password"
             />
-          </>
-        )}
 
-        <p className={canCreatePassword ? "" : "mt-3"}>{t("new_password")}</p>
+            <p className="mt-3">{t("new_password")}</p>
 
-        <TextInput
-          value={newPassword}
-          className="bg-base-200"
-          onChange={(e) => setNewPassword(e.target.value)}
-          placeholder="••••••••••••••"
-          type="password"
-        />
+            <TextInput
+              value={newPassword}
+              className="bg-base-200"
+              onChange={(e) => setNewPassword(e.target.value)}
+              placeholder="••••••••••••••"
+              type="password"
+            />
 
-        {/* Only replacing a password revokes the sessions, not creating a first one */}
-        {account?.hasPassword && (
-          <p className="mt-3 flex gap-2 text-sm text-neutral">
-            <i className="bi-info-circle" />
-            <span>{t("password_change_signs_out")}</span>
-          </p>
-        )}
+            <p className="mt-3 flex gap-2 text-sm text-neutral">
+              <i className="bi-info-circle" />
+              <span>{t("password_change_signs_out")}</span>
+            </p>
 
-        <Button
-          onClick={submit}
-          disabled={
-            submitLoader || !newPassword || (!canCreatePassword && !oldPassword)
-          }
-          variant="primary"
-          className="mt-3 w-full sm:w-fit"
-        >
-          {t("save_changes")}
-        </Button>
-      </div>
+            <Button
+              onClick={submit}
+              disabled={submitLoader || !newPassword || !oldPassword}
+              variant="primary"
+              className="mt-3 w-full sm:w-fit"
+            >
+              {t("save_changes")}
+            </Button>
+          </div>
+        </>
+      ) : (
+        <p>{t("no_password_use_reset")}</p>
+      )}
     </>
   );
 };

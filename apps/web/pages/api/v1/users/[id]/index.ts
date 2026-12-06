@@ -3,13 +3,8 @@ import getUserById from "@/lib/api/controllers/users/userId/getUserById";
 import updateUserById from "@/lib/api/controllers/users/userId/updateUserById";
 import deleteUserById from "@/lib/api/controllers/users/userId/deleteUserById";
 import { prisma } from "@linkwarden/prisma";
-import verifySubscription from "@/lib/api/billing/verifySubscription";
-import { isStoreBillingConfigured } from "@/lib/api/billing/syncStoreSubscription";
 import verifyToken from "@/lib/api/verifyToken";
 import setSessionCookie from "@/lib/api/setSessionCookie";
-
-const BILLING_ENABLED =
-  Boolean(process.env.STRIPE_SECRET_KEY) || isStoreBillingConfigured();
 
 export default async function users(req: NextApiRequest, res: NextApiResponse) {
   const token = await verifyToken({ req });
@@ -43,39 +38,6 @@ export default async function users(req: NextApiRequest, res: NextApiResponse) {
     return res.status(users.status).json({ response: users.response });
   }
 
-  // Non-subscribers (when billing is enabled) are normally blocked below, but they are still allowed to delete their own account. The password check is only bypassed for accounts that don't have a password (e.g. SSO users).
-  let bypassPasswordForDeletion = false;
-
-  if (BILLING_ENABLED) {
-    const user = await prisma.user.findUnique({
-      where: {
-        id: token.id,
-      },
-      include: {
-        subscriptions: true,
-        parentSubscription: true,
-      },
-    });
-
-    if (user) {
-      const subscribedUser = await verifySubscription(user);
-      if (!subscribedUser) {
-        const isSelfDeletion = req.method === "DELETE" && userId === queryId;
-
-        if (!isSelfDeletion) {
-          return res.status(401).json({
-            response:
-              "You are not a subscriber, feel free to reach out to us at support@linkwarden.app if you think this is an issue.",
-          });
-        }
-
-        bypassPasswordForDeletion = !user.password;
-      }
-    } else {
-      return res.status(404).json({ response: "User not found." });
-    }
-  }
-
   if (req.method === "PUT") {
     if (userId !== queryId && !isServerAdmin)
       return res.status(401).json({ response: "Permission denied." });
@@ -83,7 +45,7 @@ export default async function users(req: NextApiRequest, res: NextApiResponse) {
     if (process.env.NEXT_PUBLIC_DEMO === "true")
       return res.status(400).json({
         response:
-          "This action is disabled because this is a read-only demo of Linkwarden.",
+          "This action is disabled because this is a read-only demo of LinkVault.",
       });
 
     const updated = await updateUserById(userId, req.body);
@@ -111,15 +73,14 @@ export default async function users(req: NextApiRequest, res: NextApiResponse) {
     if (process.env.NEXT_PUBLIC_DEMO === "true")
       return res.status(400).json({
         response:
-          "This action is disabled because this is a read-only demo of Linkwarden.",
+          "This action is disabled because this is a read-only demo of LinkVault.",
       });
 
     const updated = await deleteUserById(
       userId,
       req.body,
       isServerAdmin,
-      queryId,
-      bypassPasswordForDeletion
+      queryId
     );
     return res.status(updated.status).json({ response: updated.response });
   }

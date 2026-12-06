@@ -1,7 +1,6 @@
 import { Browser } from "playwright";
 import { prisma } from "@linkwarden/prisma";
 import sendToWayback from "./preservationScheme/sendToWayback";
-import { AiTaggingMethod } from "@linkwarden/prisma/client";
 import fetchHeaders from "./fetchHeaders";
 import { createFolder, readFile, removeFiles } from "@linkwarden/filesystem";
 import handleMonolith from "./preservationScheme/handleMonolith";
@@ -99,7 +98,6 @@ export default async function archiveHandler(
           archiveAsWaybackMachine: archivalTags.some(
             (tag) => tag.archiveAsWaybackMachine
           ),
-          aiTag: archivalTags.some((tag) => tag.aiTag),
         }
       : {
           archiveAsScreenshot: user.archiveAsScreenshot,
@@ -107,7 +105,6 @@ export default async function archiveHandler(
           archiveAsPDF: user.archiveAsPDF,
           archiveAsReadable: user.archiveAsReadable,
           archiveAsWaybackMachine: user.archiveAsWaybackMachine,
-          aiTag: user.aiTaggingMethod !== AiTaggingMethod.DISABLED,
         };
 
   try {

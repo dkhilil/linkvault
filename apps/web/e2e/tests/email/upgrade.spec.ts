@@ -5,12 +5,9 @@ import {
   completeVerification,
   credentialsLogin,
   currentUser,
-  followEmailLink,
   newActor,
   register,
-  requestEmailLink,
   uniqueEmail,
-  verificationFrom,
   waitForMessage,
 } from "../../support/accounts";
 
@@ -89,48 +86,6 @@ test.describe(
       expect(
         (await prisma.user.findUnique({ where: { email } }))?.emailVerified
       ).toBeNull();
-    });
-
-    test("An invitation sent before the upgrade stops working, and a resent one works", async () => {
-      const parentEmail = uniqueEmail("old-invite-parent");
-      await register(await newActor(), { email: parentEmail, password });
-      const parent = await prisma.user.update({
-        where: { email: parentEmail },
-        data: { emailVerified: new Date() },
-      });
-      const subscription = await prisma.subscription.create({
-        data: {
-          userId: parent.id,
-          active: true,
-          provider: "STRIPE",
-          currentPeriodStart: new Date(),
-          currentPeriodEnd: new Date(Date.now() + 30 * 86400000),
-          quantity: 5,
-        },
-      });
-
-      const email = uniqueEmail("old-invitee");
-      await prisma.user.create({
-        data: {
-          email,
-          username: `oldinvitee${Date.now()}`,
-          parentSubscriptionId: subscription.id,
-        },
-      });
-
-      // Invitations used to link to the email provider's callback
-      const invitee = await newActor();
-      const old = await invitee.get(
-        `/api/v1/auth/callback/email?${await oldEmailLink(email)}`
-      );
-      expect(old.status()).toBeLessThan(500);
-      expect((await currentUser(invitee)).status).toBe(401);
-
-      await requestEmailLink(await newActor(), "invite", email);
-      const { link } = verificationFrom(await waitForMessage(email, 0));
-      await followEmailLink(invitee, link as string);
-
-      expect((await currentUser(invitee)).body.response.email).toBe(email);
     });
   }
 );

@@ -1,21 +1,18 @@
 import Link from "next/link";
-import React, { useState, FormEvent } from "react";
+import { useState, FormEvent } from "react";
 import { toast } from "react-hot-toast";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/router";
 import CenteredForm from "@/components/CenteredForm";
 import TextInput from "@/components/TextInput";
 import { Button } from "@/components/ui/button";
-import { getLogins } from "./api/v1/logins";
-import { GetServerSideProps, InferGetServerSidePropsType } from "next";
+import { GetServerSideProps } from "next";
 import { getToken } from "next-auth/jwt";
 import { prisma } from "@linkwarden/prisma";
 import { serverSideTranslations } from "next-i18next/serverSideTranslations";
 import { i18n } from "next-i18next.config";
 import { useTranslation } from "next-i18next";
 import { useConfig } from "@linkwarden/router/config";
-import { Separator } from "@/components/ui/separator";
-import Checkbox from "@/components/Checkbox";
 import VerifyEmailCodeForm from "@/components/VerifyEmailCodeForm";
 
 type FormData = {
@@ -23,12 +20,9 @@ type FormData = {
   username?: string;
   email?: string;
   password: string;
-  acceptPromotionalEmails: boolean;
 };
 
-export default function Register({
-  availableLogins,
-}: InferGetServerSidePropsType<typeof getServerSideProps>) {
+export default function Register() {
   const { t } = useTranslation();
   const [submitLoader, setSubmitLoader] = useState(false);
   const router = useRouter();
@@ -40,7 +34,6 @@ export default function Register({
     username: config?.EMAIL_PROVIDER ? undefined : "",
     email: config?.EMAIL_PROVIDER ? "" : undefined,
     password: "",
-    acceptPromotionalEmails: false,
   });
 
   const [verifyEmail, setVerifyEmail] = useState(false);
@@ -115,50 +108,6 @@ export default function Register({
     if (!res?.ok) toast.error(res?.error || t("invalid_credentials"));
   }
 
-  async function loginUserButton(method: string) {
-    setSubmitLoader(true);
-
-    const load = toast.loading(t("authenticating"));
-
-    await signIn(method, {});
-
-    toast.dismiss(load);
-
-    setSubmitLoader(false);
-  }
-
-  function displayLoginExternalButton() {
-    const Buttons: any = [];
-    availableLogins.buttonAuths.forEach((value: any, index: any) => {
-      Buttons.push(
-        <React.Fragment key={index}>
-          <Button
-            type="button"
-            onClick={() => loginUserButton(value.method)}
-            size="full"
-            variant="metal"
-            disabled={submitLoader}
-          >
-            {value.name.toLowerCase() === "google" ? (
-              <>
-                <i className={"bi-google"}></i>
-                {t("continue_with_google")}
-              </>
-            ) : value.name.toLowerCase() === "apple" ? (
-              <>
-                <i className={"bi-apple"}></i>
-                {t("continue_with_apple")}
-              </>
-            ) : (
-              value.name
-            )}
-          </Button>
-        </React.Fragment>
-      );
-    });
-    return Buttons;
-  }
-
   if (verifyEmail && form.email)
     return (
       <VerifyEmailCodeForm email={form.email} onVerify={verifyEmailCode} />
@@ -167,13 +116,7 @@ export default function Register({
   return (
     <CenteredForm
       header={t("reimagine_how_you_save_links")}
-      text={
-        config?.STRIPE_ENABLED
-          ? t("trial_offer_desc", {
-              count: config?.TRIAL_PERIOD_DAYS || 14,
-            })
-          : t("register_desc")
-      }
+      text={t("register_desc")}
       data-testid="registration-form"
     >
       {config?.DISABLE_REGISTRATION ? (
@@ -232,22 +175,6 @@ export default function Register({
               />
             </div>
 
-            {config?.STRIPE_ENABLED && (
-              <>
-                <Checkbox
-                  className="p-0"
-                  label={t("accept_promotional_emails")}
-                  state={form.acceptPromotionalEmails}
-                  onClick={(e) =>
-                    setForm({
-                      ...form,
-                      acceptPromotionalEmails: e.target.checked,
-                    })
-                  }
-                />
-              </>
-            )}
-
             <Button
               type="submit"
               variant="accent"
@@ -257,40 +184,6 @@ export default function Register({
             >
               {t("sign_up")}
             </Button>
-
-            {availableLogins.buttonAuths.length > 0 && (
-              <div className="flex items-center gap-2">
-                <Separator className="my-1 flex-1 w-auto" />
-                <p className="whitespace-nowrap">{t("or")}</p>
-                <Separator className="my-1 flex-1 w-auto" />
-              </div>
-            )}
-
-            {displayLoginExternalButton()}
-
-            {config?.STRIPE_ENABLED && (
-              <div className="text-xs text-neutral text-center">
-                <p>
-                  By continuing, you agree to our{" "}
-                  <Link
-                    href="https://linkwarden.app/tos"
-                    className="underline"
-                    data-testid="terms-of-service-link"
-                  >
-                    Terms of Service
-                  </Link>{" "}
-                  and{" "}
-                  <Link
-                    href="https://linkwarden.app/privacy-policy"
-                    className="underline"
-                    data-testid="privacy-policy-link"
-                  >
-                    Privacy Policy
-                  </Link>
-                  .
-                </p>
-              </div>
-            )}
 
             <div>
               <div className="text-neutral text-center flex items-baseline gap-1 justify-center">
@@ -303,18 +196,6 @@ export default function Register({
                   {t("login")}
                 </Link>
               </div>
-              {config?.STRIPE_ENABLED && (
-                <div className="text-neutral text-center flex items-baseline gap-1 justify-center">
-                  <p>{t("need_help")}</p>
-                  <Link
-                    href="mailto:support@linkwarden.app"
-                    className="font-bold text-base-content"
-                    data-testid="support-link"
-                  >
-                    {t("get_in_touch")}
-                  </Link>
-                </div>
-              )}
             </div>
           </div>
         </form>
@@ -324,8 +205,6 @@ export default function Register({
 }
 
 const getServerSideProps: GetServerSideProps = async (ctx) => {
-  const availableLogins = getLogins();
-
   const acceptLanguageHeader = ctx.req.headers["accept-language"];
   const availableLanguages = i18n.locales;
 
@@ -341,7 +220,6 @@ const getServerSideProps: GetServerSideProps = async (ctx) => {
     if (user) {
       return {
         props: {
-          availableLogins,
           ...(await serverSideTranslations(user.locale ?? "en", ["common"])),
         },
       };
@@ -371,7 +249,6 @@ const getServerSideProps: GetServerSideProps = async (ctx) => {
 
   return {
     props: {
-      availableLogins,
       ...(await serverSideTranslations(bestMatch ?? "en", ["common"])),
     },
   };

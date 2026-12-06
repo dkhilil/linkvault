@@ -32,21 +32,20 @@ const ensureTestEnv = async () => {
   vi.stubEnv("NODE_ENV", "test");
   process.env.NEXTAUTH_SECRET =
     process.env.NEXTAUTH_SECRET || "verify-token-test-secret";
-  process.env.STRIPE_SECRET_KEY = "";
   process.env.NEXT_PUBLIC_DEMO = "false";
 
   delete process.env.EMAIL_FROM;
   delete process.env.EMAIL_SERVER;
 };
 
-const createTestUser = async ({ withPassword = true } = {}) => {
+const createTestUser = async () => {
   const suffix = `${Date.now()}_${Math.random().toString(16).slice(2)}`;
   const user = await prisma.user.create({
     data: {
       username: `session_test_${suffix}`,
       email: `session_test_${suffix}@example.com`,
       emailVerified: new Date(),
-      password: withPassword ? bcrypt.hashSync(OLD_PASSWORD, 10) : undefined,
+      password: bcrypt.hashSync(OLD_PASSWORD, 10),
     },
   });
 
@@ -258,29 +257,6 @@ describe("session revocation", () => {
     expect(changed.status).toBe(200);
 
     for (const req of Object.values(otherSessions))
-      expect(await isSignedIn(req)).toBe(true);
-  });
-
-  it("keeps an SSO user signed in when they create their first password", async () => {
-    const user = await createTestUser({ withPassword: false });
-    await prisma.account.create({
-      data: {
-        userId: user.id,
-        type: "oauth",
-        provider: "github",
-        providerAccountId: `session_test_${user.id}`,
-      },
-    });
-    const sessions = await signInEverywhere(user.id);
-
-    const created = await updateUserById(user.id, {
-      username: user.username,
-      email: user.email,
-      newPassword: NEW_PASSWORD,
-    } as any);
-    expect(created.status).toBe(200);
-
-    for (const req of Object.values(sessions))
       expect(await isSignedIn(req)).toBe(true);
   });
 

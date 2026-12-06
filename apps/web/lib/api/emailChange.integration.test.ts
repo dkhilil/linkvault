@@ -112,7 +112,6 @@ describe("changing the email in the account settings, with a real database", () 
     vi.stubEnv("EMAIL_FROM", "linkwarden@example.com");
     vi.stubEnv("EMAIL_SERVER", "smtp://127.0.0.1:1");
     vi.stubEnv("BASE_URL", "http://localhost:3000");
-    vi.stubEnv("STRIPE_SECRET_KEY", "");
     vi.stubEnv("NEXT_PUBLIC_DEMO", "");
     // The email template is read relative to the web app's directory
     process.chdir(path.resolve(__dirname, "../.."));

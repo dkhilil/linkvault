@@ -30,7 +30,7 @@ export default function CenteredForm({
           src={"/icon-small-150x150.png"}
           width={150}
           height={150}
-          alt="Linkwarden"
+          alt="LinkVault"
           className="h-16 w-auto mx-auto"
           priority
         />

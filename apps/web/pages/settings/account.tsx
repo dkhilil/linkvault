@@ -335,10 +335,7 @@ const Page: NextPageWithLayout = () => {
 
           <Separator className="my-3" />
 
-          <p>
-            {t("delete_account_warning")}
-            {config?.STRIPE_ENABLED && " " + t("cancel_subscription_notice")}
-          </p>
+          <p>{t("delete_account_warning")}</p>
         </div>
 
         <Button

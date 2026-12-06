@@ -3,44 +3,21 @@ import { Prisma } from "@linkwarden/prisma/client";
 
 type PickLinksOptions = {
   maxBatchLinks: number;
-  mode: "links" | "tags";
 };
-
-const TRIAL_PERIOD_DAYS = process.env.NEXT_PUBLIC_TRIAL_PERIOD_DAYS || 14;
-const REQUIRE_CC = process.env.NEXT_PUBLIC_REQUIRE_CC === "true";
 
 export default async function getLinkBatchFairly({
   maxBatchLinks,
-  mode,
 }: PickLinksOptions) {
   if (maxBatchLinks <= 0) return [];
 
-  const baseLinkWhere: Prisma.LinkWhereInput =
-    mode === "tags"
-      ? {
-          url: { not: null },
-          type: "url",
-          lastPreserved: { not: null },
-          aiTagged: false,
-          collection: {
-            is: {
-              owner: {
-                is: {
-                  aiTaggingMethod: { not: "DISABLED" },
-                },
-              },
-            },
-          },
-        }
-      : {
-          url: { not: null },
-          lastPreserved: null,
-        };
+  const baseLinkWhere: Prisma.LinkWhereInput = {
+    url: { not: null },
+    lastPreserved: null,
+  };
 
-  const userLinksOrderBy: Prisma.LinkOrderByWithRelationInput[] =
-    mode === "tags"
-      ? [{ lastPreserved: "desc" }, { id: "desc" }]
-      : [{ createdAt: "desc" }];
+  const userLinksOrderBy: Prisma.LinkOrderByWithRelationInput[] = [
+    { createdAt: "desc" },
+  ];
 
   const users = await prisma.user.findMany({
     where: {
@@ -49,26 +26,6 @@ export default async function getLinkBatchFairly({
           ...baseLinkWhere,
         },
       },
-      ...(process.env.STRIPE_SECRET_KEY
-        ? {
-            OR: [
-              { subscriptions: { is: { active: true } } },
-              { parentSubscription: { is: { active: true } } },
-              ...(REQUIRE_CC
-                ? []
-                : [
-                    {
-                      createdAt: {
-                        gte: new Date(
-                          new Date().getTime() -
-                            Number(TRIAL_PERIOD_DAYS) * 86400000
-                        ),
-                      },
-                    },
-                  ]),
-            ],
-          }
-        : {}),
       ...(process.env.NEXT_PUBLIC_EMAIL_PROVIDER === "true"
         ? {
             emailVerified: { not: null },
@@ -168,7 +125,7 @@ export default async function getLinkBatchFairly({
 
   console.log(
     "\x1b[34m%s\x1b[0m",
-    `${mode === "tags" ? "Auto-tagging" : "Processing"} ${batch.length} ${
+    `Processing ${batch.length} ${
       batch.length > 1 ? "links" : "link"
     } for the following ${
       uniqueUsersWithLinks.length > 1 ? "userIds" : "userId"

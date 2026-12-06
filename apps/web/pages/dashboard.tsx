@@ -2,7 +2,6 @@ import MainLayout from "@/layouts/MainLayout";
 import { ReactElement, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import React from "react";
-import { toast } from "react-hot-toast";
 import DashboardItem from "@/components/DashboardItem";
 import NewLinkModal from "@/components/ModalContent/NewLinkModal";
 import PageHeader from "@/components/PageHeader";
@@ -10,9 +9,7 @@ import getServerSideProps from "@/lib/client/getServerSideProps";
 import { useTranslation } from "next-i18next";
 import { useCollections } from "@linkwarden/router/collections";
 import { useDashboardData } from "@linkwarden/router/dashboardData";
-import { useUpdateUser, useUser } from "@linkwarden/router/user";
-import { useConfig } from "@linkwarden/router/config";
-import SurveyModal from "@/components/ModalContent/SurveyModal";
+import { useUser } from "@linkwarden/router/user";
 import ImportDropdown from "@/components/ImportDropdown";
 import { Button } from "@/components/ui/button";
 import DashboardLayoutDropdown from "@/components/DashboardLayoutDropdown";
@@ -44,7 +41,6 @@ const Page: NextPageWithLayout = () => {
   } = useDashboardData();
 
   const { data: user } = useUser();
-  const { data: config } = useConfig();
 
   const [numberOfLinks, setNumberOfLinks] = useState(0);
 
@@ -70,22 +66,6 @@ const Page: NextPageWithLayout = () => {
     );
   }, [collections]);
 
-  useEffect(() => {
-    if (
-      config?.STRIPE_ENABLED &&
-      user &&
-      user.id &&
-      user.referredBy === null &&
-      // if user is using Linkwarden for more than 3 days
-      new Date().getTime() - new Date(user.createdAt).getTime() >
-        3 * 24 * 60 * 60 * 1000
-    ) {
-      setTimeout(() => {
-        setShowsSurveyModal(true);
-      }, 1000);
-    }
-  }, [user, config]);
-
   const orderedSections = useMemo(() => {
     return [...dashboardSections].sort((a, b) => {
       const orderA = a.order ?? Number.MAX_SAFE_INTEGER;
@@ -95,43 +75,6 @@ const Page: NextPageWithLayout = () => {
   }, [dashboardSections]);
 
   const [newLinkModal, setNewLinkModal] = useState(false);
-
-  const [showSurveyModal, setShowsSurveyModal] = useState(false);
-
-  const updateUser = useUpdateUser();
-
-  const [submitLoader, setSubmitLoader] = useState(false);
-
-  // Function to render the dragged item
-  const submitSurvey = async (referer: string, other?: string) => {
-    if (submitLoader) return;
-
-    setSubmitLoader(true);
-
-    const load = toast.loading(t("applying"));
-
-    await updateUser.mutateAsync(
-      {
-        ...user,
-        referredBy: referer === "other" ? "Other: " + other : referer,
-      },
-      {
-        onSettled: (data, error) => {
-          console.log(data, error);
-          setSubmitLoader(false);
-          toast.dismiss(load);
-
-          if (error) {
-            toast.error(error.message);
-          } else {
-            toast.success(t("thanks_for_feedback"));
-            setShowsSurveyModal(false);
-          }
-        },
-      }
-    );
-  };
-
   return (
     <>
       <div className="p-3 flex flex-col gap-3 grow">
@@ -187,14 +130,6 @@ const Page: NextPageWithLayout = () => {
         )}
       </div>
 
-      {showSurveyModal && (
-        <SurveyModal
-          submit={submitSurvey}
-          onClose={() => {
-            setShowsSurveyModal(false);
-          }}
-        />
-      )}
       {newLinkModal && (
         <NewLinkModal
           onClose={() => {

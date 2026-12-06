@@ -4,7 +4,7 @@ on:
   workflow_call:
     inputs:
       suite:
-        description: e2e-web, e2e-email or e2e-extension (see .github/scripts/test-areas.mjs).
+        description: e2e-web or e2e-email (see .github/scripts/test-areas.mjs).
         type: string
         required: true
       areas:
@@ -27,7 +27,7 @@ jobs:
         image: postgres:16-alpine
         env:
           POSTGRES_PASSWORD: password
-          POSTGRES_DB: linkwarden
+          POSTGRES_DB: linkvault
         ports:
           - 5432:5432
         options: >-
@@ -36,7 +36,7 @@ jobs:
           --health-timeout 5s
           --health-retries 5
     env:
-      DATABASE_URL: postgresql://postgres:password@localhost:5432/linkwarden
+      DATABASE_URL: postgresql://postgres:password@localhost:5432/linkvault
       NEXTAUTH_SECRET: very_sensitive_secret
       NEXTAUTH_URL: http://127.0.0.1:3000/api/v1/auth
       E2E_BASE_URL: http://127.0.0.1:3000
@@ -63,26 +63,20 @@ jobs:
           yarn prisma:generate
           yarn prisma:deploy
 
-      - name: Start the mail sink and OpenID Connect provider
+      - name: Start the mail sink
         if: inputs.suite == 'e2e-email'
         run: |
           mkdir -p logs "$RUNNER_TEMP/mail"
           node apps/web/e2e/support/mail-sink.mjs 2525 "$RUNNER_TEMP/mail" > logs/mail-sink.log 2>&1 &
-          node apps/web/e2e/support/oidc-provider.mjs 3999 > logs/oidc-provider.log 2>&1 &
           # Read by the server (started next) and by the tests
           {
             echo "E2E_MAIL_DIR=$RUNNER_TEMP/mail"
-            echo "E2E_OIDC_URL=http://127.0.0.1:3999"
             echo "EMAIL_FROM=e2e@lab.test"
             echo "EMAIL_SERVER=smtp://127.0.0.1:2525"
             echo "NEXT_PUBLIC_EMAIL_PROVIDER=true"
-            echo "NEXT_PUBLIC_OIDC_ENABLED=true"
-            echo "OIDC_CLIENT_ID=linkwarden-e2e"
-            echo "OIDC_CLIENT_SECRET=linkwarden-e2e-secret"
-            echo "OIDC_WELLKNOWN_URL=http://127.0.0.1:3999/.well-known/openid-configuration"
           } >> "$GITHUB_ENV"
 
-      - name: Start Linkwarden
+      - name: Start LinkVault
         run: |
           mkdir -p logs
           yarn web:start > logs/server.log 2>&1 &
@@ -90,7 +84,7 @@ jobs:
             if curl -sf -o /dev/null "$E2E_BASE_URL/api/v1/config"; then exit 0; fi
             sleep 1
           done
-          echo "Linkwarden didn't respond within 60 seconds:"
+          echo "LinkVault didn't respond within 60 seconds:"
           cat logs/server.log
           exit 1
 
@@ -105,7 +99,6 @@ jobs:
           case "$SUITE" in
             e2e-web) e2e=(yarn workspace @linkwarden/web playwright test) ;;
             e2e-email) e2e=(yarn workspace @linkwarden/web playwright test --project="chromium email") ;;
-            e2e-extension) e2e=(yarn workspace @linkwarden/extension e2e) ;;
           esac
           node .github/scripts/test-areas.mjs "$SUITE" "$AREA" -- "${e2e[@]}" --reporter=list,html
 

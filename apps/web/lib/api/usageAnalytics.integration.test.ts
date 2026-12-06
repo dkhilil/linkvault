@@ -14,9 +14,8 @@ import { encode, JWT } from "next-auth/jwt";
 // Usage analytics events sent by the real API routes, against a real database
 // (DATABASE_URL), with PostHog itself replaced by a mock.
 
-const { capture, paymentCheckout } = vi.hoisted(() => ({
+const { capture } = vi.hoisted(() => ({
   capture: vi.fn(),
-  paymentCheckout: vi.fn(),
 }));
 
 vi.mock("posthog-node", () => ({
@@ -36,8 +35,6 @@ vi.mock("@linkwarden/lib/generatePreview", () => ({
   generatePreview: vi.fn(),
 }));
 
-vi.mock("@/lib/api/paymentCheckout", () => ({ default: paymentCheckout }));
-
 vi.mock("next-i18next.config", () => ({
   i18n: { locales: ["en"] },
 }));
@@ -52,7 +49,6 @@ let linksRoute: typeof import("@/pages/api/v1/links").default;
 let collectionsRoute: typeof import("@/pages/api/v1/collections").default;
 let preferenceRoute: typeof import("@/pages/api/v1/users/[id]/preference").default;
 let migrationRoute: typeof import("@/pages/api/v1/migration").default;
-let paymentRoute: typeof import("@/pages/api/v1/payment").default;
 let archivesRoute: typeof import("@/pages/api/v1/archives").default;
 let createSession: typeof import("./controllers/session/createSession").default;
 
@@ -153,7 +149,6 @@ describe.skipIf(!process.env.DATABASE_URL)(
       // Read when the routes load
       vi.stubEnv("NEXTAUTH_SECRET", SECRET);
       vi.stubEnv("NEXTAUTH_URL", "http://127.0.0.1:3000/api/v1/auth");
-      vi.stubEnv("STRIPE_SECRET_KEY", "");
       vi.stubEnv("NEXT_PUBLIC_DEMO", "false");
       vi.stubEnv("NEXT_PUBLIC_DISABLE_REGISTRATION", "false");
       vi.stubEnv("NEXT_PUBLIC_EMAIL_PROVIDER", "false");
@@ -169,7 +164,6 @@ describe.skipIf(!process.env.DATABASE_URL)(
       preferenceRoute = (await import("@/pages/api/v1/users/[id]/preference"))
         .default;
       migrationRoute = (await import("@/pages/api/v1/migration")).default;
-      paymentRoute = (await import("@/pages/api/v1/payment")).default;
       archivesRoute = (await import("@/pages/api/v1/archives")).default;
       createSession = (await import("./controllers/session/createSession"))
         .default;
@@ -177,7 +171,6 @@ describe.skipIf(!process.env.DATABASE_URL)(
 
     beforeEach(() => {
       capture.mockClear();
-      paymentCheckout.mockReset();
     });
 
     afterAll(async () => {
@@ -538,69 +531,6 @@ describe.skipIf(!process.env.DATABASE_URL)(
           Readable.from([Buffer.from("{not json")])
         );
         expect(rejected.status).toBe(400);
-
-        expect(capture).not.toHaveBeenCalled();
-      });
-    });
-
-    describe("GET /api/v1/payment", () => {
-      beforeEach(() => {
-        vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_123");
-        vi.stubEnv("MONTHLY_PRICE_ID", "price_monthly");
-        vi.stubEnv("YEARLY_PRICE_ID", "price_yearly");
-      });
-
-      it("records the plan when a checkout starts", async () => {
-        const user = await createUser();
-        paymentCheckout.mockResolvedValue({
-          status: 200,
-          response: "https://checkout.stripe.com/c/pay/test",
-        });
-
-        const checkout = await call(paymentRoute, {
-          ...(await signedIn(user.id)),
-          query: { plan: "1" },
-        });
-        expect(checkout.status).toBe(200);
-
-        expect(events()).toEqual([
-          {
-            distinctId: String(user.id),
-            event: "subscription_checkout_started",
-            properties: { plan: "yearly", platform: "web" },
-          },
-        ]);
-      });
-
-      it("records nothing when an existing subscriber is sent back to the dashboard", async () => {
-        const user = await createUser();
-        paymentCheckout.mockResolvedValue({
-          status: 200,
-          response: "/dashboard",
-        });
-
-        const checkout = await call(paymentRoute, {
-          ...(await signedIn(user.id)),
-          query: { plan: "0" },
-        });
-        expect(checkout.status).toBe(200);
-        expect(checkout.body.response).toBe("/dashboard");
-
-        expect(capture).not.toHaveBeenCalled();
-      });
-
-      it("records nothing for a user who turned usage analytics off", async () => {
-        const user = await createUser(false);
-        paymentCheckout.mockResolvedValue({
-          status: 200,
-          response: "https://checkout.stripe.com/c/pay/test",
-        });
-
-        const checkout = await call(paymentRoute, {
-          ...(await signedIn(user.id)),
-          query: { plan: "0" },
-        });
-        expect(checkout.status).toBe(200);
 
         expect(capture).not.toHaveBeenCalled();
       });

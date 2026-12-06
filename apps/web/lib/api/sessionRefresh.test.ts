@@ -87,7 +87,6 @@ describe("web session refresh", () => {
   beforeAll(async () => {
     vi.stubEnv("NEXTAUTH_SECRET", SECRET);
     vi.stubEnv("NEXTAUTH_URL", "http://127.0.0.1:3000/api/v1/auth");
-    vi.stubEnv("STRIPE_SECRET_KEY", "");
 
     auth = (await import("@/pages/api/v1/auth/[...nextauth]")).default;
   });

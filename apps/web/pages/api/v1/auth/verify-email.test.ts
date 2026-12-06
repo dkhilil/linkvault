@@ -29,9 +29,6 @@ vi.mock("@linkwarden/prisma", () => {
         return Object.assign(user, data);
       }),
     },
-    account: {
-      deleteMany: vi.fn(async () => ({ count: 0 })),
-    },
     verificationToken: {
       create: vi.fn(async ({ data }: any) => {
         db.tokens.push({ ...data });
@@ -61,10 +58,6 @@ vi.mock("@linkwarden/prisma", () => {
 
 vi.mock("@linkwarden/lib/transporter", () => ({
   default: { sendMail: vi.fn() },
-}));
-
-vi.mock("@/lib/api/billing/updateStripeCustomerEmail", () => ({
-  default: vi.fn(),
 }));
 
 vi.mock("fs", async (importOriginal) => ({
@@ -115,7 +108,6 @@ const victim = "victim@example.com";
 describe("/api/v1/auth/verify-email", () => {
   beforeEach(() => {
     vi.stubEnv("BASE_URL", "http://localhost:3000");
-    vi.stubEnv("STRIPE_SECRET_KEY", "");
     vi.stubEnv("NEXT_PUBLIC_DEMO", "");
 
     db.users = [

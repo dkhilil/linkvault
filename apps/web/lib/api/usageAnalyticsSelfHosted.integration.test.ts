@@ -133,7 +133,6 @@ describe.skipIf(!process.env.DATABASE_URL)(
     beforeAll(async () => {
       vi.stubEnv("NEXTAUTH_SECRET", SECRET);
       vi.stubEnv("NEXTAUTH_URL", "http://127.0.0.1:3000/api/v1/auth");
-      vi.stubEnv("STRIPE_SECRET_KEY", "");
       vi.stubEnv("NEXT_PUBLIC_DEMO", "false");
       vi.stubEnv("NEXT_PUBLIC_DISABLE_REGISTRATION", "false");
       vi.stubEnv("NEXT_PUBLIC_EMAIL_PROVIDER", "false");

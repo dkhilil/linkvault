@@ -1,5 +1,5 @@
 import NewUserModal from "@/components/ModalContent/NewUserModal";
-import { User as U } from "@linkwarden/prisma/client";
+import { User } from "@linkwarden/prisma/client";
 import { ReactElement, useEffect, useState } from "react";
 import { useTranslation } from "next-i18next";
 import getServerSideProps from "@/lib/client/getServerSideProps";
@@ -12,12 +12,6 @@ import { useRouter } from "next/router";
 import { useUser } from "@linkwarden/router/user";
 import AdminLayout from "@/layouts/AdminLayout";
 import { NextPageWithLayout } from "../_app";
-
-interface User extends U {
-  subscriptions: {
-    active: boolean;
-  };
-}
 
 type UserModal = {
   isOpen: boolean;

@@ -197,8 +197,6 @@ describe.skipIf(!process.env.DATABASE_URL)(
       // Read when the routes load
       vi.stubEnv("NEXTAUTH_SECRET", SECRET);
       vi.stubEnv("NEXTAUTH_URL", "http://127.0.0.1:3000/api/v1/auth");
-      vi.stubEnv("NEXT_PUBLIC_CREDENTIALS_ENABLED", "true");
-      vi.stubEnv("STRIPE_SECRET_KEY", "");
       vi.stubEnv("NEXT_PUBLIC_DEMO", "false");
       vi.stubEnv("EMAIL_FROM", "");
       vi.stubEnv("EMAIL_SERVER", "");
@@ -351,40 +349,6 @@ describe.skipIf(!process.env.DATABASE_URL)(
         expect(
           await prisma.user.findUnique({ where: { id: user.id } })
         ).toBeNull();
-      });
-
-      it("an invited team member can still set their first password", async () => {
-        const owner = await createUser("team-owner");
-        const subscription = await prisma.subscription.create({
-          data: {
-            active: true,
-            provider: "STRIPE",
-            stripeSubscriptionId: uniqueName("sub"),
-            currentPeriodStart: new Date(),
-            currentPeriodEnd: new Date(Date.now() + 30 * 24 * 3600 * 1000),
-            quantity: 2,
-            userId: owner.id,
-          },
-        });
-        const username = uniqueName("invited");
-        const invited = await prisma.user.create({
-          data: {
-            username,
-            email: `${username}@lab.test`,
-            emailVerified: new Date(),
-            parentSubscriptionId: subscription.id,
-          },
-        });
-        createdUserIds.push(invited.id);
-
-        const set = await putUser(invited, {
-          name: "Invited",
-          password: NEW_PASSWORD,
-        });
-
-        expect(set.status).toBe(200);
-        expect(set.body.response.hasPassword).toBe(true);
-        expect((await apiLogin(username, NEW_PASSWORD)).status).toBe(200);
       });
     });
 

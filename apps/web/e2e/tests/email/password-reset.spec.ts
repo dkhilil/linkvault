@@ -1,11 +1,9 @@
 import { Page } from "@playwright/test";
-import { randomUUID } from "crypto";
 import { expect, test } from "../../index";
 import {
   completeVerification,
   messagesTo,
   newActor,
-  oidcSignIn,
   register,
   uniqueEmail,
   waitForMessage,
@@ -78,84 +76,5 @@ test.describe("Password reset", { tag: "@password-reset" }, () => {
     await resetFromEmail(page, await waitForMessage(email, before));
 
     await signInInPage(page, email, newPassword);
-  });
-
-  test("An SSO account can reset its password typing the email the way its provider capitalized it", async ({
-    browser,
-  }) => {
-    test.skip(
-      !process.env.E2E_OIDC_URL,
-      "Needs E2E_OIDC_URL (support/oidc-provider.mjs)"
-    );
-
-    const capitalized = uniqueEmail("Reset-SSO");
-    const sso = await newActor();
-    expect(
-      await oidcSignIn(sso, {
-        sub: randomUUID(),
-        email: capitalized,
-        email_verified: true,
-      })
-    ).toBeNull();
-
-    // Whichever spelling the account was saved with gets the email
-    const sentBefore =
-      messagesTo(capitalized).length +
-      messagesTo(capitalized.toLowerCase()).length;
-    const page = await browser.newPage();
-    await requestResetInPage(page, capitalized);
-
-    let message: string | undefined;
-    await expect
-      .poll(() => {
-        const messages = [
-          ...messagesTo(capitalized),
-          ...messagesTo(capitalized.toLowerCase()),
-        ];
-        if (messages.length > sentBefore)
-          message = messages[messages.length - 1];
-        return !!message;
-      })
-      .toBe(true);
-
-    await resetFromEmail(page, message!);
-    await signInInPage(page, capitalized, newPassword);
-    await page.close();
-  });
-
-  test("Creating a first password for an SSO account doesn't warn about signing out", async ({
-    page,
-  }) => {
-    test.skip(
-      !process.env.E2E_OIDC_URL,
-      "Needs E2E_OIDC_URL (support/oidc-provider.mjs)"
-    );
-
-    await fetch(`${process.env.E2E_OIDC_URL}/__identity`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        sub: randomUUID(),
-        email: uniqueEmail("first-password"),
-        email_verified: true,
-      }),
-    });
-    await page.goto("/login");
-    await page.getByRole("button", { name: "OIDC" }).click();
-    await expect(page.getByTestId("dashboard-wrapper")).toBeVisible({
-      timeout: 30000,
-    });
-
-    // The form only shows once the account has loaded
-    const accountLoaded = page.waitForResponse(
-      (res) => /\/api\/v1\/users\/\d+$/.test(res.url()) && res.ok()
-    );
-    await page.goto("/settings/password");
-    await accountLoaded;
-    await expect(page.locator('input[type="password"]')).toHaveCount(1);
-    await expect(
-      page.getByRole("button", { name: "Save Changes" })
-    ).toBeVisible();
-    await expect(page.getByText(changeNotice, { exact: true })).toHaveCount(0);
   });
 });

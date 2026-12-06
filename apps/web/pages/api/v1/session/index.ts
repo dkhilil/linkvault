@@ -9,7 +9,7 @@ export default async function session(
   req: NextApiRequest,
   res: NextApiResponse
 ) {
-  // Signing out has to work for sessions created through SSO too, so this comes before the credentials check
+  // Signing out only needs a valid session, so it comes before the credentials check
   if (req.method === "DELETE") {
     const token = await verifyToken({ req });
 
@@ -19,11 +19,6 @@ export default async function session(
     const deleted = await deleteSession(token.id, token.jti);
     return res.status(deleted.status).json({ response: deleted.response });
   }
-
-  if (process.env.NEXT_PUBLIC_CREDENTIALS_ENABLED === "false")
-    return res.status(400).json({
-      response: "Login with credentials is disabled.",
-    });
 
   const dataValidation = PostSessionSchema.safeParse(req.body);
 

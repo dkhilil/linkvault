@@ -7,24 +7,6 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-model Account {
-  id                String  @id @default(cuid())
-  userId            Int
-  type              String
-  provider          String
-  providerAccountId String
-  refresh_token     String?
-  access_token      String?
-  expires_at        Int?
-  token_type        String?
-  scope             String?
-  id_token          String?
-  session_state     String?
-  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@unique([provider, providerAccountId])
-}
-
 model User {
   id                      Int                   @id @default(autoincrement())
   uuid                    String                @unique @default(uuid()) @db.Uuid
@@ -36,9 +18,6 @@ model User {
   image                   String?
   password                String?
   locale                  String                @default("en")
-  parentSubscription      Subscription?         @relation("ChildUsers", fields: [parentSubscriptionId], references: [id])
-  parentSubscriptionId    Int?
-  accounts                Account[]
   collections             Collection[]
   tags                    Tag[]
   pinnedLinks             Link[]                @relation("PinnedLinks")
@@ -48,13 +27,8 @@ model User {
   collectionsJoined       UsersAndCollections[]
   collectionOrder         Int[]                 @default([])
   accessTokens            AccessToken[]
-  subscriptions           Subscription?
   linksRouteTo            LinksRouteTo          @default(ORIGINAL)
-  aiTaggingMethod         AiTaggingMethod       @default(DISABLED)
-  aiPredefinedTags        String[]              @default([])
-  aiTagExistingLinks      Boolean               @default(false)
   theme                   Theme                 @default(dark)
-  dismissedAnnouncementId String?
   readableFontFamily      String?               @default("sans-serif")
   readableFontSize        String?               @default("20px")
   readableLineHeight      String?               @default("1.8")
@@ -65,12 +39,9 @@ model User {
   archiveAsPDF            Boolean               @default(true)
   archiveAsReadable       Boolean               @default(true)
   archiveAsWaybackMachine Boolean               @default(false)
-  referredBy              String?
   dashboardSections       DashboardSection[]
   lastPickedAt            DateTime?
-  acceptPromotionalEmails Boolean               @default(false)
   shareUsageAnalytics     Boolean               @default(true)
-  trialEndEmailSent       Boolean               @default(false)
   sessionVersion          Int                   @default(0)
   passwordRetries         Int                   @default(0)
   passwordRetryAt         DateTime?
@@ -82,13 +53,6 @@ enum Theme {
   dark
   light
   auto
-}
-
-enum AiTaggingMethod {
-  DISABLED
-  GENERATE
-  EXISTING
-  PREDEFINED
 }
 
 enum LinksRouteTo {
@@ -191,7 +155,6 @@ model Link {
   readable        String?
   monolith        String?
   clientSide      Boolean     @default(false)
-  aiTagged        Boolean     @default(false)
   metaDescription String?
   indexVersion    Int?
   lastPreserved   DateTime?
@@ -214,41 +177,11 @@ model Tag {
   archiveAsPDF            Boolean?
   archiveAsReadable       Boolean?
   archiveAsWaybackMachine Boolean?
-  aiTag                   Boolean?
-  aiGenerated             Boolean  @default(false)
   createdAt               DateTime @default(now())
   updatedAt               DateTime @default(now()) @updatedAt
 
   @@unique([name, ownerId])
   @@index([ownerId])
-}
-
-model Subscription {
-  id                     Int      @id @default(autoincrement())
-  active                 Boolean
-  provider               SubscriptionProvider
-  currentPeriodStart     DateTime
-  currentPeriodEnd       DateTime
-  quantity               Int      @default(1)
-  
-  storeOriginalTransactionId String?              @unique
-  storeProductId             String?
-  googlePurchaseToken        String?              @unique // Google Play purchase token — the key for querying/acknowledging the subscription
-  storeMetadata              Json?
-
-  stripeSubscriptionId   String?  @unique
-  
-  user                   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  userId                 Int      @unique
-  childUsers             User[]   @relation("ChildUsers")
-  createdAt              DateTime @default(now())
-  updatedAt              DateTime @default(now()) @updatedAt
-}
-
-enum SubscriptionProvider {
-  STRIPE
-  APPLE
-  GOOGLE
 }
 
 model AccessToken {

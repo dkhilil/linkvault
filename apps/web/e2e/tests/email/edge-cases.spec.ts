@@ -127,7 +127,7 @@ test.describe("Email verification edge cases", { tag: "@email-code" }, () => {
 
     // People on an app from before codes need the web or an updated app
     expect(message).toContain(
-      "Log in to Linkwarden on the web or in the mobile app and enter this code."
+      "Log in to LinkVault on the web or in the mobile app and enter this code."
     );
     expect(message).toContain(
       "If the app doesn't ask for a code, update it or use the web."

@@ -44,10 +44,6 @@ export default async function verifyByCredentials({
       : {
           username: username.toLowerCase(),
         },
-    include: {
-      subscriptions: true,
-      parentSubscription: true,
-    },
   });
 
   if (!user || !user.password) {

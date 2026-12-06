@@ -1,15 +1,12 @@
 import { NextApiRequest, NextApiResponse } from "next";
 import { prisma } from "@linkwarden/prisma";
 import { User } from "@linkwarden/prisma/client";
-import verifySubscription from "./billing/verifySubscription";
 import verifyToken from "./verifyToken";
 
 type Props = {
   req: NextApiRequest;
   res: NextApiResponse;
 };
-
-const STRIPE_SECRET_KEY = process.env.STRIPE_SECRET_KEY;
 
 export default async function verifyUser({
   req,
@@ -27,10 +24,6 @@ export default async function verifyUser({
   const user = await prisma.user.findUnique({
     where: {
       id: userId,
-    },
-    include: {
-      subscriptions: true,
-      parentSubscription: true,
     },
   });
 
@@ -52,21 +45,9 @@ export default async function verifyUser({
   ) {
     res.status(401).json({
       response:
-        "Email not verified, please verify your email to continue using Linkwarden.",
+        "Email not verified, please verify your email to continue using LinkVault.",
     });
     return null;
-  }
-
-  if (STRIPE_SECRET_KEY) {
-    const subscribedUser = await verifySubscription(user);
-
-    if (!subscribedUser) {
-      res.status(401).json({
-        response:
-          "You are not a subscriber, feel free to reach out to us at support@linkwarden.app if you think this is an issue.",
-      });
-      return null;
-    }
   }
 
   return user;

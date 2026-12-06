@@ -108,7 +108,7 @@ export async function safeFetch(
     const response = await fetch(validatedUrl.toString(), {
       ...fetchOptions,
       headers: {
-        "User-Agent": "Linkwarden (Server-Side Fetch)",
+        "User-Agent": "LinkVault (Server-Side Fetch)",
         ...fetchOptions.headers,
       },
       agent: createAgent(validatedUrl),

@@ -3,7 +3,7 @@ import TextInput from "@/components/TextInput";
 import CenteredForm from "@/components/CenteredForm";
 import { signIn } from "next-auth/react";
 import Link from "next/link";
-import React, { useState, FormEvent } from "react";
+import { useState, FormEvent } from "react";
 import { toast } from "react-hot-toast";
 import { getLogins } from "./api/v1/logins";
 import { GetServerSideProps, InferGetServerSidePropsType } from "next";
@@ -12,7 +12,6 @@ import { i18n } from "next-i18next.config";
 import { getToken } from "next-auth/jwt";
 import { prisma } from "@linkwarden/prisma";
 import { useTranslation } from "next-i18next";
-import { Separator } from "@/components/ui/separator";
 import { useConfig } from "@linkwarden/router/config";
 import VerifyEmailCodeForm from "@/components/VerifyEmailCodeForm";
 
@@ -74,177 +73,110 @@ export default function Login({
     if (!res?.ok) toast.error(res?.error || t("invalid_credentials"));
   }
 
-  async function loginUserButton(method: string) {
-    setSubmitLoader(true);
-
-    const load = toast.loading(t("authenticating"));
-
-    await signIn(method, {});
-
-    toast.dismiss(load);
-
-    setSubmitLoader(false);
-  }
-
   function displayLoginCredential() {
-    if (availableLogins.credentialsEnabled === "true") {
-      return (
-        <>
-          {config?.DEMO &&
-            config?.DEMO_USERNAME &&
-            config?.DEMO_PASSWORD && (
-              <div className="p-3 shadow-lg border border-primary rounded-xl">
-                <div className="flex flex-col gap-2 items-center text-center w-full">
-                  <div className="flex items-center gap-2">
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      className="stroke-info h-6 w-6 shrink-0"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth="2"
-                        d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                      ></path>
-                    </svg>
-                    <p className="font-bold">{t("demo_title")}</p>
-                  </div>
-                  <div className="text-xs">{t("demo_desc")}</div>
-
-                  <div className="text-xs">
-                    {t("demo_desc_2")}{" "}
-                    <a
-                      href="https://cloud.linkwarden.app"
-                      target="_blank"
-                      className="font-bold"
-                    >
-                      cloud.linkwarden.app
-                    </a>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="primary"
-                    size="full"
-                    disabled={submitLoader}
-                    onClick={async () => {
-                      setSubmitLoader(true);
-
-                      const load = toast.loading(t("authenticating"));
-
-                      setForm({
-                        username: config?.DEMO_USERNAME as string,
-                        password: config?.DEMO_PASSWORD as string,
-                      });
-                      const res = await signIn("credentials", {
-                        username: config?.DEMO_USERNAME,
-                        password: config?.DEMO_PASSWORD,
-                        redirect: false,
-                      });
-
-                      toast.dismiss(load);
-
-                      setSubmitLoader(false);
-
-                      if (!res?.ok)
-                        toast.error(res?.error || t("invalid_credentials"));
-                    }}
-                  >
-                    {t("demo_button")}
-                  </Button>
-                </div>
-              </div>
-            )}
-
-          <div>
-            <TextInput
-              name="username"
-              autoFocus={true}
-              placeholder={
-                availableLogins.emailEnabled === "true"
-                  ? t("username_or_email")
-                  : t("username")
-              }
-              value={form.username}
-              className="bg-base-100"
-              data-testid="username-input"
-              onChange={(e) => setForm({ ...form, username: e.target.value })}
-            />
-          </div>
-          <div className="w-full">
-            <TextInput
-              type="password"
-              placeholder={t("password")}
-              value={form.password}
-              className="bg-base-100"
-              data-testid="password-input"
-              onChange={(e) => setForm({ ...form, password: e.target.value })}
-            />
-            {availableLogins.emailEnabled === "true" && (
-              <div className="w-fit ml-auto mt-1">
-                <Link
-                  href={"/forgot"}
-                  className="text-neutral font-semibold"
-                  data-testid="forgot-password-link"
+    return (
+      <>
+        {config?.DEMO && config?.DEMO_USERNAME && config?.DEMO_PASSWORD && (
+          <div className="p-3 shadow-lg border border-primary rounded-xl">
+            <div className="flex flex-col gap-2 items-center text-center w-full">
+              <div className="flex items-center gap-2">
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  className="stroke-info h-6 w-6 shrink-0"
                 >
-                  {t("forgot_password")}
-                </Link>
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth="2"
+                    d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                  ></path>
+                </svg>
+                <p className="font-bold">{t("demo_title")}</p>
               </div>
-            )}
-          </div>
-          <Button
-            type="submit"
-            size="full"
-            variant="accent"
-            data-testid="submit-login-button"
-            disabled={submitLoader}
-          >
-            {t("login")}
-          </Button>
+              <div className="text-xs">{t("demo_desc")}</div>
+              <Button
+                type="button"
+                variant="primary"
+                size="full"
+                disabled={submitLoader}
+                onClick={async () => {
+                  setSubmitLoader(true);
 
-          {availableLogins.buttonAuths.length > 0 && (
-            <div className="flex items-center gap-2">
-              <Separator className="my-1 flex-1 w-auto" />
-              <p className="whitespace-nowrap">{t("or")}</p>
-              <Separator className="my-1 flex-1 w-auto" />
+                  const load = toast.loading(t("authenticating"));
+
+                  setForm({
+                    username: config?.DEMO_USERNAME as string,
+                    password: config?.DEMO_PASSWORD as string,
+                  });
+                  const res = await signIn("credentials", {
+                    username: config?.DEMO_USERNAME,
+                    password: config?.DEMO_PASSWORD,
+                    redirect: false,
+                  });
+
+                  toast.dismiss(load);
+
+                  setSubmitLoader(false);
+
+                  if (!res?.ok)
+                    toast.error(res?.error || t("invalid_credentials"));
+                }}
+              >
+                {t("demo_button")}
+              </Button>
+            </div>
+          </div>
+        )}
+
+        <div>
+          <TextInput
+            name="username"
+            autoFocus={true}
+            placeholder={
+              availableLogins.emailEnabled === "true"
+                ? t("username_or_email")
+                : t("username")
+            }
+            value={form.username}
+            className="bg-base-100"
+            data-testid="username-input"
+            onChange={(e) => setForm({ ...form, username: e.target.value })}
+          />
+        </div>
+        <div className="w-full">
+          <TextInput
+            type="password"
+            placeholder={t("password")}
+            value={form.password}
+            className="bg-base-100"
+            data-testid="password-input"
+            onChange={(e) => setForm({ ...form, password: e.target.value })}
+          />
+          {availableLogins.emailEnabled === "true" && (
+            <div className="w-fit ml-auto mt-1">
+              <Link
+                href={"/forgot"}
+                className="text-neutral font-semibold"
+                data-testid="forgot-password-link"
+              >
+                {t("forgot_password")}
+              </Link>
             </div>
           )}
-        </>
-      );
-    }
-  }
-
-  function displayLoginExternalButton() {
-    const Buttons: any = [];
-    availableLogins.buttonAuths.forEach((value: any, index: any) => {
-      Buttons.push(
-        <React.Fragment key={index}>
-          <Button
-            type="button"
-            onClick={() => loginUserButton(value.method)}
-            size="full"
-            variant="metal"
-            disabled={submitLoader}
-          >
-            {value.name.toLowerCase() === "google" ? (
-              <>
-                <i className={"bi-google"}></i>
-                {t("continue_with_google")}
-              </>
-            ) : value.name.toLowerCase() === "apple" ? (
-              <>
-                <i className={"bi-apple"}></i>
-                {t("continue_with_apple")}
-              </>
-            ) : (
-              value.name
-            )}
-          </Button>
-        </React.Fragment>
-      );
-    });
-    return Buttons;
+        </div>
+        <Button
+          type="submit"
+          size="full"
+          variant="accent"
+          data-testid="submit-login-button"
+          disabled={submitLoader}
+        >
+          {t("login")}
+        </Button>
+      </>
+    );
   }
 
   function displayRegistration() {
@@ -279,7 +211,6 @@ export default function Login({
           data-testid="login-form"
         >
           {displayLoginCredential()}
-          {displayLoginExternalButton()}
           {displayRegistration()}
         </div>
       </form>

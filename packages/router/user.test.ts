@@ -42,7 +42,6 @@ const cachedUser = {
   theme: "light",
   shareUsageAnalytics: true,
   hasPassword: true,
-  hasOAuthAccount: false,
 };
 
 beforeEach(() => {
@@ -135,7 +134,7 @@ describe("useUpdateUserPreference", () => {
     vi.stubGlobal("document", { querySelector: () => null });
     const mutation = useUpdateUserPreference(mobileAuth) as unknown as Mutation;
 
-    // The preference route's response has no hasPassword or hasOAuthAccount
+    // The preference route's response has no hasPassword
     mutation.onSuccess({ id: 7, theme: "light", shareUsageAnalytics: false });
 
     expect(queryClient.getQueryData(["user"])).toEqual({

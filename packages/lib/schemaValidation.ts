@@ -1,6 +1,5 @@
 import { ArchivedFormat, TokenExpiry } from "@linkwarden/types/global";
 import {
-  AiTaggingMethod,
   LinksRouteTo,
   DashboardSectionType,
   Theme,
@@ -52,8 +51,6 @@ export const PostUserSchema = () => {
           .min(3)
           .max(50)
           .regex(/^[a-z0-9_-]{3,50}$/),
-    invite: z.boolean().default(false),
-    acceptPromotionalEmails: z.boolean().default(false),
   });
 };
 
@@ -82,14 +79,10 @@ export const UpdateUserSchema = () => {
     archiveAsPDF: z.boolean().optional(),
     archiveAsReadable: z.boolean().optional(),
     archiveAsWaybackMachine: z.boolean().optional(),
-    aiTaggingMethod: z.enum(AiTaggingMethod).optional(),
-    aiPredefinedTags: z.array(z.string().max(20).trim()).max(20).optional(),
-    aiTagExistingLinks: z.boolean().optional(),
     locale: z.string().max(20).optional(),
     preventDuplicateLinks: z.boolean().optional(),
     collectionOrder: z.array(z.number()).optional(),
     linksRouteTo: z.enum(LinksRouteTo).optional(),
-    referredBy: z.string().max(100).nullish(),
   });
 };
 
@@ -99,16 +92,12 @@ export const UpdateUserPreferenceSchema = z.object({
   readableFontSize: z.string().trim().max(100).optional(),
   readableLineHeight: z.string().trim().max(100).optional(),
   readableLineWidth: z.string().trim().max(100).optional(),
-  dismissedAnnouncementId: z.string().trim().max(100).optional(),
   shareUsageAnalytics: z.boolean().optional(),
   // archiveAsScreenshot: z.boolean().optional(),
   // archiveAsMonolith: z.boolean().optional(),
   // archiveAsPDF: z.boolean().optional(),
   // archiveAsReadable: z.boolean().optional(),
   // archiveAsWaybackMachine: z.boolean().optional(),
-  // aiTaggingMethod: z.enum(AiTaggingMethod).optional(),
-  // aiPredefinedTags: z.array(z.string().max(20).trim()).max(20).optional(),
-  // aiTagExistingLinks: z.boolean().optional(),
   // preventDuplicateLinks: z.boolean().optional(),
   // linksRouteTo: z.enum(LinksRouteTo).optional(),
 });
@@ -272,7 +261,6 @@ export const PostTagSchema = z.object({
       archiveAsPDF: z.boolean().nullish(),
       archiveAsReadable: z.boolean().nullish(),
       archiveAsWaybackMachine: z.boolean().nullish(),
-      aiTag: z.boolean().nullish(),
     })
   ),
 });

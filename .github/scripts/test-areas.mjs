@@ -27,8 +27,6 @@ const suites = {
     files: (path) => isVitestTest(path) && !path.includes(".integration.test."),
     areas: {
       Web: ["apps/web/"],
-      Extension: ["apps/extension/"],
-      Mobile: ["apps/mobile/"],
       "Worker and packages": ["apps/worker/", "packages/"],
     },
   },
@@ -75,21 +73,12 @@ const suites = {
         "edge-cases.spec.ts",
         "email-change.spec.ts",
       ],
-      "Pre-hijacking and OIDC": ["prehijack.spec.ts", "session-revocation.spec.ts"],
+      "Pre-hijacking and sessions": ["prehijack.spec.ts", "session-revocation.spec.ts"],
       "Delivery and upgrades": [
         "delivery.spec.ts",
         "password-reset.spec.ts",
         "upgrade.spec.ts",
       ],
-    },
-  },
-  // apps/extension/playwright.config.ts keeps Playwright's default testMatch
-  "e2e-extension": {
-    dir: "apps/extension/e2e/",
-    files: (path) => TEST_FILE.test(path),
-    areas: {
-      Popup: ["tests/popup.spec.ts"],
-      Options: ["tests/options.spec.ts"],
     },
   },
 };

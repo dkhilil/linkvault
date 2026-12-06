@@ -35,7 +35,7 @@ export default async function links(req: NextApiRequest, res: NextApiResponse) {
     if (process.env.NEXT_PUBLIC_DEMO === "true")
       return res.status(400).json({
         response:
-          "This action is disabled because this is a read-only demo of Linkwarden.",
+          "This action is disabled because this is a read-only demo of LinkVault.",
       });
 
     const newlink = await postLink(req.body, user.id);
@@ -55,7 +55,7 @@ export default async function links(req: NextApiRequest, res: NextApiResponse) {
     if (process.env.NEXT_PUBLIC_DEMO === "true")
       return res.status(400).json({
         response:
-          "This action is disabled because this is a read-only demo of Linkwarden.",
+          "This action is disabled because this is a read-only demo of LinkVault.",
       });
 
     const updated = await updateLinks(
@@ -72,7 +72,7 @@ export default async function links(req: NextApiRequest, res: NextApiResponse) {
     if (process.env.NEXT_PUBLIC_DEMO === "true")
       return res.status(400).json({
         response:
-          "This action is disabled because this is a read-only demo of Linkwarden.",
+          "This action is disabled because this is a read-only demo of LinkVault.",
       });
 
     const deleted = await deleteLinksById(user.id, req.body.linkIds);

@@ -29,7 +29,7 @@ export default async function dashboard(
     if (process.env.NEXT_PUBLIC_DEMO === "true")
       return res.status(400).json({
         response:
-          "This action is disabled because this is a read-only demo of Linkwarden.",
+          "This action is disabled because this is a read-only demo of LinkVault.",
       });
 
     const { status, response } = await updateDashboardLayout(user.id, req.body);

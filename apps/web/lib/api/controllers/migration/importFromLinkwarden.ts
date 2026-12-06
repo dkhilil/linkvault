@@ -22,7 +22,7 @@ export default async function importFromLinkwarden(
 
   if (hasTooManyLinks) {
     return {
-      response: `Your subscription has reached the maximum number of links allowed.`,
+      response: `You have reached the maximum number of links allowed.`,
       status: 400,
     };
   }

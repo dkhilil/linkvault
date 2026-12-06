@@ -31,39 +31,16 @@ export default async function updateUserPreference(
       readableFontSize: data.readableFontSize,
       readableLineHeight: data.readableLineHeight,
       readableLineWidth: data.readableLineWidth,
-      dismissedAnnouncementId: data.dismissedAnnouncementId,
       shareUsageAnalytics: data.shareUsageAnalytics,
     },
     include: {
-      subscriptions: true,
       dashboardSections: true,
-      parentSubscription: {
-        include: {
-          user: true,
-        },
-      },
     },
   });
 
   if (!updatedUser) return { response: "User not found.", status: 404 };
 
-  const { password, subscriptions, parentSubscription, ...lessSensitiveInfo } =
-    updatedUser;
+  const { password, ...lessSensitiveInfo } = updatedUser;
 
-  const response = {
-    ...lessSensitiveInfo,
-    subscription: {
-      active: subscriptions?.active,
-      quantity: subscriptions?.quantity,
-      provider: subscriptions?.provider,
-    },
-    parentSubscription: {
-      active: parentSubscription?.active,
-      user: {
-        email: parentSubscription?.user.email,
-      },
-    },
-  };
-
-  return { response, status: 200 };
+  return { response: lessSensitiveInfo, status: 200 };
 }

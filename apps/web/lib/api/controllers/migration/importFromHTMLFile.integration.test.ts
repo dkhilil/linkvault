@@ -24,9 +24,6 @@ const ensureTestEnv = async () => {
   }
 
   vi.stubEnv("NODE_ENV", "test");
-  process.env.STRIPE_SECRET_KEY = "";
-  process.env.NEXT_PUBLIC_STRIPE = "false";
-  process.env.NEXT_PUBLIC_REQUIRE_CC = "false";
   process.env.MAX_LINKS_PER_USER = process.env.MAX_LINKS_PER_USER || "5";
   process.env.STORAGE_FOLDER = process.env.STORAGE_FOLDER || "data-test";
 
@@ -135,8 +132,7 @@ describe.sequential("importFromHTMLFile integration", () => {
     });
 
     expect(result).toEqual({
-      response:
-        "Your subscription has reached the maximum number of links allowed.",
+      response: "You have reached the maximum number of links allowed.",
       status: 400,
     });
     expect(afterCount).toBe(beforeCount);

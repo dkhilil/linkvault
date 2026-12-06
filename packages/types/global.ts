@@ -4,9 +4,7 @@ import {
   Tag,
   User,
   DashboardSection,
-  Subscription,
 } from "@linkwarden/prisma/client";
-import Stripe from "stripe";
 
 type OptionalExcluding<T, TRequired extends keyof T> = Partial<T> &
   Pick<T, TRequired>;
@@ -60,9 +58,6 @@ export interface TagIncludingLinkCount extends Tag {
 export interface AccountSettings extends User {
   newPassword?: string;
   oldPassword?: string;
-  subscription?: {
-    active?: boolean;
-  };
 }
 
 export interface LinksIncludingTags extends Link {
@@ -146,17 +141,8 @@ export enum MigrationFormat {
   pocket = 4,
 }
 
-export enum Plan {
-  monthly = 0,
-  yearly = 1,
-}
-
 export type DeleteUserBody = {
   password: string;
-  cancellation_details?: {
-    comment?: string;
-    feedback?: Stripe.SubscriptionCancelParams.CancellationDetails.Feedback;
-  };
 };
 
 export enum ArchivedFormat {
@@ -194,7 +180,6 @@ export interface ArchivalSettings {
   archiveAsPDF: boolean;
   archiveAsReadable: boolean;
   archiveAsWaybackMachine: boolean;
-  aiTag: boolean;
 }
 
 export interface MobileAuth {
@@ -226,20 +211,8 @@ export interface WorkerStats {
   };
 }
 
-export type GetUserByIdResponse = Omit<User, "password"> &
-  Partial<{
-    subscription: Pick<Subscription, "active" | "quantity"> &
-      Partial<Pick<Subscription, "provider">>;
-  }> & {
-    parentSubscription: {
-      active: boolean | undefined;
-      user: {
-        email: string | null | undefined;
-      };
-    };
-  } & {
-    dashboardSections: DashboardSection[];
-    hasPassword: boolean;
-    hasOAuthAccount: boolean;
-    // hasUnIndexedLinks: boolean;
-  };
+export type GetUserByIdResponse = Omit<User, "password"> & {
+  dashboardSections: DashboardSection[];
+  hasPassword: boolean;
+  // hasUnIndexedLinks: boolean;
+};

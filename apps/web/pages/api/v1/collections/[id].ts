@@ -22,7 +22,7 @@ export default async function collections(
     if (process.env.NEXT_PUBLIC_DEMO === "true")
       return res.status(400).json({
         response:
-          "This action is disabled because this is a read-only demo of Linkwarden.",
+          "This action is disabled because this is a read-only demo of LinkVault.",
       });
 
     const updated = await updateCollectionById(user.id, collectionId, req.body);
@@ -31,7 +31,7 @@ export default async function collections(
     if (process.env.NEXT_PUBLIC_DEMO === "true")
       return res.status(400).json({
         response:
-          "This action is disabled because this is a read-only demo of Linkwarden.",
+          "This action is disabled because this is a read-only demo of LinkVault.",
       });
 
     const deleted = await deleteCollectionById(user.id, collectionId);

@@ -1,14 +1,9 @@
 import DeleteUserModal from "@/components/ModalContent/DeleteUserModal";
 import { useConfig } from "@linkwarden/router/config";
-import { User as U } from "@linkwarden/prisma/client";
+import { User } from "@linkwarden/prisma/client";
 import { TFunction } from "i18next";
 import { Button } from "./ui/button";
 
-interface User extends U {
-  subscriptions: {
-    active: boolean;
-  };
-}
 type UserModal = {
   isOpen: boolean;
   userId: number | null;
@@ -37,9 +32,6 @@ const UserListing: React.FC<UserListingProps> = ({
             <th></th>
             <th>{t("username")}</th>
             {config?.EMAIL_PROVIDER && <th>{t("email")}</th>}
-            {config?.STRIPE_ENABLED && (
-              <th>{t("subscribed")}</th>
-            )}
             <th>{t("created_at")}</th>
             <th></th>
           </tr>
@@ -55,15 +47,6 @@ const UserListing: React.FC<UserListingProps> = ({
                 {user.username ? user.username : <b>{t("not_available")}</b>}
               </td>
               {config?.EMAIL_PROVIDER && <td>{user.email}</td>}
-              {config?.STRIPE_ENABLED && (
-                <td>
-                  {user.subscriptions?.active ? (
-                    <i className="bi bi-check text-green-500"></i>
-                  ) : (
-                    <i className="bi bi-x text-red-500"></i>
-                  )}
-                </td>
-              )}
               <td>{new Date(user.createdAt).toLocaleString()}</td>
               <td className="relative">
                 <Button

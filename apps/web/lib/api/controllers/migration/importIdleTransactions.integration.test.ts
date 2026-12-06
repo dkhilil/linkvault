@@ -39,9 +39,6 @@ const ensureTestEnv = async () => {
   }
 
   vi.stubEnv("NODE_ENV", "test");
-  process.env.STRIPE_SECRET_KEY = "";
-  process.env.NEXT_PUBLIC_STRIPE = "false";
-  process.env.NEXT_PUBLIC_REQUIRE_CC = "false";
   process.env.STORAGE_FOLDER = process.env.STORAGE_FOLDER || "data-test";
 
   delete process.env.MEILI_HOST;

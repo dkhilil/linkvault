@@ -8,42 +8,12 @@ import { safeFetch } from "@linkwarden/lib/safeFetch";
 const pollingIntervalInSeconds =
   (Number(process.env.NEXT_PUBLIC_RSS_POLLING_INTERVAL_MINUTES) || 60) * 60;
 
-const TRIAL_PERIOD_DAYS = process.env.NEXT_PUBLIC_TRIAL_PERIOD_DAYS || 14;
-const REQUIRE_CC = process.env.NEXT_PUBLIC_REQUIRE_CC === "true";
-
 const feedTimeoutInMs = 30_000;
 
 export async function startRSSPolling() {
   console.log("\x1b[34m%s\x1b[0m", "Starting RSS polling...");
   while (true) {
-    const rssSubscriptions = await prisma.rssSubscription.findMany({
-      where: {
-        collection: {
-          owner: {
-            ...(process.env.STRIPE_SECRET_KEY
-              ? {
-                  OR: [
-                    { subscriptions: { is: { active: true } } },
-                    { parentSubscription: { is: { active: true } } },
-                    ...(REQUIRE_CC
-                      ? []
-                      : [
-                          {
-                            createdAt: {
-                              gte: new Date(
-                                new Date().getTime() -
-                                  Number(TRIAL_PERIOD_DAYS) * 86400000
-                              ),
-                            },
-                          },
-                        ]),
-                  ],
-                }
-              : {}),
-          },
-        },
-      },
-    });
+    const rssSubscriptions = await prisma.rssSubscription.findMany();
 
     const parser = new Parser();
 
