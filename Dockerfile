@@ -89,6 +89,11 @@ COPY apps/server/templates ./apps/server/templates
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 RUN corepack enable && corepack install
 
+# Generate the worker's Prisma client here, where OpenSSL is installed: the
+# builder has none, so "native" there resolves to the OpenSSL 1.1 engine,
+# which this image can't load.
+RUN /data/node_modules/.bin/prisma generate --schema=/data/packages/prisma/schema.prisma
+
 # Install only the Chromium headless shell (Playwright's smallest browser) plus
 # the shared libraries it needs at runtime. Full Chromium is not required.
 RUN set -eux && \
