@@ -1,5 +1,5 @@
-// Command linkvault is LinkVault's HTTP server. It serves the API endpoints
-// ported to Go and passes everything else to the Next.js app (NEXT_URL).
+// Command linkvault is LinkVault's HTTP server. It serves the API and the
+// web UI build (UI_DIR).
 package main
 
 import (
@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
@@ -53,7 +54,10 @@ func run() error {
 
 	serveErr := make(chan error, 1)
 	go func() { serveErr <- srv.ListenAndServe() }()
-	slog.Info("listening", "port", cfg.Port, "next", cfg.NextURL.String(), "version", cfg.Version)
+	slog.Info("listening", "port", cfg.Port, "ui", cfg.UIDir, "version", cfg.Version)
+	if _, err := os.Stat(filepath.Join(cfg.UIDir, "index.html")); err != nil {
+		slog.Warn("no web UI build, pages answer 404: run yarn web:build, or use the Vite dev server (yarn ui:dev)", "error", err)
+	}
 
 	select {
 	case err := <-serveErr:

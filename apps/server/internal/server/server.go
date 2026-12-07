@@ -1,12 +1,9 @@
-// Package server routes requests: the endpoints moved to Go are served
-// here, everything else is passed on to the Next.js app.
+// Package server routes requests: the API and, for every other path, the
+// web UI.
 package server
 
 import (
-	"log/slog"
-	"net"
 	"net/http"
-	"net/http/httputil"
 	"os"
 	"time"
 
@@ -19,20 +16,25 @@ import (
 	"github.com/hankeybannister/linkvault/apps/server/internal/auth"
 	"github.com/hankeybannister/linkvault/apps/server/internal/collections"
 	"github.com/hankeybannister/linkvault/apps/server/internal/config"
+	"github.com/hankeybannister/linkvault/apps/server/internal/favicon"
 	"github.com/hankeybannister/linkvault/apps/server/internal/highlights"
-	"github.com/hankeybannister/linkvault/apps/server/internal/httpx"
 	"github.com/hankeybannister/linkvault/apps/server/internal/links"
 	"github.com/hankeybannister/linkvault/apps/server/internal/mail"
+	"github.com/hankeybannister/linkvault/apps/server/internal/migration"
 	"github.com/hankeybannister/linkvault/apps/server/internal/nextauth"
+	"github.com/hankeybannister/linkvault/apps/server/internal/rss"
 	"github.com/hankeybannister/linkvault/apps/server/internal/safefetch"
 	"github.com/hankeybannister/linkvault/apps/server/internal/search"
 	"github.com/hankeybannister/linkvault/apps/server/internal/settings"
+	"github.com/hankeybannister/linkvault/apps/server/internal/spa"
 	"github.com/hankeybannister/linkvault/apps/server/internal/storage"
 	"github.com/hankeybannister/linkvault/apps/server/internal/tags"
+	"github.com/hankeybannister/linkvault/apps/server/internal/worker"
 )
 
 // New builds the handler of the whole site. flush waits for the background
-// work started by requests (analytics events); call it on shutdown.
+// work started by requests (analytics events, password reset emails); call it
+// on shutdown.
 func New(cfg *config.Config, pool *pgxpool.Pool) (handler http.Handler, flush func(), err error) {
 	now := time.Now
 
@@ -90,45 +92,18 @@ func New(cfg *config.Config, pool *pgxpool.Pool) (handler http.Handler, flush fu
 	(&search.Handler{Deps: deps}).Register(mux)
 	(&links.Handler{Deps: deps, Fetch: safefetch.Default, Settings: links.LoadSettings(os.Getenv)}).Register(mux)
 	(&archives.Handler{Deps: deps, Fetch: safefetch.Default, Settings: archives.LoadSettings(os.Getenv)}).Register(mux)
+	(&rss.Handler{Deps: deps, Fetch: safefetch.Default, Settings: rss.LoadSettings(os.Getenv)}).Register(mux)
+	(&favicon.Handler{Fetch: safefetch.Default}).Register(mux)
+	(&worker.Handler{Deps: deps}).Register(mux)
+	(&migration.Handler{Deps: deps, Settings: migration.LoadSettings(os.Getenv)}).Register(mux)
+	email := &auth.Email{Store: store, Credentials: credentials, BaseURL: os.Getenv("BASE_URL"), DemoBlocked: deps.DemoBlocked, Now: now}
+	api.Handle(mux, "/api/v1/auth/forgot-password", api.Methods{"POST": email.ForgotPassword})
+	api.Handle(mux, "/api/v1/auth/reset-password", api.Methods{"POST": email.ResetPassword})
+	api.Handle(mux, "/api/v1/auth/verify-email", api.Methods{"POST": email.VerifyEmail})
+	api.Handle(mux, "/api/v1/auth/request-verification-email", api.Methods{"POST": email.RequestVerificationEmail})
 
-	next := nextProxy(cfg)
-	mux.Handle("/", next)
+	// The paths no handler above took: the web UI, or 404 under /api/.
+	mux.Handle("/", &spa.Handler{Dir: cfg.UIDir})
 
-	return mux, deps.Analytics.Wait, nil
-}
-
-// nextProxy forwards a request to the Next.js app, keeping the original host
-// and adding this hop to the X-Forwarded-* headers set by a reverse proxy in
-// front (Caddy), so Next.js still builds the public URLs.
-func nextProxy(cfg *config.Config) http.Handler {
-	return &httputil.ReverseProxy{
-		Rewrite: func(pr *httputil.ProxyRequest) {
-			pr.SetURL(cfg.NextURL)
-			pr.Out.Host = pr.In.Host
-
-			if client, _, err := net.SplitHostPort(pr.In.RemoteAddr); err == nil {
-				forwarded := client
-				if prior := pr.In.Header.Get("X-Forwarded-For"); prior != "" {
-					forwarded = prior + ", " + client
-				}
-				pr.Out.Header.Set("X-Forwarded-For", forwarded)
-			}
-			if pr.In.Header.Get("X-Forwarded-Host") == "" {
-				pr.Out.Header.Set("X-Forwarded-Host", pr.In.Host)
-			} else {
-				pr.Out.Header.Set("X-Forwarded-Host", pr.In.Header.Get("X-Forwarded-Host"))
-			}
-			if proto := pr.In.Header.Get("X-Forwarded-Proto"); proto != "" {
-				pr.Out.Header.Set("X-Forwarded-Proto", proto)
-			} else if pr.In.TLS != nil {
-				pr.Out.Header.Set("X-Forwarded-Proto", "https")
-			} else {
-				pr.Out.Header.Set("X-Forwarded-Proto", "http")
-			}
-		},
-		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
-			slog.Error("Next.js app unreachable", "path", r.URL.Path, "error", err)
-			httpx.Response(w, http.StatusBadGateway, "Bad Gateway")
-		},
-	}
+	return mux, func() { deps.Analytics.Wait(); email.Wait() }, nil
 }

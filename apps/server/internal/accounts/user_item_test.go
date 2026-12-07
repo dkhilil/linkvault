@@ -652,7 +652,7 @@ func verificationToken(e *apitest.Env, identifier string) (token string, count i
 }
 
 // Ports emailChange.integration.test.ts up to the verification link, which
-// /api/v1/auth/verify-email (still in Next.js) opens.
+// /api/v1/auth/verify-email (internal/auth) opens.
 func TestEmailChange(t *testing.T) {
 	e := newItemEnv(t)
 	mailer := withEmail(e)

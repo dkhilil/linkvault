@@ -38,9 +38,12 @@ const createLinks = async (
     data: { name: "Reading", ownerId: user.id, createdById: user.id },
   });
 
-  return Promise.all(
-    links.map((link) =>
-      prisma.link.create({
+  // One at a time, so ids follow the order of `links`: the tests compare
+  // them with queries ordered by id.
+  const created = [];
+  for (const link of links) {
+    created.push(
+      await prisma.link.create({
         data: {
           name: "Example",
           url: "https://example.com/page",
@@ -50,8 +53,9 @@ const createLinks = async (
           ...link,
         },
       })
-    )
-  );
+    );
+  }
+  return created;
 };
 
 const indexState = async (id: number, word: string) => {

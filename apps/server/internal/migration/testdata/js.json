@@ -1,0 +1,539 @@
+{
+ "csv": [
+  {
+   "input": "title,url,time_added\nA,https://a,1\n\nB,https://b,2",
+   "rows": [
+    {
+     "title": "A",
+     "url": "https://a",
+     "time_added": "1"
+    },
+    {
+     "title": "B",
+     "url": "https://b",
+     "time_added": "2"
+    }
+   ]
+  },
+  {
+   "input": "a\tb\tc\n1\t2\t3\n4\t5\t6",
+   "rows": [
+    {
+     "a": "1",
+     "b": "2",
+     "c": "3"
+    },
+    {
+     "a": "4",
+     "b": "5",
+     "c": "6"
+    }
+   ]
+  },
+  {
+   "input": "a;b;c\r\n1;2;3\r\n4;\"5;x\";6\r\n",
+   "rows": [
+    {
+     "a": "1",
+     "b": "2",
+     "c": "3"
+    },
+    {
+     "a": "4",
+     "b": "5;x",
+     "c": "6"
+    }
+   ]
+  },
+  {
+   "input": "a,a,a_1,b\n1,2,3,4,5,6",
+   "rows": [
+    {
+     "a": "1",
+     "a_2": "2",
+     "a_1": "3",
+     "b": "4",
+     "__parsed_extra": [
+      "5",
+      "6"
+     ]
+    }
+   ]
+  },
+  {
+   "input": "﻿title,url\n\"q \"\"x\"\"\",\"https://q\"  ,\n\"multi\nline\",u2",
+   "rows": [
+    {
+     "title": "q \"x\"",
+     "url": "https://q",
+     "__parsed_extra": [
+      ""
+     ]
+    },
+    {
+     "title": "multi\nline",
+     "url": "u2"
+    }
+   ]
+  },
+  {
+   "input": "x|y\n1|2\n3|4",
+   "rows": [
+    {
+     "x": "1",
+     "y": "2"
+    },
+    {
+     "x": "3",
+     "y": "4"
+    }
+   ]
+  },
+  {
+   "input": "\n\nh1,h2\nv1",
+   "rows": [
+    {
+     "h1": "v1"
+    }
+   ]
+  },
+  {
+   "input": "a,b\r1,2\r3,4",
+   "rows": [
+    {
+     "a": "1",
+     "b": "2"
+    },
+    {
+     "a": "3",
+     "b": "4"
+    }
+   ]
+  },
+  {
+   "input": "title,url\n\"unterminated,https://x",
+   "rows": [
+    {
+     "title": "unterminated,https://x"
+    }
+   ]
+  },
+  {
+   "input": "title,url\n\"bad \"quote\",u",
+   "rows": [
+    {
+     "title": "bad \"quote",
+     "url": "u"
+    }
+   ]
+  },
+  {
+   "input": "only",
+   "rows": []
+  },
+  {
+   "input": "",
+   "rows": []
+  },
+  {
+   "input": "title,url,tags\nT,https://t,a|b|c\nU,https://u,\nV,https://v,x",
+   "rows": [
+    {
+     "title": "T",
+     "url": "https://t",
+     "tags": "a|b|c"
+    },
+    {
+     "title": "U",
+     "url": "https://u",
+     "tags": ""
+    },
+    {
+     "title": "V",
+     "url": "https://v",
+     "tags": "x"
+    }
+   ]
+  }
+ ],
+ "html": [
+  {
+   "input": "<dl><dt><a href=\"x\" add_date=\"1\">n &amp; m</a></dt><dd>d</dd></dl>",
+   "nodes": [
+    {
+     "type": "element",
+     "tagName": "dl",
+     "attributes": [],
+     "children": [
+      {
+       "type": "element",
+       "tagName": "dt",
+       "attributes": [],
+       "children": [
+        {
+         "type": "element",
+         "tagName": "a",
+         "attributes": [
+          {
+           "key": "href",
+           "value": "x"
+          },
+          {
+           "key": "add_date",
+           "value": "1"
+          }
+         ],
+         "children": [
+          {
+           "type": "text",
+           "content": "n &amp; m"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "element",
+       "tagName": "dd",
+       "attributes": [],
+       "children": [
+        {
+         "type": "text",
+         "content": "d"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "input": "<li><table><tbody><tr><td><li>x</li></td></tr></tbody></table></li>",
+   "nodes": [
+    {
+     "type": "element",
+     "tagName": "li",
+     "attributes": [],
+     "children": [
+      {
+       "type": "element",
+       "tagName": "table",
+       "attributes": [],
+       "children": [
+        {
+         "type": "element",
+         "tagName": "tbody",
+         "attributes": [],
+         "children": [
+          {
+           "type": "element",
+           "tagName": "tr",
+           "attributes": [],
+           "children": [
+            {
+             "type": "element",
+             "tagName": "td",
+             "attributes": [],
+             "children": []
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "element",
+     "tagName": "li",
+     "attributes": [],
+     "children": [
+      {
+       "type": "text",
+       "content": "x"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "input": "<div a=b c = \"d e\" f= g h =i j></div>text<!--c--><br><script>a<b</script><p>x<p>y",
+   "nodes": [
+    {
+     "type": "element",
+     "tagName": "div",
+     "attributes": [
+      {
+       "key": "a",
+       "value": "b"
+      },
+      {
+       "key": "c",
+       "value": "d e"
+      },
+      {
+       "key": "f",
+       "value": "g"
+      },
+      {
+       "key": "h",
+       "value": "i"
+      },
+      {
+       "key": "j",
+       "value": null
+      }
+     ],
+     "children": []
+    },
+    {
+     "type": "text",
+     "content": "text"
+    },
+    {
+     "type": "comment",
+     "content": "c"
+    },
+    {
+     "type": "element",
+     "tagName": "br",
+     "attributes": [],
+     "children": []
+    },
+    {
+     "type": "element",
+     "tagName": "script",
+     "attributes": [],
+     "children": [
+      {
+       "type": "text",
+       "content": "a<b"
+      }
+     ]
+    },
+    {
+     "type": "element",
+     "tagName": "p",
+     "attributes": [],
+     "children": [
+      {
+       "type": "text",
+       "content": "x"
+      }
+     ]
+    },
+    {
+     "type": "element",
+     "tagName": "p",
+     "attributes": [],
+     "children": [
+      {
+       "type": "text",
+       "content": "y"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "input": "<a href='x' tags=\"a,b\" x=\"&quot;\" y=\"'\">t</a></x>",
+   "nodes": [
+    {
+     "type": "element",
+     "tagName": "a",
+     "attributes": [
+      {
+       "key": "href",
+       "value": "x"
+      },
+      {
+       "key": "tags",
+       "value": "a,b"
+      },
+      {
+       "key": "x",
+       "value": "&quot;"
+      },
+      {
+       "key": "y",
+       "value": "'"
+      }
+     ],
+     "children": [
+      {
+       "type": "text",
+       "content": "t"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "input": "<dt><h3>A</h3><dl><dt><a>1</a></dl><dt>b<dd>c</dd>",
+   "nodes": [
+    {
+     "type": "element",
+     "tagName": "dt",
+     "attributes": [],
+     "children": [
+      {
+       "type": "element",
+       "tagName": "h3",
+       "attributes": [],
+       "children": [
+        {
+         "type": "text",
+         "content": "A"
+        }
+       ]
+      },
+      {
+       "type": "element",
+       "tagName": "dl",
+       "attributes": [],
+       "children": [
+        {
+         "type": "element",
+         "tagName": "dt",
+         "attributes": [],
+         "children": [
+          {
+           "type": "element",
+           "tagName": "a",
+           "attributes": [],
+           "children": [
+            {
+             "type": "text",
+             "content": "1"
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "element",
+     "tagName": "dt",
+     "attributes": [],
+     "children": [
+      {
+       "type": "text",
+       "content": "b"
+      },
+      {
+       "type": "element",
+       "tagName": "dd",
+       "attributes": [],
+       "children": [
+        {
+         "type": "text",
+         "content": "c"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "input": "<template><a href=\"t\">x</a></template><style>p{}</style>< notatag",
+   "nodes": [
+    {
+     "type": "element",
+     "tagName": "template",
+     "attributes": [],
+     "children": [
+      {
+       "type": "text",
+       "content": "<a href=\"t\">x</a>"
+      }
+     ]
+    },
+    {
+     "type": "element",
+     "tagName": "style",
+     "attributes": [],
+     "children": [
+      {
+       "type": "text",
+       "content": "p{}"
+      }
+     ]
+    },
+    {
+     "type": "text",
+     "content": "< notatag"
+    }
+   ]
+  },
+  {
+   "input": "<a/b c>",
+   "nodes": [
+    {
+     "type": "element",
+     "tagName": "a",
+     "attributes": [],
+     "children": []
+    },
+    {
+     "type": "text",
+     "content": " c>"
+    }
+   ]
+  }
+ ],
+ "numbers": [
+  {
+   "n": 0.1,
+   "s": "0.1"
+  },
+  {
+   "n": 1e+21,
+   "s": "1e+21"
+  },
+  {
+   "n": 1e-7,
+   "s": "1e-7"
+  },
+  {
+   "n": 123456789012345680000,
+   "s": "123456789012345680000"
+  },
+  {
+   "n": -1.5e-10,
+   "s": "-1.5e-10"
+  },
+  {
+   "n": 255,
+   "s": "255"
+  },
+  {
+   "n": 0.3333333333333333,
+   "s": "0.3333333333333333"
+  },
+  {
+   "n": 5e-324,
+   "s": "5e-324"
+  },
+  {
+   "n": 1.7976931348623157e+308,
+   "s": "1.7976931348623157e+308"
+  },
+  {
+   "n": 100,
+   "s": "100"
+  },
+  {
+   "n": 0.000001,
+   "s": "0.000001"
+  },
+  {
+   "n": 1.5e+300,
+   "s": "1.5e+300"
+  }
+ ]
+}

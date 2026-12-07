@@ -20,7 +20,6 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/api"
 	"github.com/hankeybannister/linkvault/apps/server/internal/auth"
 	"github.com/hankeybannister/linkvault/apps/server/internal/httpx"
 	"github.com/hankeybannister/linkvault/apps/server/internal/mail"
@@ -325,7 +324,7 @@ func (h *Handler) updateUserByID(ctx context.Context, userID int, body any) (int
 		}
 		// A changed password signs out every session and revokes every access token.
 		if newPassword != "" {
-			return revokeUserSessions(ctx, tx, userID, now)
+			return auth.RevokeUserSessions(ctx, tx, userID, now)
 		}
 		return nil
 	})
@@ -395,17 +394,6 @@ loop:
 	out := make([]byte, base64.RawStdEncoding.DecodedLen(len(clean)))
 	n, _ := base64.RawStdEncoding.Decode(out, clean)
 	return out[:n]
-}
-
-// revokeUserSessions signs the user out everywhere: web sessions issued
-// before the version bump stop working, and every access token (app
-// sessions included) is revoked.
-func revokeUserSessions(ctx context.Context, q api.Querier, userID int, now time.Time) error {
-	if _, err := q.Exec(ctx, `UPDATE "User" SET "sessionVersion" = "sessionVersion" + 1, "updatedAt" = $2 WHERE id = $1`, userID, now); err != nil {
-		return err
-	}
-	_, err := q.Exec(ctx, `UPDATE "AccessToken" SET revoked = true, "updatedAt" = $2 WHERE "userId" = $1 AND revoked = false`, userID, now)
-	return err
 }
 
 // emailChangeMailer is the mail.Sender behind Credentials.Mailer when email is enabled.

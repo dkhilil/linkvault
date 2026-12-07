@@ -1,4 +1,3 @@
-import { moveFile } from "./moveFile";
 import { removeFile } from "./removeFile";
 
 const removeFiles = async (linkId: number, collectionId: number) => {
@@ -30,41 +29,4 @@ const removeFiles = async (linkId: number, collectionId: number) => {
   });
 };
 
-const moveFiles = async (linkId: number, from: number, to: number) => {
-  await moveFile(
-    `archives/${from}/${linkId}.pdf`,
-    `archives/${to}/${linkId}.pdf`
-  );
-
-  await moveFile(
-    `archives/${from}/${linkId}.png`,
-    `archives/${to}/${linkId}.png`
-  );
-
-  await moveFile(
-    `archives/${from}/${linkId}.jpeg`,
-    `archives/${to}/${linkId}.jpeg`
-  );
-
-  await moveFile(
-    `archives/${from}/${linkId}.jpg`,
-    `archives/${to}/${linkId}.jpg`
-  );
-
-  await moveFile(
-    `archives/${from}/${linkId}.html`,
-    `archives/${to}/${linkId}.html`
-  );
-
-  await moveFile(
-    `archives/preview/${from}/${linkId}.jpeg`,
-    `archives/preview/${to}/${linkId}.jpeg`
-  );
-
-  await moveFile(
-    `archives/${from}/${linkId}_readability.json`,
-    `archives/${to}/${linkId}_readability.json`
-  );
-};
-
-export { removeFiles, moveFiles };
+export { removeFiles };

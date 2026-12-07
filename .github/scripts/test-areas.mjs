@@ -17,7 +17,7 @@ const TEST_FILE = /\.(test|spec)\.[cm]?[jt]sx?$/;
 
 // Minus what vitest.config.mts excludes
 const isVitestTest = (path) =>
-  TEST_FILE.test(path) && !/(^|\/)(node_modules|dist|e2e|\.next)\//.test(path);
+  TEST_FILE.test(path) && !/(^|\/)(node_modules|dist|e2e)\//.test(path);
 
 // Each area lists the files or folders (ending in "/") it runs, relative to
 // the suite's dir.
@@ -26,7 +26,6 @@ const suites = {
     dir: "",
     files: (path) => isVitestTest(path) && !path.includes(".integration.test."),
     areas: {
-      Web: ["apps/web/"],
       UI: ["apps/ui/"],
       "Worker and packages": ["apps/worker/", "packages/"],
     },

@@ -44,9 +44,3 @@ func renderEmailChange(templatesDir string, data EmailChange) (string, error) {
 		"{{url}}", handlebarsEscape(data.URL),
 	).Replace(string(template)), nil
 }
-
-// handlebarsEscape escapes like Handlebars' {{value}}, which the Next.js app
-// used to fill the template (so "=" in the link becomes &#x3D;).
-var handlebarsEscape = strings.NewReplacer(
-	"&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;", "'", "&#x27;", "`", "&#x60;", "=", "&#x3D;",
-).Replace

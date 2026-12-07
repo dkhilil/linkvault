@@ -121,29 +121,26 @@ func TestLoadPublic(t *testing.T) {
 }
 
 func TestLoad(t *testing.T) {
-	web := t.TempDir()
-	if err := os.WriteFile(filepath.Join(web, "package.json"), []byte(`{"name": "web", "version": "2.13.1"}`), 0o644); err != nil {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "package.json"), []byte(`{"name": "linkwarden", "version": "2.13.1"}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("WEB_DIR", web)
+	t.Chdir(root)
 	t.Setenv("DATABASE_URL", "postgresql://localhost/db")
 	t.Setenv("NEXTAUTH_SECRET", "secret")
 	t.Setenv("NEXTAUTH_URL", "https://example.com/api/v1/auth/")
-	t.Setenv("NEXT_URL", "")
 	t.Setenv("PORT", "")
+	t.Setenv("UI_DIR", "")
 
 	c, err := Load()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.Version != "2.13.1" || c.TemplatesDir != filepath.Join(web, "templates") || c.Port != "3000" {
-		t.Errorf("Version %q, TemplatesDir %q, Port %q", c.Version, c.TemplatesDir, c.Port)
+	if c.Version != "2.13.1" || c.TemplatesDir != "apps/server/templates" || c.UIDir != "apps/ui/dist" || c.Port != "3000" {
+		t.Errorf("Version %q, TemplatesDir %q, UIDir %q, Port %q", c.Version, c.TemplatesDir, c.UIDir, c.Port)
 	}
 	if c.AuthURL.String() != "https://example.com/api/v1/auth" || !c.SecureCookies() {
 		t.Errorf("AuthURL %v, SecureCookies %v", c.AuthURL, c.SecureCookies())
-	}
-	if c.NextURL.String() != "http://127.0.0.1:3001" {
-		t.Errorf("NextURL %v", c.NextURL)
 	}
 
 	t.Setenv("NEXTAUTH_URL", "http://localhost:3000/api/v1/auth")
@@ -153,7 +150,7 @@ func TestLoad(t *testing.T) {
 }
 
 func TestLoadReportsEveryProblem(t *testing.T) {
-	t.Setenv("WEB_DIR", t.TempDir())
+	t.Chdir(t.TempDir())
 	t.Setenv("DATABASE_URL", "")
 	t.Setenv("NEXTAUTH_SECRET", "")
 	t.Setenv("NEXTAUTH_URL", "/api/v1/auth")

@@ -5,6 +5,9 @@ import Parser from "rss-parser";
 import { assertUrlIsSafeForServerSideFetch } from "./ssrf";
 import { COLLECTION_ORDER_STEP, nextCollectionOrder } from "./linkOrder";
 
+// The worker runs this on every poll; the Go server's port
+// (apps/server/internal/rss/import.go) runs it once on subscribing. Keep the
+// two in step.
 export const rssHandler = async (
   rssSubscription: RssSubscription,
   feed: Parser.Output<any>

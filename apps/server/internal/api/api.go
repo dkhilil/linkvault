@@ -117,8 +117,8 @@ func (d *Deps) IsAdmin(userID int) bool { return float64(userID) == d.Config.Adm
 type Methods map[string]http.HandlerFunc
 
 // Handle routes pattern (a ServeMux path pattern without a method) to
-// methods. Other methods get 405, so they don't fall through to Next.js,
-// which no longer has the route. Methods are told apart here rather than in
+// methods. Other methods get 405 rather than falling through to the web UI's
+// catch-all. Methods are told apart here rather than in
 // ServeMux patterns: "GET /tags/{id}" next to "/tags/merge" would be an
 // ambiguous pair that ServeMux refuses at startup.
 func Handle(mux *http.ServeMux, pattern string, methods Methods) {

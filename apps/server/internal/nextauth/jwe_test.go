@@ -5,8 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
-	"os/exec"
-	"path/filepath"
 	"reflect"
 	"regexp"
 	"strings"
@@ -232,59 +230,5 @@ func TestDecodesNextAuthToken(t *testing.T) {
 	exp, _ := claims.number("exp")
 	if exp-iat != 200*365*86400 {
 		t.Fatalf("exp - iat = %v", exp-iat)
-	}
-}
-
-// nextAuthWebDir returns the Next.js app when node can load next-auth from it.
-func nextAuthWebDir(t *testing.T) string {
-	t.Helper()
-	if _, err := exec.LookPath("node"); err != nil {
-		t.Skip("node is not installed")
-	}
-	dir, err := filepath.Abs("../../../web")
-	if err != nil {
-		t.Fatal(err)
-	}
-	resolve := exec.Command("node", "-e", "require.resolve('next-auth/jwt')")
-	resolve.Dir = dir
-	if resolve.Run() != nil {
-		t.Skip("next-auth is not installed in apps/web")
-	}
-	return dir
-}
-
-func TestNextAuthDecodesGoToken(t *testing.T) {
-	dir := nextAuthWebDir(t)
-
-	c := newCodec(t, testSecret, time.Time{})
-	first, err := c.Decode(encode(t, c, Token{"id": 7, "sub": 7, "sessionId": "go", "sessionVersion": 3, "name": "Ünïcødé"}, time.Hour))
-	if err != nil {
-		t.Fatal(err)
-	}
-	// What the session refresh sends: decoded claims encoded again.
-	token := encode(t, c, first, time.Hour)
-	want, err := c.Decode(token)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	cmd := exec.Command("node", "-e", `require("next-auth/jwt")
-		.decode({ token: process.env.TOKEN, secret: process.env.SECRET })
-		.then((claims) => console.log(JSON.stringify(claims)))`)
-	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "TOKEN="+token, "SECRET="+testSecret)
-	out, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("node: %v", err)
-	}
-
-	var got Token
-	dec := json.NewDecoder(strings.NewReader(string(out)))
-	dec.UseNumber()
-	if err := dec.Decode(&got); err != nil {
-		t.Fatalf("node printed %q: %v", out, err)
-	}
-	if !reflect.DeepEqual(got, want) {
-		t.Fatalf("next-auth decoded %v, want %v", got, want)
 	}
 }

@@ -54,7 +54,9 @@ prisma/dev.db
 .turbo
 
 service-account-file.json
-# Built web UI (apps/ui), served by Next.js
+# Built web UI (yarn web:build), served by the Go server
+/apps/ui/dist
+# Where Next.js served the UI from before
 apps/web/public
 
 # Go server binary (yarn server:build)

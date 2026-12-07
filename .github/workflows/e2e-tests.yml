@@ -62,8 +62,7 @@ jobs:
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: web-build
-          # Holds .next and the built UI in public
-          path: apps/web
+          path: apps/ui/dist
 
       - name: Set up the database
         run: |
@@ -83,20 +82,18 @@ jobs:
             echo "NEXT_PUBLIC_EMAIL_PROVIDER=true"
           } >> "$GITHUB_ENV"
 
-      # The Go server answers on 3000 and passes what it doesn't handle to Next.js on 3001.
+      # The Go server serves the API and the web UI build on 3000.
       - name: Start LinkVault
         run: |
           mkdir -p logs
           yarn server:build
-          yarn web:start > logs/web.log 2>&1 &
           yarn server:start > logs/server.log 2>&1 &
-          # The home page comes from Next.js through the Go server, so both are up.
           for i in $(seq 1 60); do
             if curl -sf -o /dev/null "$E2E_BASE_URL/api/v1/config" && curl -sf -o /dev/null "$E2E_BASE_URL/login"; then exit 0; fi
             sleep 1
           done
           echo "LinkVault didn't respond within 60 seconds:"
-          cat logs/server.log logs/web.log
+          cat logs/server.log
           exit 1
 
       - name: Run tests

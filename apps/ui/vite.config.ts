@@ -2,8 +2,7 @@ import path from "node:path";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
-// The Go server (`yarn server:dev`, port 3000) answers /api itself or passes
-// it on to the Next.js API (`yarn web:dev`, port 3001).
+// The Go server (`yarn server:dev`, port 3000) answers the API.
 const api = "http://localhost:3000";
 
 export default defineConfig({
@@ -19,9 +18,6 @@ export default defineConfig({
       "^/public/collections/\\d+/rss$": api,
     },
   },
-  // Next.js serves the built app from its public folder in production.
-  build: {
-    outDir: path.join(import.meta.dirname, "../web/public"),
-    emptyOutDir: true,
-  },
+  // The default build folder, apps/ui/dist, is what the Go server serves
+  // (UI_DIR).
 });

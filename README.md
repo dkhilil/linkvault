@@ -40,15 +40,17 @@ The app listens on port 3000. Put it behind a reverse proxy with HTTPS before ex
 
 Full-text search runs in PostgreSQL. Upgrading from a version that used Meilisearch: remove the `meilisearch` service, then `docker compose up -d --remove-orphans`. After the first start the worker indexes every link again in the background, so search finds older links only once it's done (Admin, Background jobs shows the progress). The `meili_data` folder and the `MEILI_*` settings can be deleted.
 
+The server is written in Go (it used to be Next.js). Settings keep their old names (`NEXTAUTH_URL`, `NEXTAUTH_SECRET`, `NEXT_PUBLIC_*`), and existing sign-ins and API keys stay valid, so upgrading needs no changes to `.env`.
+
 ## Development
 
-Yarn 4 monorepo plus a Go server. The API is moving from Next.js to Go one endpoint at a time; the Go server sits in front and passes everything it doesn't handle yet to Next.js.
+Yarn 4 monorepo plus a Go server.
 
 | Path | What it is |
 | --- | --- |
-| `apps/server` | Go server on port 3000: sign-in, sessions, settings, accounts and API keys, user settings, links, search, preserved files and uploads, tags, highlights, collections and dashboards so far; the rest (imports and exports, RSS, favicons, password reset, email verification, worker status) is proxied to Next.js |
-| `apps/ui` | Web UI: Vite + React Router single-page app |
-| `apps/web` | Next.js server on port 3001: the rest of the REST API under `/api/v1`, and the built UI |
+| `apps/server` | Go server on port 3000: the REST API under `/api`, and the built web UI for every other path |
+| `apps/ui` | Web UI: Vite + React Router single-page app, built into `apps/ui/dist` |
+| `apps/web` | Playwright end-to-end tests |
 | `apps/worker` | Background worker: page preservation (headless Chromium + `monolith`), search indexing, RSS polling |
 | `packages/prisma` | Database schema and migrations (PostgreSQL) |
 | `packages/types`, `packages/lib`, `packages/filesystem`, `packages/router` | Shared types, helpers, storage (local disk or S3) and TanStack Query hooks |
@@ -60,7 +62,7 @@ Needs Node 22, Yarn (via corepack) and Go 1.27.
 ```bash
 yarn install
 yarn prisma:deploy
-yarn concurrently:dev   # UI on :5173, Go server on :3000, Next.js on :3001, plus the worker
+yarn concurrently:dev   # UI on :5173, Go server on :3000, plus the worker
 yarn test               # unit tests (vitest)
 yarn server:test        # Go tests
 ```

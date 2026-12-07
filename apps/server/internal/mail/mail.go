@@ -1,5 +1,6 @@
-// Package mail sends the verification code email over SMTP, configured like
-// the Next.js app's nodemailer transport (EMAIL_SERVER and EMAIL_FROM).
+// Package mail sends the account emails (verification codes, email change and
+// password reset links) over SMTP, configured like the Next.js app's nodemailer
+// transport was (EMAIL_SERVER and EMAIL_FROM).
 package mail
 
 import (
@@ -9,15 +10,12 @@ import (
 	"crypto/tls"
 	"encoding/hex"
 	"fmt"
-	"html"
 	"mime"
 	"mime/quotedprintable"
 	"net"
 	"net/mail"
 	"net/smtp"
 	"net/url"
-	"os"
-	"path/filepath"
 	"strings"
 	"time"
 )
@@ -41,22 +39,6 @@ func NewSender(serverURL, from, templatesDir string) (*Sender, error) {
 		return nil, fmt.Errorf("EMAIL_FROM: %w", err)
 	}
 	return &Sender{server: u, from: from, templatesDir: templatesDir}, nil
-}
-
-// SendVerificationCode emails the 6-digit code that verifies an address.
-func (s *Sender) SendVerificationCode(ctx context.Context, to, code string) error {
-	template, err := os.ReadFile(filepath.Join(s.templatesDir, "verifyEmail.html"))
-	if err != nil {
-		return err
-	}
-
-	// The template is shared with the Next.js app, which fills it with Handlebars.
-	body := strings.ReplaceAll(string(template), "{{code}}", html.EscapeString(code))
-	text := "Your LinkVault verification code is " + code + "\n\n" +
-		"Log in to LinkVault on the web or in the mobile app and enter this code. If the app doesn't ask for a code, update it or use the web.\n\n" +
-		"This code expires in 20 minutes. If you didn't try to sign up or log in to LinkVault, you can ignore this email.\n"
-
-	return s.send(ctx, to, "Your LinkVault verification code: "+code, text, body)
 }
 
 func (s *Sender) send(ctx context.Context, to, subject, text, htmlBody string) error {

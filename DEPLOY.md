@@ -18,7 +18,7 @@ Current instance: https://159-148-104-114.sslip.io, an OpenStack VM `linkvault` 
    ```bash
    rsync -az --delete \
      --exclude /.git --exclude /.env --exclude /data --exclude /pgdata \
-     --exclude node_modules --exclude .next --exclude /apps/web/public \
+     --exclude node_modules --exclude .next --exclude /apps/web/public --exclude /apps/ui/dist \
      ./ linkvault:/opt/linkvault/
    ```
 
@@ -67,6 +67,14 @@ ssh linkvault 'cd /opt/linkvault && docker compose --env-file .env -f deploy/com
 ```
 
 Then redeploy as above and delete the `MEILI_MASTER_KEY` line from `.env`. On its first start the worker indexes every link again in the background; until it's done, search finds only the links already indexed (Admin, Background jobs shows the progress).
+
+### Upgrading from a version with Next.js
+
+The image now runs the Go server and the worker only; the Go server also serves the web UI. `.env` stays as it is: the `NEXTAUTH_*` and `NEXT_PUBLIC_*` names are kept, and sign-ins and API keys stay valid. Redeploy as above; afterwards the old build folders on the server can be deleted:
+
+```bash
+ssh linkvault 'cd /opt/linkvault && rm -rf apps/web/.next apps/web/public'
+```
 
 ## Operations
 

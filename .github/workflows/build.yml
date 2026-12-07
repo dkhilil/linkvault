@@ -5,13 +5,10 @@ on:
 
 jobs:
   web:
-    name: Web app
+    name: Web UI
     # Not ubuntu-latest: Playwright 1.57 (apps/web postinstall) can't install on Ubuntu 26.04.
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    env:
-      NEXTAUTH_SECRET: very_sensitive_secret
-      NEXTAUTH_URL: http://127.0.0.1:3000/api/v1/auth
 
     steps:
       - name: Checkout
@@ -25,14 +22,10 @@ jobs:
           yarn prisma:generate
           yarn web:build
 
-      # The e2e jobs start LinkVault from this build.
+      # The e2e jobs serve this build from the Go server.
       - name: Upload build
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: web-build
-          path: |
-            apps/web/.next
-            !apps/web/.next/cache
-            apps/web/public
-          include-hidden-files: true
+          path: apps/ui/dist
           retention-days: 1

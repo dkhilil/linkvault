@@ -40,42 +40,12 @@ const server = http.createServer((req, res) => {
         )
         .end();
     }
-    if (req.method === "GET" && key) {
+    if (req.method === "GET") {
       const object = objects.get(key);
       if (!object) return res.writeHead(404).end();
       return res
         .writeHead(200, { "content-length": object.length })
         .end(object);
-    }
-    if (req.method === "GET") {
-      const prefix = url.searchParams.get("prefix") || "";
-      const contents = [...objects.keys()]
-        .filter((k) => k.startsWith(prefix))
-        .map(
-          (k) =>
-            `<Contents><Key>${k}</Key><Size>${
-              objects.get(k)!.length
-            }</Size></Contents>`
-        )
-        .join("");
-      return res
-        .writeHead(200, { "content-type": "application/xml" })
-        .end(
-          `<ListBucketResult><IsTruncated>false</IsTruncated>${contents}</ListBucketResult>`
-        );
-    }
-    if (req.method === "POST" && url.searchParams.has("delete")) {
-      const keys = [...body.toString().matchAll(/<Key>([^<]*)<\/Key>/g)].map(
-        (m) => m[1]
-      );
-      keys.forEach((k) => objects.delete(k));
-      return res
-        .writeHead(200, { "content-type": "application/xml" })
-        .end(
-          `<DeleteResult>${keys
-            .map((k) => `<Deleted><Key>${k}</Key></Deleted>`)
-            .join("")}</DeleteResult>`
-        );
     }
     res.writeHead(400).end();
   });
@@ -128,32 +98,15 @@ describe("s3Client", () => {
     expect(checksumHeaders(put.headers)).toEqual([]);
   });
 
-  it("reads and checks files without asking for checksum validation", async () => {
+  it("reads files without asking for checksum validation", async () => {
     objects.set("archives/2/2.html", Buffer.from("<p>hello</p>"));
     requests.length = 0;
 
-    expect(await fsHelpers.fileExists("archives/2/2.html")).toBe(true);
-    expect(await fsHelpers.fileExists("archives/2/missing.html")).toBe(false);
     const read = await fsHelpers.readFile("archives/2/2.html");
 
     expect(read.status).toBe(200);
     expect(String(read.file)).toBe("<p>hello</p>");
     for (const request of requests)
       expect(request.headers["x-amz-checksum-mode"]).toBeUndefined();
-  });
-
-  it("deletes a folder with Content-MD5 instead of a CRC32 checksum", async () => {
-    objects.set("archives/3/3.html", Buffer.from("html"));
-    objects.set("archives/3/3.pdf", Buffer.from("pdf"));
-    requests.length = 0;
-
-    await fsHelpers.removeFolder({ filePath: "archives/3" });
-
-    const deleteObjects = requests.find((r) => r.method === "POST")!;
-    expect(deleteObjects.headers["content-md5"]).toBe(md5(deleteObjects.body));
-    expect(checksumHeaders(deleteObjects.headers)).toEqual([]);
-    expect(
-      [...objects.keys()].filter((k) => k.startsWith("archives/3/"))
-    ).toEqual([]);
   });
 });

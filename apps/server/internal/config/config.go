@@ -1,5 +1,7 @@
-// Package config reads the server's settings from the environment. It uses
-// the same variables as the Next.js app, so one .env serves both.
+// Package config reads the server's settings from the environment. The
+// variable names are the ones the Next.js app used before (NEXTAUTH_*,
+// NEXT_PUBLIC_*), so existing .env files keep working; the worker reads the
+// same file.
 package config
 
 import (
@@ -17,7 +19,6 @@ import (
 
 type Config struct {
 	Port        string
-	NextURL     *url.URL // where requests this server doesn't handle yet go
 	DatabaseURL string
 
 	Secret  string   // NEXTAUTH_SECRET
@@ -37,11 +38,15 @@ type Config struct {
 	// Email is enabled when both are set (EMAIL_SERVER is a nodemailer-style smtp(s):// URL).
 	EmailFrom   string
 	EmailServer string
-	// Directory of the email templates shared with the Next.js app.
+	// Directory of the email templates (apps/server/templates).
 	TemplatesDir string
 
-	// INSTANCE_VERSION reported to clients: the Next.js app's package.json
-	// version, which the mobile apps use to tell what the server supports.
+	// UIDir is the web UI build (UI_DIR, default apps/ui/dist), served for
+	// every path that isn't the API.
+	UIDir string
+
+	// INSTANCE_VERSION reported to clients: the version in the root
+	// package.json, which the mobile apps use to tell what the server supports.
 	Version string
 
 	Public PublicSettings
@@ -96,18 +101,17 @@ func (c *Config) EmailEnabled() bool { return c.EmailFrom != "" && c.EmailServer
 // SecureCookies is next-auth's rule: secure cookies when NEXTAUTH_URL is https.
 func (c *Config) SecureCookies() bool { return c.AuthURL.Scheme == "https" }
 
-// Load reads the environment. WEB_DIR (default apps/web, relative to the
-// working directory) is the Next.js app, whose package.json version and email
-// templates this server shares.
+// Load reads the environment. Relative paths are relative to the working
+// directory, which is the repository root (/data in the container image).
 func Load() (*Config, error) {
-	webDir := env("WEB_DIR", "apps/web")
 	c := &Config{
 		Port:         env("PORT", "3000"),
 		DatabaseURL:  os.Getenv("DATABASE_URL"),
 		Secret:       os.Getenv("NEXTAUTH_SECRET"),
 		EmailFrom:    os.Getenv("EMAIL_FROM"),
 		EmailServer:  os.Getenv("EMAIL_SERVER"),
-		TemplatesDir: filepath.Join(webDir, "templates"),
+		TemplatesDir: filepath.Join("apps", "server", "templates"),
+		UIDir:        env("UI_DIR", filepath.Join("apps", "ui", "dist")),
 		Public:       LoadPublic(os.Getenv),
 		AdminID:      js.Number(env("NEXT_PUBLIC_ADMIN", "1")),
 		Storage:      loadStorage(),
@@ -119,17 +123,11 @@ func Load() (*Config, error) {
 
 	var errs []error
 
-	version, err := packageVersion(filepath.Join(webDir, "package.json"))
+	version, err := packageVersion("package.json")
 	if err != nil {
-		errs = append(errs, fmt.Errorf("instance version: %w (set WEB_DIR to the apps/web directory)", err))
+		errs = append(errs, fmt.Errorf("instance version: %w (run the server from the repository root)", err))
 	}
 	c.Version = version
-
-	nextURL, err := url.Parse(env("NEXT_URL", "http://127.0.0.1:3001"))
-	if err != nil {
-		errs = append(errs, errors.New("NEXT_URL is not a valid URL"))
-	}
-	c.NextURL = nextURL
 
 	authURL, err := url.Parse(os.Getenv("NEXTAUTH_URL"))
 	if err != nil || authURL.Scheme == "" || authURL.Host == "" {

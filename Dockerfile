@@ -6,7 +6,7 @@ ARG MONOLITH_VERSION=2.11.7
 RUN set -eux && cargo install --locked monolith@${MONOLITH_VERSION}
 
 # ==============================================================================
-# Stage 1b: Go server (serves the ported API, proxies the rest to Next.js)
+# Stage 2: Go server (the API and the web UI)
 # ==============================================================================
 FROM docker.io/golang:1.27-bookworm AS server-builder
 WORKDIR /src
@@ -17,15 +17,14 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
     CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o /out/linkvault-server ./cmd/linkvault
 
 # ==============================================================================
-# Stage 2: App Builder (Where the heavy building happens)
+# Stage 3: Node dependencies and the web UI build
 # ==============================================================================
 FROM node:22.23.4-bookworm-slim AS app-builder
 
 ENV YARN_HTTP_TIMEOUT=10000000
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 ENV PRISMA_HIDE_UPDATE_MESSAGE=1
-# The web postinstall runs `playwright install`; skip it here since the browser
-# is installed in the final stage. Avoids downloading a browser we then discard.
+# The browser is installed in the final stage.
 ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
 WORKDIR /data
 
@@ -44,20 +43,19 @@ COPY packages/types/package.json ./packages/types/
 
 # Install everything needed to build
 RUN --mount=type=cache,sharing=locked,target=/root/.yarn/berry/cache \
-    yarn workspaces focus linkwarden @linkwarden/ui @linkwarden/web @linkwarden/worker
+    yarn workspaces focus linkwarden @linkwarden/ui @linkwarden/worker
 
-# Copy source and build
+# Copy source and build the UI into apps/ui/dist
 COPY . .
 RUN yarn prisma:generate && \
     yarn web:build
 
-# Clean up dev dependencies right here before copying to the final stage
-RUN yarn workspaces focus --production linkwarden @linkwarden/web @linkwarden/worker && \
-    rm -rf apps/web/.next/cache && \
+# Keep only what the worker needs at runtime
+RUN yarn workspaces focus --production linkwarden @linkwarden/worker && \
     yarn cache clean
 
 # ==============================================================================
-# Stage 3: Final Runtime (This stage will be ~400MB total)
+# Stage 4: Final Runtime
 # ==============================================================================
 FROM node:22.23.4-bookworm-slim AS main-app
 ENV NODE_ENV=production
@@ -69,7 +67,8 @@ WORKDIR /data
 
 # Copy the Rust monolith binary
 COPY --from=monolith-builder /usr/local/cargo/bin/monolith /usr/local/bin/monolith
-# The Go server, which runs from /data so it finds apps/web (version, email templates)
+# The Go server runs from /data, where it reads the version (package.json),
+# the email templates (apps/server/templates) and the web UI (apps/ui/dist).
 COPY --from=server-builder /out/linkvault-server /usr/local/bin/linkvault-server
 
 # Install minimal runtime system utilities
@@ -80,12 +79,13 @@ RUN set -eux && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/*
 
-# Copy ONLY the clean production assets from Stage 2
+# Copy ONLY the clean production assets from Stage 3
 COPY --from=app-builder /data/node_modules ./node_modules
 COPY --from=app-builder /data/package.json /data/yarn.lock /data/.yarnrc.yml ./
-COPY --from=app-builder /data/apps/web ./apps/web
 COPY --from=app-builder /data/apps/worker ./apps/worker
+COPY --from=app-builder /data/apps/ui/dist ./apps/ui/dist
 COPY --from=app-builder /data/packages ./packages
+COPY apps/server/templates ./apps/server/templates
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 RUN corepack enable && corepack install
 
@@ -98,10 +98,6 @@ RUN set -eux && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/*
 
-# Next.js writes its image-optimizer cache here at runtime; precreate it as
-# world-writable so it also works when the container runs as a non-root user
-RUN mkdir -p apps/web/.next/cache && chmod 777 apps/web/.next/cache
-
 HEALTHCHECK --interval=30s \
             --timeout=5s \
             --start-period=10s \
@@ -110,5 +106,5 @@ HEALTHCHECK --interval=30s \
 
 EXPOSE 3000
 
-# The Go server listens on 3000; Next.js only on localhost:3001 behind it.
-CMD ["sh", "-c", "export PATH=/data/node_modules/.bin:$PATH && prisma migrate deploy --schema=/data/packages/prisma/schema.prisma && exec concurrently -k -n server,web,worker \"cd /data && exec linkvault-server\" \"cd /data/apps/web && exec next start -p 3001 -H 127.0.0.1\" \"cd /data/apps/worker && exec tsx worker.ts\""]
+# The Go server listens on 3000; the worker preserves pages in the background.
+CMD ["sh", "-c", "export PATH=/data/node_modules/.bin:$PATH && prisma migrate deploy --schema=/data/packages/prisma/schema.prisma && exec concurrently -k -n server,worker \"cd /data && exec linkvault-server\" \"cd /data/apps/worker && exec tsx worker.ts\""]
