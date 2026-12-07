@@ -1,5 +1,5 @@
-// Package collections serves the collection list and creation, the
-// dashboards and the public collection, tag and link pages.
+// Package collections serves the collections (list, create, read, update,
+// delete), the dashboards and the public collection, tag and link pages.
 package collections
 
 import (
@@ -23,10 +23,11 @@ type Handler struct {
 	*api.Deps
 }
 
-// Register adds the routes. /api/v1/public/collections/links is still in
-// Next.js; the server routes it there ahead of {id}.
+// Register adds the routes. /api/v1/public/collections/links is served by
+// the search package; the server routes it there ahead of {id}.
 func (h *Handler) Register(mux *http.ServeMux) {
 	api.Handle(mux, "/api/v1/collections", api.Methods{"GET": h.list, "POST": h.create})
+	api.Handle(mux, "/api/v1/collections/{id}", api.Methods{"GET": h.get, "PUT": h.update, "DELETE": h.delete})
 	api.Handle(mux, "/api/v1/dashboard", api.Methods{"GET": h.dashboardV1})
 	api.Handle(mux, "/api/v2/dashboard", api.Methods{"GET": h.dashboardV2, "PUT": h.updateLayout})
 	api.Handle(mux, "/api/v1/public/collections/{id}", api.Methods{"GET": h.publicCollection})
@@ -139,12 +140,8 @@ type createdCollection struct {
 // create is postCollection. A sub-collection belongs to the owner at the
 // top of its tree; a member creating one becomes a member of it.
 func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
-	body, err := httpx.Body(w, r)
-	if errors.Is(err, httpx.ErrInvalidJSON) {
-		httpx.Response(w, http.StatusBadRequest, "Invalid JSON")
-		return
-	} else if err != nil {
-		httpx.Response(w, http.StatusBadRequest, err.Error())
+	body, ok := httpx.ReadBody(w, r)
+	if !ok {
 		return
 	}
 	user, ok := h.User(w, r)
@@ -192,7 +189,7 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var created createdCollection
-	err = pgx.BeginFunc(ctx, h.Pool, func(tx pgx.Tx) error {
+	err := pgx.BeginFunc(ctx, h.Pool, func(tx pgx.Tx) error {
 		now := h.Now().UTC().Truncate(time.Millisecond)
 		columns := []string{`name`, `"ownerId"`, `"createdById"`, `"parentId"`, `"createdAt"`, `"updatedAt"`}
 		args := []any{strings.TrimSpace(fields["name"].(string)), rootOwnerID, user.ID, parentID, now, now}

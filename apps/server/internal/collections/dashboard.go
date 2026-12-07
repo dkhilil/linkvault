@@ -210,12 +210,8 @@ var errInvalidSection = errors.New("dashboard section with an invalid collection
 // the enabled ones, dropping sections of collections the user can't reach,
 // and answers with the new dashboard.
 func (h *Handler) updateLayout(w http.ResponseWriter, r *http.Request) {
-	body, err := httpx.Body(w, r)
-	if errors.Is(err, httpx.ErrInvalidJSON) {
-		httpx.Response(w, http.StatusBadRequest, "Invalid JSON")
-		return
-	} else if err != nil {
-		httpx.Response(w, http.StatusBadRequest, err.Error())
+	body, ok := httpx.ReadBody(w, r)
+	if !ok {
 		return
 	}
 	user, ok := h.User(w, r)
@@ -287,7 +283,7 @@ func (h *Handler) updateLayout(w http.ResponseWriter, r *http.Request) {
 		keep = append(keep, row{fields["type"].(string), collectionID, int(order)})
 	}
 
-	err = pgx.BeginFunc(ctx, h.Pool, func(tx pgx.Tx) error {
+	err := pgx.BeginFunc(ctx, h.Pool, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `DELETE FROM "DashboardSection" WHERE "userId" = $1`, user.ID); err != nil {
 			return err
 		}

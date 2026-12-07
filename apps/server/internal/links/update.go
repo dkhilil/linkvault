@@ -57,7 +57,7 @@ func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
 // update is PUT /api/v1/links/{id}: the body carries the link's tags, which
 // replace the ones it had.
 func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
-	b, ok := body(w, r)
+	b, ok := httpx.ReadBody(w, r)
 	if !ok {
 		return
 	}
@@ -281,7 +281,7 @@ func setPinned(ctx context.Context, q api.Querier, linkID, userID int, pin bool)
 // or replacing its own with removePreviousTags) and collection, through
 // the same checks as an edit of one link.
 func (h *Handler) updateMany(w http.ResponseWriter, r *http.Request) {
-	b, ok := body(w, r)
+	b, ok := httpx.ReadBody(w, r)
 	if !ok {
 		return
 	}

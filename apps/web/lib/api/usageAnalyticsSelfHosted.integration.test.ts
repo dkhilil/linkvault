@@ -23,7 +23,7 @@ vi.mock("posthog-node", async (importOriginal) => {
   };
 });
 
-// Keeps the routes from writing archives to disk
+// Keeps the import from writing folders to disk
 vi.mock("@linkwarden/filesystem", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@linkwarden/filesystem")>()),
   createFolder: vi.fn(),
@@ -38,9 +38,7 @@ const SECRET = "usage-analytics-self-hosted-secret";
 const COOKIE = "next-auth.session-token";
 
 let prisma: typeof import("@linkwarden/prisma").prisma;
-let preferenceRoute: typeof import("@/pages/api/v1/users/[id]/preference").default;
 let migrationRoute: typeof import("@/pages/api/v1/migration").default;
-let archivesRoute: typeof import("@/pages/api/v1/archives").default;
 
 const createdUserIds: number[] = [];
 
@@ -52,8 +50,7 @@ type Request = {
   body?: unknown;
 };
 
-// Calls a route the way Next.js would and waits for its response, which the
-// upload route sends after the handler returns
+// Calls a route the way Next.js would and waits for its response
 const call = (handler: any, request: Request = {}, req?: any) =>
   new Promise<{ status: number; body: any }>((resolve, reject) => {
     const state = { status: 200, body: undefined as any };
@@ -103,25 +100,6 @@ const signedIn = async (userId: number): Promise<Request> => ({
   },
 });
 
-const multipart = (filename: string, mimeType: string, content: Buffer) => {
-  const boundary = `----linkwarden${crypto.randomUUID()}`;
-  const body = Buffer.concat([
-    Buffer.from(
-      `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${filename}"\r\nContent-Type: ${mimeType}\r\n\r\n`
-    ),
-    content,
-    Buffer.from(`\r\n--${boundary}--\r\n`),
-  ]);
-
-  return {
-    headers: {
-      "content-type": `multipart/form-data; boundary=${boundary}`,
-      "content-length": String(body.length),
-    },
-    stream: Readable.from([body]),
-  };
-};
-
 describe.skipIf(!process.env.DATABASE_URL)(
   "usage analytics on a self-hosted instance",
   () => {
@@ -140,10 +118,7 @@ describe.skipIf(!process.env.DATABASE_URL)(
       vi.stubGlobal("fetch", fetch);
 
       prisma = (await import("@linkwarden/prisma")).prisma;
-      preferenceRoute = (await import("@/pages/api/v1/users/[id]/preference"))
-        .default;
       migrationRoute = (await import("@/pages/api/v1/migration")).default;
-      archivesRoute = (await import("@/pages/api/v1/archives")).default;
     });
 
     afterAll(async () => {
@@ -179,33 +154,6 @@ describe.skipIf(!process.env.DATABASE_URL)(
         ])
       );
       expect(imported.status).toBe(200);
-
-      const pdf = multipart(
-        "doc.pdf",
-        "application/pdf",
-        Buffer.from("%PDF-1.4\nself-hosted\n%%EOF\n")
-      );
-      const uploaded = await call(
-        archivesRoute,
-        {
-          ...session,
-          method: "POST",
-          query: { format: "2" },
-          headers: pdf.headers,
-        },
-        pdf.stream
-      );
-      expect(uploaded.status).toBe(200);
-
-      // The setting can still be changed, it just has no effect here
-      const preference = await call(preferenceRoute, {
-        ...session,
-        method: "PUT",
-        query: { id: String(userId) },
-        body: { shareUsageAnalytics: false },
-      });
-      expect(preference.status).toBe(200);
-      expect(preference.body.response.shareUsageAnalytics).toBe(false);
 
       expect(PostHog).not.toHaveBeenCalled();
       expect(fetch).not.toHaveBeenCalled();

@@ -1,7 +1,6 @@
 package auth
 
 import (
-	"errors"
 	"net/http"
 	"strconv"
 	"time"
@@ -42,12 +41,8 @@ func (h *SessionAPI) Register(mux *http.ServeMux) {
 }
 
 func (h *SessionAPI) create(w http.ResponseWriter, r *http.Request) {
-	body, err := httpx.Body(w, r)
-	if errors.Is(err, httpx.ErrInvalidJSON) {
-		httpx.Response(w, http.StatusBadRequest, "Invalid JSON")
-		return
-	} else if err != nil {
-		httpx.Response(w, http.StatusBadRequest, err.Error())
+	body, ok := httpx.ReadBody(w, r)
+	if !ok {
 		return
 	}
 

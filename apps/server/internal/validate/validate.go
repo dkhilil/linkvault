@@ -31,6 +31,10 @@ type Schema interface {
 type Issue struct {
 	Message string
 	Path    []any
+	// check marks a failed check (size, format, pattern) after the type
+	// matched: zod's issues with continue: true, which a union tells apart
+	// from the type mismatches that abort.
+	check bool
 }
 
 // Error words the issue like the Next.js routes.
@@ -54,6 +58,13 @@ func Parse(s Schema, body any) (any, string) {
 
 func fail(message string, path []any) *Issue {
 	return &Issue{Message: message, Path: append([]any(nil), path...)}
+}
+
+// checkFailed is fail for a failed check, which doesn't abort.
+func checkFailed(message string, path []any) *Issue {
+	issue := fail(message, path)
+	issue.check = true
+	return issue
 }
 
 func expected(want string, v any, present bool, path []any) *Issue {
@@ -134,19 +145,19 @@ func (s *StringSchema) parse(v any, present bool, path []any) (any, *Issue) {
 		case "min":
 			// zod counts code points, not UTF-16 units like JavaScript's length.
 			if utf8.RuneCountInString(str) < op.n {
-				return nil, fail(fmt.Sprintf("Too small: expected string to have >=%d characters", op.n), path)
+				return nil, checkFailed(fmt.Sprintf("Too small: expected string to have >=%d characters", op.n), path)
 			}
 		case "max":
 			if utf8.RuneCountInString(str) > op.n {
-				return nil, fail(fmt.Sprintf("Too big: expected string to have <=%d characters", op.n), path)
+				return nil, checkFailed(fmt.Sprintf("Too big: expected string to have <=%d characters", op.n), path)
 			}
 		case "email":
 			if !emailPattern.MatchString(str) {
-				return nil, fail("Invalid email address", path)
+				return nil, checkFailed("Invalid email address", path)
 			}
 		case "regex":
 			if !op.re.MatchString(str) {
-				return nil, fail("Invalid string: must match pattern "+op.pattern, path)
+				return nil, checkFailed("Invalid string: must match pattern "+op.pattern, path)
 			}
 		}
 	}
@@ -207,17 +218,17 @@ func (s *NumberSchema) parse(v any, present bool, path []any) (any, *Issue) {
 			return nil, expected("int", v, present, path)
 		}
 		if n > maxSafeInteger {
-			return nil, fail(fmt.Sprintf("Too big: expected int to be <=%d", int64(maxSafeInteger)), path)
+			return nil, checkFailed(fmt.Sprintf("Too big: expected int to be <=%d", int64(maxSafeInteger)), path)
 		}
 		if n < -maxSafeInteger {
-			return nil, fail(fmt.Sprintf("Too small: expected int to be >=%d", int64(-maxSafeInteger)), path)
+			return nil, checkFailed(fmt.Sprintf("Too small: expected int to be >=%d", int64(-maxSafeInteger)), path)
 		}
 	}
 	if s.min != nil && n < *s.min {
-		return nil, fail(fmt.Sprintf("Too small: expected %s to be >=%s", kind, formatNumber(*s.min)), path)
+		return nil, checkFailed(fmt.Sprintf("Too small: expected %s to be >=%s", kind, formatNumber(*s.min)), path)
 	}
 	if s.max != nil && n > *s.max {
-		return nil, fail(fmt.Sprintf("Too big: expected %s to be <=%s", kind, formatNumber(*s.max)), path)
+		return nil, checkFailed(fmt.Sprintf("Too big: expected %s to be <=%s", kind, formatNumber(*s.max)), path)
 	}
 	return n, nil
 }
@@ -302,7 +313,7 @@ func (s *ArraySchema) parse(v any, present bool, path []any) (any, *Issue) {
 	// zod reports only the size when there are too many items, and the items'
 	// problems before too few of them.
 	if s.max >= 0 && len(items) > s.max {
-		return nil, fail(fmt.Sprintf("Too big: expected array to have <=%d items", s.max), path)
+		return nil, checkFailed(fmt.Sprintf("Too big: expected array to have <=%d items", s.max), path)
 	}
 	out := make([]any, len(items))
 	for i, item := range items {
@@ -313,7 +324,7 @@ func (s *ArraySchema) parse(v any, present bool, path []any) (any, *Issue) {
 		out[i] = parsed
 	}
 	if s.min >= 0 && len(items) < s.min {
-		return nil, fail(fmt.Sprintf("Too small: expected array to have >=%d items", s.min), path)
+		return nil, checkFailed(fmt.Sprintf("Too small: expected array to have >=%d items", s.min), path)
 	}
 	return out, nil
 }
@@ -355,14 +366,29 @@ func (s objectSchema) parse(v any, present bool, path []any) (any, *Issue) {
 
 type unionSchema struct{ options []Schema }
 
-// Union is z.union(): the first option that parses wins.
+// Union is z.union(): the first option that parses wins. When none does and
+// exactly one failed only a check (its type matched), zod reports that
+// option's problem; otherwise just "Invalid input". Options are judged by
+// their first problem, where zod looks at all of them: an object option
+// failing a check in one field and the type in a later one counts as a
+// check failure here.
 func Union(options ...Schema) Schema { return unionSchema{options: options} }
 
 func (s unionSchema) parse(v any, present bool, path []any) (any, *Issue) {
+	var checked *Issue
+	checks := 0
 	for _, o := range s.options {
-		if parsed, issue := o.parse(v, present, path); issue == nil {
+		parsed, issue := o.parse(v, present, path)
+		if issue == nil {
 			return parsed, nil
 		}
+		if issue.check {
+			checked = issue
+			checks++
+		}
+	}
+	if checks == 1 {
+		return nil, checked
 	}
 	return nil, fail("Invalid input", path)
 }

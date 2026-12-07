@@ -167,12 +167,8 @@ func (h *Handler) createUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	body, err := httpx.Body(w, r)
-	if errors.Is(err, httpx.ErrInvalidJSON) {
-		httpx.Response(w, http.StatusBadRequest, "Invalid JSON")
-		return
-	} else if err != nil {
-		httpx.Response(w, http.StatusBadRequest, err.Error())
+	body, ok := httpx.ReadBody(w, r)
+	if !ok {
 		return
 	}
 	emailEnabled := h.Config.EmailEnabled()
@@ -287,42 +283,7 @@ func (h *Handler) me(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-
-	u, hasPassword, err := scanUser(h.Pool.QueryRow(r.Context(), `SELECT `+userColumns+` FROM "User" WHERE id = $1`, token.UserID()))
-	if errors.Is(err, pgx.ErrNoRows) {
-		httpx.Response(w, http.StatusNotFound, "User not found.")
-		return
-	}
-	if err != nil {
-		httpx.ServerError(w, r, err)
-		return
-	}
-
-	rows, err := h.Pool.Query(r.Context(), `
-		SELECT id, "userId", "collectionId", type::text, "order", "createdAt", "updatedAt"
-		FROM "DashboardSection" WHERE "userId" = $1`, u.ID)
-	if err != nil {
-		httpx.ServerError(w, r, err)
-		return
-	}
-	sections, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (dashboardSection, error) {
-		var s dashboardSection
-		err := row.Scan(&s.ID, &s.UserID, &s.CollectionID, &s.Type, &s.Order, &s.CreatedAt, &s.UpdatedAt)
-		return s, err
-	})
-	if err != nil {
-		httpx.ServerError(w, r, err)
-		return
-	}
-	if sections == nil {
-		sections = []dashboardSection{}
-	}
-
-	httpx.Response(w, http.StatusOK, struct {
-		user
-		DashboardSections []dashboardSection `json:"dashboardSections"`
-		HasPassword       bool               `json:"hasPassword"`
-	}{u, sections, hasPassword})
+	h.writeUser(w, r, token.UserID())
 }
 
 type publicUser struct {

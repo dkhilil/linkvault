@@ -26,7 +26,7 @@ const collectionOrderStep = 65536
 // name, or the user's Unorganized collection, with a title fetched from
 // the page when the URL is safe to fetch from the server.
 func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
-	b, ok := body(w, r)
+	b, ok := httpx.ReadBody(w, r)
 	if !ok {
 		return
 	}

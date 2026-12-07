@@ -72,7 +72,7 @@ func removeFiles(ctx context.Context, s storage.Storage, linkID, collectionID in
 // deleteMany is deleteLinksById: all of the links or, when the user may not
 // delete one of them, none.
 func (h *Handler) deleteMany(w http.ResponseWriter, r *http.Request) {
-	b, ok := body(w, r)
+	b, ok := httpx.ReadBody(w, r)
 	if !ok {
 		return
 	}

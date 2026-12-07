@@ -21,8 +21,7 @@ import (
 // Every password check of an account shares one counter. The first
 // MaxPasswordRetries wrong passwords go through right away, then each attempt
 // has to wait PasswordRetryDelay after the last one. A correct password
-// resets the counter. The Next.js app enforces the same rule for its password
-// prompts (apps/web/lib/api/checkPassword.ts).
+// resets the counter. The in-app password prompts share it (CheckPassword).
 const (
 	MaxPasswordRetries = 15
 	PasswordRetryDelay = 25 * time.Second

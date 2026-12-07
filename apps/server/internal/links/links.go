@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/hankeybannister/linkvault/apps/server/internal/api"
-	"github.com/hankeybannister/linkvault/apps/server/internal/httpx"
 	"github.com/hankeybannister/linkvault/apps/server/internal/js"
 	"github.com/hankeybannister/linkvault/apps/server/internal/safefetch"
 	"github.com/hankeybannister/linkvault/apps/server/internal/validate"
@@ -56,19 +55,6 @@ func (h *Handler) Register(mux *http.ServeMux) {
 }
 
 func (h *Handler) now() time.Time { return h.Now().UTC().Truncate(time.Millisecond) }
-
-// body reads the request body like Next.js did before the route ran.
-func body(w http.ResponseWriter, r *http.Request) (any, bool) {
-	b, err := httpx.Body(w, r)
-	if errors.Is(err, httpx.ErrInvalidJSON) {
-		httpx.Response(w, http.StatusBadRequest, "Invalid JSON")
-		return nil, false
-	} else if err != nil {
-		httpx.Response(w, http.StatusBadRequest, err.Error())
-		return nil, false
-	}
-	return b, true
-}
 
 // errOutOfRange is a number Prisma refused for an Int column (NaN, or beyond
 // 32 bits): the Next.js routes failed with a 500.

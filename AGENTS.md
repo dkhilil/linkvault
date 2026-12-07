@@ -36,10 +36,11 @@ Dependency direction: `prisma` → `types` → `lib`/`filesystem` → `router` �
 1. The Go server (`apps/server`) answers first. Ported so far:
    - sign-in: `/api/v1/session` (app sign-in tokens) and the web sign-in routes `/api/v1/auth/{csrf,session,callback/credentials,signout}`, which keep next-auth's protocol;
    - settings: `/api/v1/config`, `/api/v1/logins`;
-   - accounts: `/api/v1/tokens[/{id}]`, `/api/v1/users` (list, registration), `/api/v1/users/me`, `/api/v1/public/users/{id}`;
+   - accounts: `/api/v1/tokens[/{id}]`, `/api/v1/users` (list, registration), `/api/v1/users/me`, `/api/v1/users/{id}` (account settings, password and email changes, deleting the account), `/api/v1/users/{id}/preference`, `/api/v1/public/users/{id}`;
    - tags and highlights: `/api/v1/tags[/{id}|/merge]`, `/api/v1/highlights[/{id}]`, `/api/v1/links/{id}/highlights`;
-   - collections: `/api/v1/collections` (list, create), `/api/v1/dashboard`, `/api/v2/dashboard`, `/api/v1/public/collections/{id}`, `/api/v1/public/collections/tags`, `/api/v1/public/links/{id}`;
+   - collections: `/api/v1/collections` (list, create), `/api/v1/collections/{id}` (read, update, delete), `/api/v1/dashboard`, `/api/v2/dashboard`, `/api/v1/public/collections/{id}`, `/api/v1/public/collections/tags`, `/api/v1/public/links/{id}`;
    - links: `/api/v1/links` (legacy list, create, bulk edit and delete), `/api/v1/links/{id}[/order|/archive]`, `/api/v1/links/archive`;
+   - preserved files: `/api/v1/archives` (an uploaded file as a new link), `/api/v1/archives/{linkId}` (read or upload a format), `/api/v1/preserved/{token,view}` (signed URLs on the user content domain), `/api/v1/avatar/{id}` (`internal/archives`; image previews in `internal/preview`);
    - search: `/api/v1/search`, `/api/v1/public/collections/links` (PostgreSQL full-text search, `internal/search`; words match as prefixes, tokens with punctuation match literally).
 
    Its tokens and cookies are byte-compatible with next-auth v4 (`internal/nextauth`), so Next routes still authenticate Go-issued sessions and the reverse. When porting an endpoint: add it in Go, delete the Next route in the same change, and keep the response contract (status codes, messages, JSON shape) the mobile app and extension rely on. Go conventions:

@@ -90,12 +90,8 @@ func (h *Handler) createToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	body, err := httpx.Body(w, r)
-	if errors.Is(err, httpx.ErrInvalidJSON) {
-		httpx.Response(w, http.StatusBadRequest, "Invalid JSON")
-		return
-	} else if err != nil {
-		httpx.Response(w, http.StatusBadRequest, err.Error())
+	body, ok := httpx.ReadBody(w, r)
+	if !ok {
 		return
 	}
 	parsed, message := validate.Parse(postTokenSchema, body)
@@ -107,7 +103,7 @@ func (h *Handler) createToken(w http.ResponseWriter, r *http.Request) {
 	name := data["name"].(string)
 
 	var exists bool
-	err = h.Pool.QueryRow(r.Context(),
+	err := h.Pool.QueryRow(r.Context(),
 		`SELECT EXISTS (SELECT 1 FROM "AccessToken" WHERE name = $1 AND revoked = false AND "userId" = $2)`,
 		name, user.ID).Scan(&exists)
 	if err != nil {

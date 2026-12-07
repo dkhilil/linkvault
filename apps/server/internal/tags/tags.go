@@ -101,19 +101,6 @@ func (h *Handler) Register(mux *http.ServeMux) {
 
 func (h *Handler) now() time.Time { return h.Now().UTC().Truncate(time.Millisecond) }
 
-// body reads the request body like Next.js did before the route ran.
-func body(w http.ResponseWriter, r *http.Request) (any, bool) {
-	b, err := httpx.Body(w, r)
-	if errors.Is(err, httpx.ErrInvalidJSON) {
-		httpx.Response(w, http.StatusBadRequest, "Invalid JSON")
-		return nil, false
-	} else if err != nil {
-		httpx.Response(w, http.StatusBadRequest, err.Error())
-		return nil, false
-	}
-	return b, true
-}
-
 // prismaInt converts a number for an Int column like Prisma: fractions are
 // dropped, and anything else outside 32 bits (NaN, infinities) is rejected,
 // which the route answered with 500.
@@ -334,7 +321,7 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 // ---- POST /api/v1/tags
 
 func (h *Handler) upsert(w http.ResponseWriter, r *http.Request) {
-	b, ok := body(w, r)
+	b, ok := httpx.ReadBody(w, r)
 	if !ok {
 		return
 	}
@@ -384,7 +371,7 @@ func (h *Handler) upsert(w http.ResponseWriter, r *http.Request) {
 // ---- DELETE /api/v1/tags
 
 func (h *Handler) bulkDelete(w http.ResponseWriter, r *http.Request) {
-	b, ok := body(w, r)
+	b, ok := httpx.ReadBody(w, r)
 	if !ok {
 		return
 	}
@@ -485,7 +472,7 @@ func tagLinks(ctx context.Context, q api.Querier, tagID int) ([]int, error) {
 }
 
 func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
-	b, ok := body(w, r)
+	b, ok := httpx.ReadBody(w, r)
 	if !ok {
 		return
 	}
@@ -584,7 +571,7 @@ func (h *Handler) delete(w http.ResponseWriter, r *http.Request) {
 // ---- PUT /api/v1/tags/merge
 
 func (h *Handler) merge(w http.ResponseWriter, r *http.Request) {
-	b, ok := body(w, r)
+	b, ok := httpx.ReadBody(w, r)
 	if !ok {
 		return
 	}

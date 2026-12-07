@@ -1,8 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import handler from "./verify-email";
 import { prisma } from "@linkwarden/prisma";
-import transporter from "@linkwarden/lib/transporter";
-import sendChangeEmailVerificationRequest from "@/lib/api/sendChangeEmailVerificationRequest";
+import { randomBytes } from "crypto";
 
 // A small in-memory stand-in for the tables this flow touches, so the tests
 // can follow a token from the request that issues it to the one that uses it.
@@ -56,15 +55,6 @@ vi.mock("@linkwarden/prisma", () => {
   return { prisma };
 });
 
-vi.mock("@linkwarden/lib/transporter", () => ({
-  default: { sendMail: vi.fn() },
-}));
-
-vi.mock("fs", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("fs")>()),
-  readFileSync: vi.fn(() => "{{{url}}}"),
-}));
-
 const createMockResponse = () => {
   const state = {
     statusCode: 200,
@@ -91,15 +81,32 @@ const verify = async (token: string) => {
   return state;
 };
 
-// Returns the token from the most recent email change message sent to `to`.
-const tokenSentTo = (to: string) => {
-  const mail = vi
-    .mocked(transporter.sendMail)
-    .mock.calls.map(([mail]) => mail as any)
-    .findLast((mail) => mail.to === to);
+// What changing the email in the account settings (apps/server) records: the
+// pending address, and a token for the account's current email that replaces
+// any earlier one. The token is emailed to the new address; `sent` keeps the
+// latest token per address.
+const sent = new Map<string, string>();
 
-  return new URL(mail.html).searchParams.get("token") as string;
+const requestEmailChange = async (oldEmail: string, newEmail: string) => {
+  const token = randomBytes(32).toString("hex");
+  await prisma.user.update({
+    where: { email: oldEmail },
+    data: { unverifiedNewEmail: newEmail.toLowerCase() },
+  });
+  await prisma.verificationToken.deleteMany({
+    where: { identifier: oldEmail },
+  });
+  await prisma.verificationToken.create({
+    data: {
+      identifier: oldEmail,
+      token,
+      expires: new Date(Date.now() + 24 * 3600 * 1000),
+    },
+  });
+  sent.set(newEmail, token);
 };
+
+const tokenSentTo = (to: string) => sent.get(to) as string;
 
 const owner = "owner@example.com";
 const controlled = "controlled@example.com";
@@ -127,7 +134,7 @@ describe("/api/v1/auth/verify-email", () => {
   });
 
   it("changes the email to the address the token was sent to", async () => {
-    await sendChangeEmailVerificationRequest(owner, controlled, "User");
+    await requestEmailChange(owner, controlled);
 
     const state = await verify(tokenSentTo(controlled));
 
@@ -141,11 +148,7 @@ describe("/api/v1/auth/verify-email", () => {
     // Older accounts can have their email stored with capitals
     db.users[0].email = "Owner@Example.com";
 
-    await sendChangeEmailVerificationRequest(
-      "Owner@Example.com",
-      controlled,
-      "User"
-    );
+    await requestEmailChange("Owner@Example.com", controlled);
 
     const state = await verify(tokenSentTo(controlled));
 
@@ -156,7 +159,7 @@ describe("/api/v1/auth/verify-email", () => {
   });
 
   it("rejects an unknown token", async () => {
-    await sendChangeEmailVerificationRequest(owner, controlled, "User");
+    await requestEmailChange(owner, controlled);
 
     const state = await verify("not-a-real-token");
 
@@ -165,7 +168,7 @@ describe("/api/v1/auth/verify-email", () => {
   });
 
   it("rejects an expired token", async () => {
-    await sendChangeEmailVerificationRequest(owner, controlled, "User");
+    await requestEmailChange(owner, controlled);
     db.tokens[0].expires = new Date(Date.now() - 1000);
 
     const state = await verify(tokenSentTo(controlled));
@@ -175,7 +178,7 @@ describe("/api/v1/auth/verify-email", () => {
   });
 
   it("rejects the change when the new email is already in use", async () => {
-    await sendChangeEmailVerificationRequest(owner, controlled, "User");
+    await requestEmailChange(owner, controlled);
     db.users.push({ id: 2, email: controlled });
 
     const state = await verify(tokenSentTo(controlled));
@@ -185,9 +188,9 @@ describe("/api/v1/auth/verify-email", () => {
   });
 
   it("does not let a token sent to one address verify a later address", async () => {
-    await sendChangeEmailVerificationRequest(owner, controlled, "User");
+    await requestEmailChange(owner, controlled);
     const firstToken = tokenSentTo(controlled);
-    await sendChangeEmailVerificationRequest(owner, victim, "User");
+    await requestEmailChange(owner, victim);
 
     const state = await verify(firstToken);
 
@@ -197,8 +200,8 @@ describe("/api/v1/auth/verify-email", () => {
   });
 
   it("still accepts the token from the latest request", async () => {
-    await sendChangeEmailVerificationRequest(owner, controlled, "User");
-    await sendChangeEmailVerificationRequest(owner, victim, "User");
+    await requestEmailChange(owner, controlled);
+    await requestEmailChange(owner, victim);
 
     const state = await verify(tokenSentTo(victim));
 
@@ -207,7 +210,7 @@ describe("/api/v1/auth/verify-email", () => {
   });
 
   it("rejects a token replaced by a newer request while it is being used", async () => {
-    await sendChangeEmailVerificationRequest(owner, controlled, "User");
+    await requestEmailChange(owner, controlled);
     const firstToken = tokenSentTo(controlled);
 
     // A second request lands after the token is looked up but before the
@@ -215,7 +218,7 @@ describe("/api/v1/auth/verify-email", () => {
     vi.mocked(prisma.user.findFirst).mockImplementationOnce((async (
       args: any
     ) => {
-      await sendChangeEmailVerificationRequest(owner, victim, "User");
+      await requestEmailChange(owner, victim);
       return db.users.find((u) => u.email === args.where.email);
     }) as any);
 

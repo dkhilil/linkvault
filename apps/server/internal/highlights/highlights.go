@@ -71,12 +71,8 @@ func prismaInt(f float64) (int, error) {
 }
 
 func (h *Handler) post(w http.ResponseWriter, r *http.Request) {
-	b, err := httpx.Body(w, r)
-	if errors.Is(err, httpx.ErrInvalidJSON) {
-		httpx.Response(w, http.StatusBadRequest, "Invalid JSON")
-		return
-	} else if err != nil {
-		httpx.Response(w, http.StatusBadRequest, err.Error())
+	b, ok := httpx.ReadBody(w, r)
+	if !ok {
 		return
 	}
 	user, ok := h.User(w, r)

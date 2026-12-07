@@ -83,7 +83,7 @@ func (h *Handler) preserveAgain(w http.ResponseWriter, r *http.Request) {
 // Without linkIds the Next.js route never answered; here that is the same
 // "Permission denied." as a list of links none of which may be changed.
 func (h *Handler) deletePreservations(w http.ResponseWriter, r *http.Request) {
-	b, ok := body(w, r)
+	b, ok := httpx.ReadBody(w, r)
 	if !ok {
 		return
 	}

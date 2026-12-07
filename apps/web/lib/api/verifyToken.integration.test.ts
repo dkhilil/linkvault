@@ -9,7 +9,6 @@ vi.mock("next-i18next.config", () => ({
 let prisma: typeof import("@linkwarden/prisma").prisma;
 let verifyToken: typeof import("./verifyToken").default;
 let isAuthenticatedRequest: typeof import("./isAuthenticatedRequest").default;
-let updateUserById: typeof import("./controllers/users/userId/updateUserById").default;
 let createApiKey: typeof import("./testing/createApiKey").default;
 let createSession: typeof import("./testing/createSession").default;
 let resetPassword: typeof import("@/pages/api/v1/auth/reset-password").default;
@@ -88,17 +87,6 @@ const isSignedIn = async (req: any) =>
   typeof (await verifyToken({ req })) !== "string" &&
   !!(await isAuthenticatedRequest({ req }));
 
-const changePassword = (
-  user: { id: number; username: string | null; email: string | null },
-  oldPassword: string
-) =>
-  updateUserById(user.id, {
-    username: user.username,
-    email: user.email,
-    oldPassword,
-    newPassword: NEW_PASSWORD,
-  } as any);
-
 const createMockResponse = () => {
   const state = { statusCode: 200, jsonBody: undefined as any };
 
@@ -125,9 +113,6 @@ describe("session revocation", () => {
     ({ default: isAuthenticatedRequest } = await import(
       "./isAuthenticatedRequest"
     ));
-    ({ default: updateUserById } = await import(
-      "./controllers/users/userId/updateUserById"
-    ));
     ({ default: createApiKey } = await import("./testing/createApiKey"));
     ({ default: createSession } = await import("./testing/createSession"));
     ({ default: resetPassword } = await import(
@@ -148,57 +133,6 @@ describe("session revocation", () => {
     });
     await prisma.user.deleteMany({ where: { id: { in: createdUserIds } } });
     await prisma.$disconnect();
-  });
-
-  it("accepts every kind of session while nothing changed", async () => {
-    const user = await createTestUser();
-    const sessions = await signInEverywhere(user.id);
-
-    // Updating the profile without touching the password signs no one out
-    const updated = await updateUserById(user.id, {
-      username: user.username,
-      email: user.email,
-      name: "Renamed",
-    } as any);
-    expect(updated.status).toBe(200);
-
-    for (const req of Object.values(sessions))
-      expect(await isSignedIn(req)).toBe(true);
-  });
-
-  it("revokes API tokens, app sessions and web sessions when the password changes", async () => {
-    const user = await createTestUser();
-    const sessions = await signInEverywhere(user.id);
-
-    const changed = await changePassword(user, OLD_PASSWORD);
-    expect(changed.status).toBe(200);
-
-    expect(await verifyToken({ req: sessions.apiToken })).toBe(
-      "Your session has expired, please log in again."
-    );
-    expect(await isSignedIn(sessions.apiToken)).toBe(false);
-    expect(await isSignedIn(sessions.appSession)).toBe(false);
-    expect(await isSignedIn(sessions.webSession)).toBe(false);
-  });
-
-  it("accepts sessions created after the password change", async () => {
-    const user = await createTestUser();
-
-    const changed = await changePassword(user, OLD_PASSWORD);
-    expect(changed.status).toBe(200);
-
-    const { sessionVersion } = await prisma.user.findUniqueOrThrow({
-      where: { id: user.id },
-    });
-    const sessions = await signInEverywhere(user.id);
-
-    expect(await isSignedIn(sessions.apiToken)).toBe(true);
-    expect(await isSignedIn(sessions.appSession)).toBe(true);
-    expect(
-      await isSignedIn(
-        await webSession(user.id, { sessionId: "after-change", sessionVersion })
-      )
-    ).toBe(true);
   });
 
   it("rejects a signed out web session but not the user's other web sessions", async () => {
@@ -226,29 +160,6 @@ describe("session revocation", () => {
 
     expect(await isSignedIn(signedOut)).toBe(false);
     expect(await isSignedIn(other)).toBe(true);
-  });
-
-  it("keeps every session when the old password is wrong", async () => {
-    const user = await createTestUser();
-    const sessions = await signInEverywhere(user.id);
-
-    const changed = await changePassword(user, "wrong-password-789");
-    expect(changed.status).toBe(400);
-
-    for (const req of Object.values(sessions))
-      expect(await isSignedIn(req)).toBe(true);
-  });
-
-  it("leaves other users signed in when one user changes their password", async () => {
-    const user = await createTestUser();
-    const otherUser = await createTestUser();
-    const otherSessions = await signInEverywhere(otherUser.id);
-
-    const changed = await changePassword(user, OLD_PASSWORD);
-    expect(changed.status).toBe(200);
-
-    for (const req of Object.values(otherSessions))
-      expect(await isSignedIn(req)).toBe(true);
   });
 
   it("revokes every session when the password is reset", async () => {

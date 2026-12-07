@@ -44,6 +44,25 @@ func ServerError(w http.ResponseWriter, r *http.Request, err error) {
 
 var ErrInvalidJSON = errors.New("invalid JSON")
 
+// ReadBody reads the body with Body and, when that fails, answers the way the
+// API does and reports false. Next.js answered an over-limit body with 413
+// "Body exceeded 1mb limit"; clients key off that status.
+func ReadBody(w http.ResponseWriter, r *http.Request) (any, bool) {
+	body, err := Body(w, r)
+	var tooLarge *http.MaxBytesError
+	switch {
+	case err == nil:
+		return body, true
+	case errors.Is(err, ErrInvalidJSON):
+		Response(w, http.StatusBadRequest, "Invalid JSON")
+	case errors.As(err, &tooLarge):
+		Response(w, http.StatusRequestEntityTooLarge, "Body exceeded 1mb limit")
+	default:
+		Response(w, http.StatusBadRequest, err.Error())
+	}
+	return nil, false
+}
+
 // Body reads a JSON or form body the way Next.js API routes see it: JSON and
 // forms become objects (form values are strings), anything else is the raw
 // text. JSON null is nil.

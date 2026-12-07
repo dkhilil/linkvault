@@ -68,7 +68,22 @@ func TestSchemasMatchZod(t *testing.T) {
 				v.Field{Name: "s", Schema: v.Nullish(v.String())},
 				v.Field{Name: "o", Schema: v.Optional(v.String())},
 			),
-			Inputs: []string{`{}`, `{"p": "x"}`, `{"p": 1.5}`, `{"p": 2}`, `{"p": "root"}`, `{"p": null, "s": null}`, `{"s": 5}`, `{"o": null}`, `{"o": "x", "s": "y"}`},
+			Inputs: []string{`{}`, `{"p": "x"}`, `{"p": 1.5}`, `{"p": 2}`, `{"p": "root"}`, `{"p": null, "s": null}`, `{"s": 5}`, `{"o": null}`, `{"o": "x", "s": "y"}`,
+				`{"p": 99999999999999999}`, `{"p": -99999999999999999}`},
+		},
+		// A union reports the problem of the one option whose type matched but
+		// failed a check, and "Invalid input" when no option or several did.
+		zodtest.Case{
+			JS: `z.union([z.string().trim().max(3), z.number().min(1).max(5), z.array(z.string()).min(2), z.object({ a: z.string().email() }), z.literal("long-literal")])`,
+			Go: v.Union(v.String().Trim().Max(3), v.Number().Min(1).Max(5), v.Array(v.String()).Min(2),
+				v.Object(v.Field{Name: "a", Schema: v.String().Email()}), v.Literal("long-literal")),
+			Inputs: []string{`" ab "`, `"abcd"`, `"long-literal"`, `3`, `0`, `9`, `true`, `null`, `[]`, `["a"]`, `["a", 1]`, `["a", "b"]`,
+				`{"a": "x"}`, `{"a": "a@b.co"}`, `{}`},
+		},
+		zodtest.Case{
+			JS:     `z.object({ u: z.union([z.string().min(5), z.string().max(1), z.number()]), w: z.union([z.string().url(), z.number().int()]).optional() })`,
+			Go:     v.Object(v.Field{Name: "u", Schema: v.Union(v.String().Min(5), v.String().Max(1), v.Number())}, v.Field{Name: "w", Schema: v.Optional(v.Union(v.URL(v.String()), v.Number().Int()))}),
+			Inputs: []string{`{"u": "abc"}`, `{"u": "abcdef"}`, `{"u": "a"}`, `{"u": 1, "w": "nope"}`, `{"u": 1, "w": 1.5}`, `{"u": 1, "w": "https://x.co"}`, `{"u": false}`},
 		},
 		zodtest.Case{
 			JS:     `z.array(z.object({ t: z.enum(["A", "B"]), on: z.boolean() }))`,

@@ -20,7 +20,7 @@ func (s urlSchema) parse(v any, present bool, path []any) (any, *Issue) {
 	}
 	trimmed := strings.TrimSpace(parsed.(string))
 	if !CanParseURL(trimmed) {
-		return nil, fail("Invalid URL", path)
+		return nil, checkFailed("Invalid URL", path)
 	}
 	return stripTabAndNewline(trimmed), nil
 }

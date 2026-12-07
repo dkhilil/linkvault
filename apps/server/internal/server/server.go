@@ -15,6 +15,7 @@ import (
 	"github.com/hankeybannister/linkvault/apps/server/internal/accounts"
 	"github.com/hankeybannister/linkvault/apps/server/internal/analytics"
 	"github.com/hankeybannister/linkvault/apps/server/internal/api"
+	"github.com/hankeybannister/linkvault/apps/server/internal/archives"
 	"github.com/hankeybannister/linkvault/apps/server/internal/auth"
 	"github.com/hankeybannister/linkvault/apps/server/internal/collections"
 	"github.com/hankeybannister/linkvault/apps/server/internal/config"
@@ -82,12 +83,13 @@ func New(cfg *config.Config, pool *pgxpool.Pool) (handler http.Handler, flush fu
 		AuthURL:     cfg.AuthURL,
 		Now:         now,
 	}).Register(mux)
-	(&accounts.Handler{Deps: deps}).Register(mux)
+	(&accounts.Handler{Deps: deps, BaseURL: os.Getenv("BASE_URL")}).Register(mux)
 	(&tags.Handler{Deps: deps}).Register(mux)
 	(&highlights.Handler{Deps: deps}).Register(mux)
 	(&collections.Handler{Deps: deps}).Register(mux)
 	(&search.Handler{Deps: deps}).Register(mux)
 	(&links.Handler{Deps: deps, Fetch: safefetch.Default, Settings: links.LoadSettings(os.Getenv)}).Register(mux)
+	(&archives.Handler{Deps: deps, Fetch: safefetch.Default, Settings: archives.LoadSettings(os.Getenv)}).Register(mux)
 
 	next := nextProxy(cfg)
 	mux.Handle("/", next)

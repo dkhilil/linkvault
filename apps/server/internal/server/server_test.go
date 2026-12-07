@@ -33,7 +33,13 @@ func TestRouting(t *testing.T) {
 		{"GET", "/api/v1/public/collections/links", false, 400},
 		{"POST", "/api/v1/search", false, 405},
 		{"GET", "/api/v1/public/collections/1/rss", true, 200},
-		{"GET", "/api/v1/users/5", true, 200},
+		{"GET", "/api/v1/users/5", false, 401},
+		{"GET", "/api/v1/users/abc", false, 400},
+		{"POST", "/api/v1/users/5", false, 405},
+		{"PUT", "/api/v1/users/5/preference", false, 401},
+		{"GET", "/api/v1/users/5/preference", false, 405},
+		{"DELETE", "/api/v1/collections/5", false, 401},
+		{"PATCH", "/api/v1/collections/5", false, 405},
 		{"GET", "/api/v1/links", false, 401},
 		// Its own route, not /api/v1/links/{id}.
 		{"GET", "/api/v1/links/archive", false, 405},
@@ -41,6 +47,12 @@ func TestRouting(t *testing.T) {
 		{"GET", "/api/v1/tags/merge", false, 405},
 		{"PATCH", "/api/v1/tokens", false, 405},
 		{"DELETE", "/api/v1/public/collections/tags", false, 405},
+		{"GET", "/api/v1/archives", false, 405},
+		{"GET", "/api/v1/archives/5?format=9", false, 401},
+		{"PUT", "/api/v1/archives/5", false, 405},
+		{"GET", "/api/v1/preserved/token", false, 400},
+		{"POST", "/api/v1/preserved/view", false, 405},
+		{"GET", "/api/v1/avatar/0", false, 401},
 	}
 	for _, c := range cases {
 		rec := httptest.NewRecorder()

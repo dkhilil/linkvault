@@ -21,7 +21,7 @@ import (
 // the midpoint between that link's order and the order of whatever sits
 // below it, so only the moved row is written. No beforeId means the top.
 func (h *Handler) order(w http.ResponseWriter, r *http.Request) {
-	b, ok := body(w, r)
+	b, ok := httpx.ReadBody(w, r)
 	if !ok {
 		return
 	}
