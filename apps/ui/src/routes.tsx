@@ -88,6 +88,10 @@ export const router = createBrowserRouter([
             path: "/settings/rss-subscriptions",
             lazy: page(() => import("@/pages/settings/rss-subscriptions")),
           },
+          {
+            path: "/settings/backup",
+            lazy: page(() => import("@/pages/settings/backup")),
+          },
         ],
       },
       {

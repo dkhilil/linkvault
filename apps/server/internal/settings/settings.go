@@ -35,6 +35,9 @@ type Config struct {
 	DemoPassword              *string  `json:"DEMO_PASSWORD"`
 	PostHogKey                *string  `json:"POSTHOG_KEY"`
 	PostHogHost               *string  `json:"POSTHOG_HOST"`
+	// LinkVault's own: always a boolean, so the web UI can hide the backup
+	// settings page.
+	GoogleDriveBackup bool `json:"GOOGLE_DRIVE_BACKUP"`
 }
 
 func trueOrNull(b bool) *bool {
@@ -66,6 +69,7 @@ func (h *Handler) config(w http.ResponseWriter, r *http.Request) {
 		DemoPassword:              stringOrNull(s.DemoPassword),
 		PostHogKey:                stringOrNull(s.PostHogKey),
 		PostHogHost:               stringOrNull(s.PostHogHost),
+		GoogleDriveBackup:         s.GoogleDriveBackup,
 	})
 }
 

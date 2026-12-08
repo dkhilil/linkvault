@@ -1,10 +1,12 @@
 // Command linkvault is LinkVault's HTTP server. It serves the API and the
-// web UI build (UI_DIR).
+// web UI build (UI_DIR). `linkvault backup restore` restores a user's
+// Google Drive backup (see backup.go).
 package main
 
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -19,6 +21,13 @@ import (
 )
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "backup" {
+		if err := backupCommand(os.Args[2:]); err != nil {
+			fmt.Fprintln(os.Stderr, "error:", err)
+			os.Exit(1)
+		}
+		return
+	}
 	if err := run(); err != nil {
 		slog.Error("server stopped", "error", err)
 		os.Exit(1)

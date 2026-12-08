@@ -81,6 +81,17 @@ func TestRouting(t *testing.T) {
 		{"GET", "/api/v1/migration", 401},
 		{"POST", "/api/v1/migration", 401},
 		{"PUT", "/api/v1/migration", 405},
+		// Google Drive backup isn't configured.
+		{"GET", "/api/v1/backup", 404},
+		{"POST", "/api/v1/backup", 405},
+		{"POST", "/api/v1/backup/run", 404},
+		{"GET", "/api/v1/backup/run", 405},
+		{"DELETE", "/api/v1/backup/google", 404},
+		{"GET", "/api/v1/backup/google", 405},
+		{"GET", "/api/v1/backup/google/connect", 404},
+		{"POST", "/api/v1/backup/google/connect", 405},
+		{"GET", "/api/v1/backup/google/callback", 404},
+		{"DELETE", "/api/v1/backup/google/callback", 405},
 	}
 	for _, c := range cases {
 		rec := httptest.NewRecorder()
@@ -88,5 +99,37 @@ func TestRouting(t *testing.T) {
 		if rec.Code != c.status {
 			t.Errorf("%s %s: status %d, want %d", c.method, c.path, rec.Code, c.status)
 		}
+	}
+}
+
+// With the Google OAuth client configured, the backup routes ask for a
+// signed-in user, and a schedule that isn't a cron expression stops the
+// server from starting.
+func TestBackupRouting(t *testing.T) {
+	authURL, _ := url.Parse("http://127.0.0.1:3000/api/v1/auth")
+	cfg := &config.Config{Secret: "routing-test", AuthURL: authURL, UIDir: t.TempDir(), AdminID: 1, PaginationTake: 50,
+		Backup: config.BackupConfig{ClientID: "id", ClientSecret: "secret", Schedule: "0 3 * * *", Keep: 14}}
+	handler, flush, err := New(cfg, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer flush()
+	for _, c := range []struct{ method, path string }{
+		{"GET", "/api/v1/backup"},
+		{"POST", "/api/v1/backup/run"},
+		{"DELETE", "/api/v1/backup/google"},
+		{"GET", "/api/v1/backup/google/connect"},
+		{"GET", "/api/v1/backup/google/callback"},
+	} {
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, httptest.NewRequest(c.method, c.path, nil))
+		if rec.Code != 401 {
+			t.Errorf("%s %s: status %d, want 401", c.method, c.path, rec.Code)
+		}
+	}
+
+	cfg.Backup.Schedule = "every night"
+	if _, _, err := New(cfg, nil); err == nil {
+		t.Error("New accepted BACKUP_SCHEDULE=\"every night\"")
 	}
 }

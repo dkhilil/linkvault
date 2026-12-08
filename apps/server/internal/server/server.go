@@ -14,6 +14,7 @@ import (
 	"github.com/hankeybannister/linkvault/apps/server/internal/api"
 	"github.com/hankeybannister/linkvault/apps/server/internal/archives"
 	"github.com/hankeybannister/linkvault/apps/server/internal/auth"
+	"github.com/hankeybannister/linkvault/apps/server/internal/backup"
 	"github.com/hankeybannister/linkvault/apps/server/internal/collections"
 	"github.com/hankeybannister/linkvault/apps/server/internal/config"
 	"github.com/hankeybannister/linkvault/apps/server/internal/favicon"
@@ -32,9 +33,13 @@ import (
 	"github.com/hankeybannister/linkvault/apps/server/internal/worker"
 )
 
-// New builds the handler of the whole site. flush waits for the background
-// work started by requests (analytics events, password reset emails); call it
-// on shutdown.
+// googleEndpoints are Google's, or a stand-in's in tests.
+var googleEndpoints = backup.Google
+
+// New builds the handler of the whole site and starts the nightly backups.
+// flush waits for the background work started by requests (analytics
+// events, password reset emails) and stops the backups; call it on
+// shutdown.
 func New(cfg *config.Config, pool *pgxpool.Pool) (handler http.Handler, flush func(), err error) {
 	now := time.Now
 
@@ -96,6 +101,11 @@ func New(cfg *config.Config, pool *pgxpool.Pool) (handler http.Handler, flush fu
 	(&favicon.Handler{Fetch: safefetch.Default}).Register(mux)
 	(&worker.Handler{Deps: deps}).Register(mux)
 	(&migration.Handler{Deps: deps, Settings: migration.LoadSettings(os.Getenv)}).Register(mux)
+	backups, err := backup.New(deps, cfg.Backup, googleEndpoints)
+	if err != nil {
+		return nil, nil, err
+	}
+	backups.Register(mux)
 	email := &auth.Email{Store: store, Credentials: credentials, BaseURL: os.Getenv("BASE_URL"), DemoBlocked: deps.DemoBlocked, Now: now}
 	api.Handle(mux, "/api/v1/auth/forgot-password", api.Methods{"POST": email.ForgotPassword})
 	api.Handle(mux, "/api/v1/auth/reset-password", api.Methods{"POST": email.ResetPassword})
@@ -105,5 +115,6 @@ func New(cfg *config.Config, pool *pgxpool.Pool) (handler http.Handler, flush fu
 	// The paths no handler above took: the web UI, or 404 under /api/.
 	mux.Handle("/", &spa.Handler{Dir: cfg.UIDir})
 
-	return mux, func() { deps.Analytics.Wait(); email.Wait() }, nil
+	backups.Start()
+	return mux, func() { deps.Analytics.Wait(); email.Wait(); backups.Close() }, nil
 }

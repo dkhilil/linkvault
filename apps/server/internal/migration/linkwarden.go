@@ -9,8 +9,9 @@ import (
 // importLinkwarden is importFromLinkwarden.ts: a backup from GET
 // /api/v1/migration. Collections are created in the order the backup lists
 // them (without their nesting), then the links of all of them oldest first,
-// each collection numbering its links one step apart.
-func (h *Handler) importLinkwarden(ctx context.Context, userID int, raw any) (result, error) {
+// each collection numbering its links one step apart. ids, when not nil,
+// records which rows the backup's collections and links became.
+func (h *Handler) importLinkwarden(ctx context.Context, userID int, raw any, ids *ImportedIDs) (result, error) {
 	data, err := parseJSON(jsString(raw))
 	if err != nil {
 		return result{}, err
@@ -76,6 +77,7 @@ func (h *Handler) importLinkwarden(ctx context.Context, userID int, raw any) (re
 		if err != nil {
 			return stopped(err)
 		}
+		ids.collection(e, id)
 		links, _ := get(e, "links")
 		items, err := iterate(links)
 		if err != nil {
@@ -165,6 +167,7 @@ func (h *Handler) importLinkwarden(ctx context.Context, userID int, raw any) (re
 		if err != nil {
 			return stopped(err)
 		}
+		ids.link(e.link, id)
 		orders[e.collectionID] = order
 		added++
 

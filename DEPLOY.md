@@ -76,6 +76,33 @@ The image now runs the Go server and the worker only; the Go server also serves 
 ssh linkvault 'cd /opt/linkvault && rm -rf apps/web/.next apps/web/public'
 ```
 
+## Google Drive backup (optional)
+
+Each user can connect their own Google Drive in Settings > Backup. Every night the server puts the user's backup file (the JSON of Export Data in Settings > Account) into a "LinkVault backup" folder on that Drive, keeping the newest `BACKUP_KEEP`, and mirrors the user's preserved files and avatar into its "files" folder, uploading only new and changed files. A file deleted in LinkVault stays on Drive for `BACKUP_KEEP` days. Users can also start a backup by hand. The app asks only for the `drive.file` scope: it sees nothing on the Drive but the files it created.
+
+1. In the [Google Cloud console](https://console.cloud.google.com/), create a project (or pick one) and enable the **Google Drive API** (APIs & Services > Library).
+2. Configure the OAuth consent screen (Google Auth Platform): user type **External**, app name "LinkVault", a support email, the site's domain under authorized domains, and the scope `https://www.googleapis.com/auth/drive.file`. That scope is not sensitive, so Google doesn't have to verify the app.
+3. Set the publishing status to **In production** (Audience > Publish app). In "Testing", only the listed test users can connect, and Google expires their refresh tokens after 7 days, which stops the nightly backups.
+4. Create an OAuth client ID (Clients > Create client): type **Web application**, authorized redirect URI `<site origin>/api/v1/backup/google/callback`, e.g. `https://159-148-104-114.sslip.io/api/v1/backup/google/callback` (the origin of `NEXTAUTH_URL`).
+5. Add the client to `/opt/linkvault/.env` and recreate the app container:
+
+   ```bash
+   GOOGLE_DRIVE_CLIENT_ID=<client id>.apps.googleusercontent.com
+   GOOGLE_DRIVE_CLIENT_SECRET=<client secret>
+   # optional: BACKUP_SCHEDULE (cron, default "0 3 * * *" in the server's time zone; set TZ, e.g. TZ=Europe/Riga, for local time), BACKUP_KEEP (default 14)
+   ```
+
+The refresh tokens are stored encrypted with a key derived from `NEXTAUTH_SECRET`; changing the secret means users connect their Drive again. A user who removes LinkVault's access in their Google account sees the failed backup in Settings > Backup and connects again.
+
+Restoring is a command run on the server, into the account of the user the backup belongs to, through the Drive connection that user made on this server. On a new server, the user first registers (or the administrator adds them) and connects the same Google account in Settings > Backup: the same OAuth client finds its folder again. Then:
+
+```bash
+ssh linkvault 'cd /opt/linkvault && docker compose --env-file .env -f deploy/compose.yaml exec linkvault linkvault-server backup restore --user <username> --dry-run'
+ssh linkvault 'cd /opt/linkvault && docker compose --env-file .env -f deploy/compose.yaml exec linkvault linkvault-server backup restore --user <username>'
+```
+
+`--export <file name>` picks an older backup file instead of the newest. The restore brings back collections (with their nesting, icons and public sharing), links with their tags, pins and preserved files, and the avatar; links get new ids. Collection members, highlights, RSS subscriptions and settings are not restored. It refuses an account that already has links or collections, so nothing is ever doubled: if a restore stops partway (it reports how far it got), delete what it added and run it again.
+
 ## Operations
 
 - Logs: `docker compose --env-file .env -f deploy/compose.yaml logs -f linkvault`

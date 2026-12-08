@@ -18,6 +18,7 @@ LinkVault is a fork of [Linkwarden](https://github.com/linkwarden/linkwarden) v2
 - Full-text search, filters and sorting
 - RSS subscriptions that save new articles automatically
 - Import from browser bookmarks, Linkwarden, Pocket, Omnivore and Wallabag; export to JSON
+- Nightly backup of each user's links, collections, tags and preserved files to their own Google Drive (optional; see `DEPLOY.md`), restored with `linkvault-server backup restore`
 - Image and PDF uploads, upload from SingleFile
 - API keys and a REST API compatible with the Linkwarden v2.17 API
 - User administration, light and dark themes, 15 languages

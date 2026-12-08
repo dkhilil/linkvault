@@ -102,7 +102,7 @@ func (h *Handler) importFile(w http.ResponseWriter, r *http.Request) {
 	case "htmlFile":
 		res, err = h.importHTML(ctx, user.ID, data)
 	case "linkwarden":
-		res, err = h.importLinkwarden(ctx, user.ID, data)
+		res, err = h.importLinkwarden(ctx, user.ID, data, nil)
 	case "wallabag":
 		res, err = h.importWallabag(ctx, user.ID, data)
 	case "omnivore":

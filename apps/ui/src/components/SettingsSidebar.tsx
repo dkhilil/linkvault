@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import SecondarySidebar, {
   SecondarySidebarLink,
 } from "@/components/SecondarySidebar";
+import { useConfig } from "@linkwarden/router/config";
 
 export default function SettingsSidebar({
   className,
@@ -13,6 +14,7 @@ export default function SettingsSidebar({
   sidebarIsCollapsed?: boolean;
 }) {
   const { t } = useTranslation();
+  const { data: config } = useConfig();
 
   const links: SecondarySidebarLink[] = [
     {
@@ -40,6 +42,15 @@ export default function SettingsSidebar({
       href: "/settings/password",
       icon: "bi-lock",
     },
+    ...(config?.GOOGLE_DRIVE_BACKUP
+      ? [
+          {
+            title: t("backup"),
+            href: "/settings/backup",
+            icon: "bi-cloud-arrow-up",
+          },
+        ]
+      : []),
   ];
 
   return (

@@ -45,6 +45,9 @@ model User {
   sessionVersion          Int                   @default(0)
   passwordRetries         Int                   @default(0)
   passwordRetryAt         DateTime?
+  backupConnection        BackupConnection?
+  backupRuns              BackupRun[]
+  backupFiles             BackupFile[]
   createdAt               DateTime              @default(now())
   updatedAt               DateTime              @default(now()) @updatedAt
 }
@@ -262,4 +265,65 @@ enum AppMigrationStatus {
   APPLIED
   PENDING
   FAILED
+}
+
+// A user's Google Drive, where the Go server's backup (apps/server/internal/backup)
+// copies the user's data every night.
+model BackupConnection {
+  id            Int       @id @default(autoincrement())
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId        Int       @unique
+  // The Google account's email address.
+  email         String
+  // The OAuth refresh token, AES-GCM encrypted with a key derived from
+  // NEXTAUTH_SECRET.
+  refreshToken  String
+  // The "LinkVault backup" folder (backup files) and its "files" folder (the
+  // mirror of the user's preserved files).
+  folderId      String
+  filesFolderId String
+  // When Google refused the token (access revoked); the user connects again.
+  brokenAt      DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @default(now()) @updatedAt
+}
+
+model BackupRun {
+  id            Int       @id @default(autoincrement())
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId        Int
+  // "schedule" or "manual".
+  trigger       String
+  // The scheduled time a nightly run is for, so replicas run it only once.
+  scheduledFor  DateTime?
+  // "running", "success" or "failed".
+  status        String
+  error         String?
+  filesUploaded Int       @default(0)
+  bytesUploaded BigInt    @default(0)
+  filesDeleted  Int       @default(0)
+  exportName    String?
+  startedAt     DateTime
+  finishedAt    DateTime?
+
+  @@index([userId, startedAt])
+}
+
+// A file of the user's storage mirrored to Google Drive.
+model BackupFile {
+  id           Int       @id @default(autoincrement())
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId       Int
+  // The storage path, e.g. archives/12/34.pdf.
+  path         String
+  driveFileId  String
+  size         BigInt
+  // The storage's version of the uploaded content (modification time or ETag).
+  version      String
+  uploadedAt   DateTime
+  // When the file was first seen gone from storage; it's deleted from Drive
+  // BACKUP_KEEP days later.
+  missingSince DateTime?
+
+  @@unique([userId, path])
 }

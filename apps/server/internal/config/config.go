@@ -49,6 +49,9 @@ type Config struct {
 	// package.json, which the mobile apps use to tell what the server supports.
 	Version string
 
+	// Backup is the per-user Google Drive backup.
+	Backup BackupConfig
+
 	Public PublicSettings
 }
 
@@ -94,6 +97,9 @@ type PublicSettings struct {
 	DemoPassword              string
 	PostHogKey                string
 	PostHogHost               string
+	// GoogleDriveBackup is whether users can back up to Google Drive: the
+	// OAuth client is configured (GOOGLE_DRIVE_CLIENT_ID and _SECRET).
+	GoogleDriveBackup bool
 }
 
 func (c *Config) EmailEnabled() bool { return c.EmailFrom != "" && c.EmailServer != "" }
@@ -122,6 +128,12 @@ func Load() (*Config, error) {
 	}
 
 	var errs []error
+
+	backup, err := loadBackup(os.Getenv)
+	if err != nil {
+		errs = append(errs, err)
+	}
+	c.Backup = backup
 
 	version, err := packageVersion("package.json")
 	if err != nil {
@@ -172,6 +184,7 @@ func LoadPublic(getenv func(string) string) PublicSettings {
 		MaxFileBuffer:             jsNumber(getenv("NEXT_PUBLIC_MAX_FILE_BUFFER")),
 		UserContentDomain:         getenv("NEXT_PUBLIC_USER_CONTENT_DOMAIN"),
 		Demo:                      demo,
+		GoogleDriveBackup:         getenv("GOOGLE_DRIVE_CLIENT_ID") != "" && getenv("GOOGLE_DRIVE_CLIENT_SECRET") != "",
 	}
 	if demo {
 		s.DemoUsername = getenv("NEXT_PUBLIC_DEMO_USERNAME")
