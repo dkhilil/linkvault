@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>LinkVault: a self-hosted bookmark archive</title>
+    <meta
+      name="description"
+      content="LinkVault saves web pages you bookmark, keeps an archived copy of each, and can back them up to your own Google Drive."
+    />
+    <link rel="icon" href="/favicon.ico" />
+    <style>
+      body {
+        margin: 0 auto;
+        max-width: 42rem;
+        padding: 3rem 1.5rem;
+        font: 16px/1.6 system-ui, sans-serif;
+        color: #e6edf3;
+        background: #0b0f14;
+      }
+      h1 {
+        font-size: 1.8rem;
+      }
+      a {
+        color: #22d3ee;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>LinkVault</h1>
+    <p>
+      LinkVault is a self-hosted bookmark archive run by Dmitry Khilil. You
+      save links to web pages, sort them into collections and tags, and search
+      them. For every link it keeps its own copy of the page (a screenshot, a
+      PDF, a readable text version and a single-file HTML copy), so the page
+      stays available even if the original changes or disappears.
+    </p>
+    <h2>Google Drive backup</h2>
+    <p>
+      You can connect your own Google Drive in Settings &rarr; Backup. Every
+      night LinkVault then uploads a backup of your links, collections and tags
+      and copies of your saved pages into a "LinkVault backup" folder in your
+      Drive, so you can restore them later. It asks only for access to the
+      files it creates there, nothing else in your Drive. See the
+      <a href="/privacy.html">privacy policy</a> for details.
+    </p>
+    <p><a href="/login">Sign in</a> &middot; <a href="/privacy.html">Privacy policy</a> &middot; <a href="mailto:dkhilil@gmail.com">Contact</a></p>
+  </body>
+</html>
