@@ -1,8 +1,8 @@
 # Deploying LinkVault on one server
 
-`deploy/compose.yaml` runs LinkVault, PostgreSQL and Caddy on a single Linux host. Full-text search runs in PostgreSQL. Caddy gets a Let's Encrypt certificate for the site address on its own. The image is built on the server from this checkout.
+`deploy/compose.yaml` runs LinkVault, PostgreSQL and Caddy on a single Linux host, optionally behind a Cloudflare Tunnel. Full-text search runs in PostgreSQL. Caddy gets a Let's Encrypt certificate for the site address on its own. The image is built on the server from this checkout.
 
-Current instance: https://159-148-104-114.sslip.io, an OpenStack VM `linkvault` (flavor `gp-4-2-96`: 2 vCPU, 4 GB RAM, 96 GB disk; Ubuntu 24.04; security group `linkvault` with TCP 22/80/443 and UDP 443). SSH alias `linkvault` (user `ubuntu`). The app lives in `/opt/linkvault`.
+Current instance: https://linkvault.mitrich.dev, served through the Cloudflare Tunnel `linkvault` (DNS for `mitrich.dev` is on Cloudflare). The host is an OpenStack VM `linkvault` (flavor `gp-4-2-96`: 2 vCPU, 4 GB RAM, 96 GB disk; Ubuntu 24.04; security group `linkvault` with TCP 22/80/443 and UDP 443). Its old address https://159-148-104-114.sslip.io, still served by Caddy, redirects to the new one. SSH alias `linkvault` (user `ubuntu`). The app lives in `/opt/linkvault`.
 
 ## Requirements
 
@@ -50,6 +50,15 @@ Current instance: https://159-148-104-114.sslip.io, an OpenStack VM `linkvault` 
 
    The administrator can still add users under Admin.
 
+### Cloudflare Tunnel and moving to another address
+
+Cloudflare's proxy can't reach this VM: something upstream drops connections from Cloudflare's addresses (522, nothing arrives at the VM), while the rest of the Internet gets through. So the site is published through a Cloudflare Tunnel instead: `cloudflared` connects out to Cloudflare and needs no inbound path.
+
+1. In the Cloudflare dashboard, Tunnels > Create Tunnel (type cloudflared), then add a route of type Published application: hostname `linkvault.mitrich.dev`, service `http://linkvault:3000`. Cloudflare creates the proxied CNAME itself; delete any A record with that name first.
+2. In `.env`: `COMPOSE_PROFILES=tunnel` and `CLOUDFLARE_TUNNEL_TOKEN=<the tunnel's token>`, then `docker compose --env-file .env -f deploy/compose.yaml up -d`.
+3. Point the app and Caddy at the new address: `NEXTAUTH_URL=https://linkvault.mitrich.dev/api/v1/auth`, `CANONICAL_HOST=linkvault.mitrich.dev`. Keep the old address in `SITE_ADDRESS` (here `159-148-104-114.sslip.io`): Caddy keeps its certificate and answers every request on it with a permanent redirect to `CANONICAL_HOST`, path and query kept. Without the tunnel, put the new name first in `SITE_ADDRESS` (`linkvault.mitrich.dev, 159-148-104-114.sslip.io`) and point an A record at the VM.
+4. Recreate the containers. Everyone signs in once more (cookies belong to the old address); the mobile app and the extension need the new server address. Add the new callback URI to the Google OAuth client (below); existing Drive connections keep working.
+
 ## Redeploy
 
 Run the rsync from step 1, then:
@@ -81,9 +90,9 @@ ssh linkvault 'cd /opt/linkvault && rm -rf apps/web/.next apps/web/public'
 Each user can connect their own Google Drive in Settings > Backup. Every night the server puts the user's backup file (the JSON of Export Data in Settings > Account) into a "LinkVault backup" folder on that Drive, keeping the newest `BACKUP_KEEP`, and mirrors the user's preserved files and avatar into its "files" folder, uploading only new and changed files. A file deleted in LinkVault stays on Drive for `BACKUP_KEEP` days. Users can also start a backup by hand. The app asks only for the `drive.file` scope: it sees nothing on the Drive but the files it created.
 
 1. In the [Google Cloud console](https://console.cloud.google.com/), create a project (or pick one) and enable the **Google Drive API** (APIs & Services > Library).
-2. Configure the OAuth consent screen (Google Auth Platform): user type **External**, app name "LinkVault", a support email, and the scope `https://www.googleapis.com/auth/drive.file` (Data Access). That scope is not sensitive, so Google doesn't have to verify the app. Under Branding, set the home page (`<site origin>/`), the privacy policy (`<site origin>/privacy.html`, served from `apps/ui/public`) and the authorized domain. The authorized domain has to be a top private domain: for the sslip.io address that's `sslip.io`, since Google refuses `159-148-104-114.sslip.io`. Don't upload a logo: a logo makes verification mandatory.
-3. Set the publishing status to **In production** (Audience > Publish app); Google requires the home page and privacy policy for that. In "Testing", only the listed test users can connect, and Google expires their refresh tokens after 7 days, which stops the nightly backups. Without brand verification, Google's consent page names the app by its domain (sslip.io) rather than "LinkVault".
-4. Create an OAuth client ID (Clients > Create client): type **Web application**, authorized redirect URI `<site origin>/api/v1/backup/google/callback`, e.g. `https://159-148-104-114.sslip.io/api/v1/backup/google/callback` (the origin of `NEXTAUTH_URL`).
+2. Configure the OAuth consent screen (Google Auth Platform): user type **External**, app name "LinkVault", a support email, and the scope `https://www.googleapis.com/auth/drive.file` (Data Access). That scope is not sensitive, so Google doesn't have to verify the app. Under Branding, set the home page (`<site origin>/`), the privacy policy (`<site origin>/privacy.html`, served from `apps/ui/public`) and the authorized domain, which has to be a top private domain (`mitrich.dev`; Google refuses a name like `159-148-104-114.sslip.io`, for which it takes `sslip.io`). Don't upload a logo: a logo makes verification mandatory.
+3. Set the publishing status to **In production** (Audience > Publish app); Google requires the home page and privacy policy for that. In "Testing", only the listed test users can connect, and Google expires their refresh tokens after 7 days, which stops the nightly backups. Until the branding is verified (Branding > Verify branding, after verifying the domain in Google Search Console with a TXT record), Google's consent page names the app by its domain rather than "LinkVault".
+4. Create an OAuth client ID (Clients > Create client): type **Web application**, authorized redirect URI `<site origin>/api/v1/backup/google/callback`, e.g. `https://linkvault.mitrich.dev/api/v1/backup/google/callback` (the origin of `NEXTAUTH_URL`). To rotate its secret: Add secret, put it in `.env`, recreate the app container, check a backup, then disable and delete the old secret.
 5. Add the client to `/opt/linkvault/.env` and recreate the app container:
 
    ```bash

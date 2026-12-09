@@ -1,4 +1,9 @@
 {$SITE_ADDRESS} {
+	# SITE_ADDRESS may also list old addresses; with CANONICAL_HOST set, they
+	# redirect there, so old links and bookmarks keep working.
+	@old expression `"{$CANONICAL_HOST}" != "" && {host} != "{$CANONICAL_HOST}"`
+	redir @old https://{$CANONICAL_HOST}{uri} permanent
+
 	encode zstd gzip
 	reverse_proxy linkvault:3000
 }
