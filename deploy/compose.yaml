@@ -62,6 +62,38 @@ services:
     depends_on:
       - linkvault
 
+  # Nightly backup of the database and the preserved files to a restic
+  # repository off the host (see DEPLOY.md). Enabled by adding `backup` to
+  # COMPOSE_PROFILES. Only the variables it needs are passed in, not .env.
+  backup:
+    build: ./backup
+    image: linkvault-backup:latest
+    profiles: [backup]
+    restart: unless-stopped
+    # A fixed hostname lets restic recognise its own lock left by a container
+    # that was replaced mid-run, and remove it on the next run.
+    hostname: linkvault-backup
+    environment:
+      - PGHOST=postgres
+      - PGUSER=postgres
+      - PGDATABASE=postgres
+      - PGPASSWORD=${POSTGRES_PASSWORD}
+      - RESTIC_REPOSITORY=${RESTIC_REPOSITORY:-}
+      - RESTIC_PASSWORD=${RESTIC_PASSWORD:-}
+      - RESTIC_SCHEDULE=${RESTIC_SCHEDULE:-30 3 * * *}
+      - RESTIC_KEEP_DAILY=${RESTIC_KEEP_DAILY:-7}
+      - RESTIC_KEEP_WEEKLY=${RESTIC_KEEP_WEEKLY:-4}
+      - RESTIC_KEEP_MONTHLY=${RESTIC_KEEP_MONTHLY:-12}
+    volumes:
+      - ../data:/data:ro
+      # SSH key, known_hosts and config for an sftp: repository
+      - ${RESTIC_SSH_DIR:-/etc/linkvault-backup/ssh}:/root/.ssh:ro
+      - backup_cache:/root/.cache/restic
+    depends_on:
+      postgres:
+        condition: service_healthy
+
 volumes:
   caddy_data:
   caddy_config:
+  backup_cache:

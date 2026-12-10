@@ -35,16 +35,23 @@ type Client struct {
 	// request: http(s) or socks5(h). The proxy itself resolves and connects,
 	// so only the URL checks apply then, as in the TS code.
 	Proxy *url.URL
+	// Dial opens the connections: to addresses that passed the checks, or
+	// to the proxy. nil means a plain net.Dialer; tests point it at local
+	// servers.
+	Dial func(ctx context.Context, network, address string) (net.Conn, error)
 
 	// proxyErr is an unparsable PROXY, which fails every request as it
 	// does in the TS code.
 	proxyErr error
-	// dial connects to an address that passed the checks; tests replace it.
-	dial func(ctx context.Context, network, address string) (net.Conn, error)
 
 	once sync.Once
 	http *http.Client
 }
+
+// ProxyURL is the upstream proxy requests go through (nil for none), or the
+// error of an unparsable PROXY, for code that connects on the client's
+// behalf.
+func (c *Client) ProxyURL() (*url.URL, error) { return c.Proxy, c.proxyErr }
 
 // Default is configured from the environment at startup.
 var Default = FromEnv(os.Getenv)
@@ -71,7 +78,7 @@ func FromEnv(getenv func(string) string) *Client {
 
 func (c *Client) client() *http.Client {
 	c.once.Do(func() {
-		dial := c.dial
+		dial := c.Dial
 		if dial == nil {
 			dial = (&net.Dialer{}).DialContext
 		}

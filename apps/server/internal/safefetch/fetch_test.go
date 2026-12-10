@@ -32,7 +32,7 @@ func newTestClient(t *testing.T, server *httptest.Server) *testClient {
 	tc := &testClient{resolver: resolveTo(publicIP)}
 	tc.Client = &Client{Resolver: tc.resolver}
 	_, serverPort, _ := net.SplitHostPort(server.Listener.Addr().String())
-	tc.dial = func(ctx context.Context, network, address string) (net.Conn, error) {
+	tc.Dial = func(ctx context.Context, network, address string) (net.Conn, error) {
 		tc.mu.Lock()
 		tc.dialed = append(tc.dialed, address)
 		tc.mu.Unlock()
@@ -178,7 +178,7 @@ func TestGetBlocksUnsafeRedirects(t *testing.T) {
 
 func TestGetChecksTheFirstURL(t *testing.T) {
 	c := &Client{Resolver: resolveTo(publicIP)}
-	c.dial = func(context.Context, string, string) (net.Conn, error) {
+	c.Dial = func(context.Context, string, string) (net.Conn, error) {
 		t.Error("dialed an unsafe URL")
 		return nil, errors.New("unexpected dial")
 	}

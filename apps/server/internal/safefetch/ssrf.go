@@ -214,6 +214,26 @@ func (c *Client) resolve(ctx context.Context, hostname string) ([]netip.Addr, er
 	return addrs, nil
 }
 
+// ResolveHost is resolveHostnameForServerSideFetch for code that connects
+// itself: the addresses of host (a hostname or an IP literal without
+// brackets), each one allowed, or an UnsafeURLError. Connect only to the
+// returned addresses, never to host again, so a second DNS answer can't
+// point somewhere else. With ALLOW_PRIVATE_NETWORK_ACCESS nothing is
+// checked.
+func (c *Client) ResolveHost(ctx context.Context, host string) ([]netip.Addr, error) {
+	if !c.AllowPrivateNetworkAccess {
+		return c.resolve(ctx, host)
+	}
+	if ip, err := netip.ParseAddr(host); err == nil {
+		return []netip.Addr{ip}, nil
+	}
+	addrs, err := c.resolver().LookupNetIP(ctx, "ip", host)
+	if err == nil && len(addrs) == 0 {
+		err = &UnsafeURLError{msgNoAddress}
+	}
+	return addrs, err
+}
+
 // CheckURL is assertUrlIsSafeForServerSideFetch: nil when rawURL is an
 // http(s) URL whose host is allowed and resolves only to allowed addresses
 // (always, for http(s), with ALLOW_PRIVATE_NETWORK_ACCESS). It uses Default.

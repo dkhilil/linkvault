@@ -2,7 +2,7 @@
 
 `deploy/compose.yaml` runs LinkVault and PostgreSQL on a single Linux host and publishes the site in one of two ways, chosen by `COMPOSE_PROFILES` in `.env`: `caddy` serves it on ports 80 and 443 with a Let's Encrypt certificate it gets on its own; `tunnel` serves it through a Cloudflare Tunnel, with no open ports. Full-text search runs in PostgreSQL. The image is built on the server from this checkout.
 
-Current instance: https://linkvault.mitrich.dev, served through the Cloudflare Tunnel `linkvault` (DNS for `mitrich.dev` is on Cloudflare). The host is an OpenStack VM `linkvault` (flavor `gp-4-2-96`: 2 vCPU, 4 GB RAM, 96 GB disk; Ubuntu 24.04; security group `linkvault` with only TCP 22 open). SSH alias `linkvault` (user `ubuntu`). The app lives in `/opt/linkvault`.
+Current instance: https://linkvault.mitrich.dev, served through the Cloudflare Tunnel `linkvault` (DNS for `mitrich.dev` is on Cloudflare). The host is an OpenStack VM `linkvault` (flavor `gp-4-2-96`: 2 vCPU, 4 GB RAM, 96 GB disk; Ubuntu 24.04; security group `linkvault` with only TCP 22 open). SSH alias `linkvault` (user `ubuntu`). The app lives in `/opt/linkvault`. It is backed up every night at 03:30 UTC to the Oracle Cloud VM 203.0.113.10 (see Server backup).
 
 ## Requirements
 
@@ -117,11 +117,67 @@ ssh linkvault 'cd /opt/linkvault && docker compose --env-file .env -f deploy/com
 
 `--export <file name>` picks an older backup file instead of the newest. The restore brings back collections (with their nesting, icons and public sharing), links with their tags, pins and preserved files, and the avatar; links get new ids. Collection members, highlights, RSS subscriptions and settings are not restored. It refuses an account that already has links or collections, so nothing is ever doubled: if a restore stops partway (it reports how far it got), delete what it added and run it again.
 
+## Server backup (optional)
+
+The `backup` service backs up the whole instance every night: a `pg_dump` of the database (every user, setting and session) and the `data/` folder (preserved files and avatars). It stores both as one snapshot in a [restic](https://restic.net/) repository, so the data is encrypted with `RESTIC_PASSWORD` before it leaves the server, and only new and changed data is uploaded. After each run it applies the retention (by default 7 daily, 4 weekly and 12 monthly snapshots), prunes and checks the repository. With S3 storage the preserved files are in the bucket, not in `data/`, and need the bucket's own backup.
+
+Without `RESTIC_PASSWORD` nothing in the repository can be read: keep a copy away from the server (a password manager).
+
+This instance keeps its repository on a second server at another provider (an Oracle Cloud VM), over sftp, as a user that can do nothing but sftp:
+
+1. On the backup host, create the user, with the server's public key allowed for sftp only:
+
+   ```bash
+   sudo useradd -m -s /bin/bash linkvault-backup && sudo passwd -l linkvault-backup
+   sudo install -d -m 700 -o linkvault-backup -g linkvault-backup /home/linkvault-backup/.ssh /home/linkvault-backup/restic
+   echo 'restrict,command="/usr/lib/openssh/sftp-server" <contents of id_ed25519.pub>' | sudo tee /home/linkvault-backup/.ssh/authorized_keys
+   sudo chown linkvault-backup: /home/linkvault-backup/.ssh/authorized_keys && sudo chmod 600 /home/linkvault-backup/.ssh/authorized_keys
+   ```
+
+2. On the LinkVault server, the key, the backup host's host key and an ssh config go in `/etc/linkvault-backup/ssh` (root only; mounted into the container as `/root/.ssh`, change with `RESTIC_SSH_DIR`):
+
+   ```bash
+   sudo install -d -m 700 /etc/linkvault-backup /etc/linkvault-backup/ssh
+   sudo ssh-keygen -t ed25519 -N "" -C linkvault-backup -f /etc/linkvault-backup/ssh/id_ed25519
+   echo "<backup host IP> $(ssh <backup host> cat /etc/ssh/ssh_host_ed25519_key.pub | cut -d' ' -f1,2)" | sudo tee /etc/linkvault-backup/ssh/known_hosts
+   printf 'Host *\n    BatchMode yes\n    UpdateHostKeys no\n    ServerAliveInterval 60\n' | sudo tee /etc/linkvault-backup/ssh/config
+   sudo chmod 600 /etc/linkvault-backup/ssh/*
+   ```
+
+3. In `.env`, add `backup` to `COMPOSE_PROFILES` (here `COMPOSE_PROFILES=tunnel,backup`) and:
+
+   ```bash
+   RESTIC_REPOSITORY=sftp:linkvault-backup@<backup host IP>:/home/linkvault-backup/restic
+   RESTIC_PASSWORD=<openssl rand -hex 32>
+   # optional: RESTIC_SCHEDULE (cron, UTC, default "30 3 * * *"), RESTIC_KEEP_DAILY (7), RESTIC_KEEP_WEEKLY (4), RESTIC_KEEP_MONTHLY (12)
+   ```
+
+   Any other restic repository works the same way (S3, Backblaze B2, a REST server; set its credentials the way restic documents).
+
+4. `docker compose --env-file .env -f deploy/compose.yaml up -d --build backup`. The first run creates the repository. To run one now and see the snapshots:
+
+   ```bash
+   ssh linkvault 'cd /opt/linkvault && docker compose --env-file .env -f deploy/compose.yaml exec -T backup backup.sh'
+   ssh linkvault 'cd /opt/linkvault && docker compose --env-file .env -f deploy/compose.yaml exec -T backup restic snapshots'
+   ```
+
+   Each run's output is in `docker compose ... logs backup`.
+
+To restore onto a fresh server: copy the checkout and create `.env` as in First deploy, then get the snapshot with the restic password. From the backup host itself: `sudo apt install restic && sudo restic -r /home/linkvault-backup/restic restore latest --target /tmp/restore`; from a server with the backup container: `restic restore latest --target /tmp/restore`. The snapshot holds `tmp/dump/linkvault.sql` and `data/`. Copy `data/` into the checkout's `data/`, then load the dump into a database the app hasn't started on yet (the app would create empty tables first) and start everything:
+
+```bash
+docker compose --env-file .env -f deploy/compose.yaml up -d postgres
+docker compose --env-file .env -f deploy/compose.yaml exec -T postgres psql -U postgres -v ON_ERROR_STOP=1 < linkvault.sql
+docker compose --env-file .env -f deploy/compose.yaml up -d --build
+```
+
+The app's migrations run at start, so a dump from an older version is brought up to date.
+
 ## Operations
 
 - Logs: `docker compose --env-file .env -f deploy/compose.yaml logs -f linkvault`
 - Data lives next to the checkout on the server: `data/` (preserved files) and `pgdata/` (PostgreSQL, including the search index). With Caddy, its certificates are in the `linkvault_caddy_data` volume.
-- Database backup: `docker compose --env-file .env -f deploy/compose.yaml exec -T postgres pg_dump -U postgres postgres | gzip > linkvault-$(date +%F).sql.gz`
+- One-off database dump: `docker compose --env-file .env -f deploy/compose.yaml exec -T postgres pg_dump -U postgres postgres | gzip > linkvault-$(date +%F).sql.gz`. Nightly backups: see Server backup above.
 - Every container restarts on failure and after a reboot (`restart: unless-stopped`).
 
 ## Teardown

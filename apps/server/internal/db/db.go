@@ -15,7 +15,7 @@ var prismaParams = []string{"schema", "connection_limit", "pool_timeout", "pgbou
 
 // Open connects to the database of a Prisma-style DATABASE_URL.
 func Open(ctx context.Context, databaseURL string) (*pgxpool.Pool, error) {
-	connString, err := pgxConnString(databaseURL)
+	connString, err := ConnString(databaseURL)
 	if err != nil {
 		return nil, err
 	}
@@ -31,9 +31,10 @@ func Open(ctx context.Context, databaseURL string) (*pgxpool.Pool, error) {
 	return pool, nil
 }
 
-// pgxConnString drops the Prisma-only parameters and turns Prisma's schema
-// parameter into a search_path.
-func pgxConnString(databaseURL string) (string, error) {
+// ConnString turns a Prisma-style DATABASE_URL into a pgx connection string:
+// it drops the Prisma-only parameters and turns Prisma's schema parameter
+// into a search_path.
+func ConnString(databaseURL string) (string, error) {
 	u, err := url.Parse(databaseURL)
 	if err != nil {
 		return "", fmt.Errorf("DATABASE_URL: %w", err)
