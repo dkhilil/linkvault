@@ -1,4 +1,6 @@
-# Single-server production stack: LinkVault behind Caddy with automatic HTTPS.
+# Single-server production stack: LinkVault and PostgreSQL, published either by
+# Caddy with automatic HTTPS (COMPOSE_PROFILES=caddy) or through a Cloudflare
+# Tunnel (COMPOSE_PROFILES=tunnel), set in .env.
 # Run from the repository root: docker compose --env-file .env -f deploy/compose.yaml up -d --build
 # Settings come from the repository's .env (see DEPLOY.md). --env-file is needed
 # because Compose otherwise reads .env from deploy/ for ${...} substitution.
@@ -30,8 +32,10 @@ services:
       postgres:
         condition: service_healthy
 
+  # Publishes the site on ports 80 and 443 of the host.
   caddy:
     image: caddy:2-alpine
+    profiles: [caddy]
     restart: unless-stopped
     env_file: ../.env
     ports:
@@ -45,10 +49,9 @@ services:
     depends_on:
       - linkvault
 
-  # Optional: serve the site through a Cloudflare Tunnel (outbound only, so the
-  # host needs no inbound path from Cloudflare). Enabled by COMPOSE_PROFILES=tunnel
-  # and CLOUDFLARE_TUNNEL_TOKEN in .env; the tunnel's public hostname points at
-  # http://linkvault:3000 (see DEPLOY.md).
+  # Publishes the site through a Cloudflare Tunnel: outbound only, so the host
+  # needs no open ports. Needs CLOUDFLARE_TUNNEL_TOKEN in .env; the tunnel's
+  # public hostname points at http://linkvault:3000 (see DEPLOY.md).
   cloudflared:
     image: cloudflare/cloudflared:2026.12.0
     profiles: [tunnel]

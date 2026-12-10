@@ -1,15 +1,14 @@
 # Deploying LinkVault on one server
 
-`deploy/compose.yaml` runs LinkVault, PostgreSQL and Caddy on a single Linux host, optionally behind a Cloudflare Tunnel. Full-text search runs in PostgreSQL. Caddy gets a Let's Encrypt certificate for the site address on its own. The image is built on the server from this checkout.
+`deploy/compose.yaml` runs LinkVault and PostgreSQL on a single Linux host and publishes the site in one of two ways, chosen by `COMPOSE_PROFILES` in `.env`: `caddy` serves it on ports 80 and 443 with a Let's Encrypt certificate it gets on its own; `tunnel` serves it through a Cloudflare Tunnel, with no open ports. Full-text search runs in PostgreSQL. The image is built on the server from this checkout.
 
-Current instance: https://linkvault.mitrich.dev, served through the Cloudflare Tunnel `linkvault` (DNS for `mitrich.dev` is on Cloudflare). The host is an OpenStack VM `linkvault` (flavor `gp-4-2-96`: 2 vCPU, 4 GB RAM, 96 GB disk; Ubuntu 24.04; security group `linkvault` with TCP 22/80/443 and UDP 443). Its old address https://159-148-104-114.sslip.io, still served by Caddy, redirects to the new one. SSH alias `linkvault` (user `ubuntu`). The app lives in `/opt/linkvault`.
+Current instance: https://linkvault.mitrich.dev, served through the Cloudflare Tunnel `linkvault` (DNS for `mitrich.dev` is on Cloudflare). The host is an OpenStack VM `linkvault` (flavor `gp-4-2-96`: 2 vCPU, 4 GB RAM, 96 GB disk; Ubuntu 24.04; security group `linkvault` with only TCP 22 open). SSH alias `linkvault` (user `ubuntu`). The app lives in `/opt/linkvault`.
 
 ## Requirements
 
 - Docker with the Compose plugin and rsync on the server (`apt install docker.io docker-compose-v2 rsync`).
 - 4 GB RAM plus 2 GB swap is enough to build the image and run it; preserving a page briefly takes 2 to 3 GB.
-- A DNS name pointing at the server. Without one, `<ip-with-dashes>.sslip.io` resolves to the IP.
-- Ports 80 and 443 open.
+- With Caddy: a DNS name pointing at the server (without one, `<ip-with-dashes>.sslip.io` resolves to the IP) and ports 80 and 443 open. With a tunnel: a domain on Cloudflare, and no open ports.
 
 ## First deploy
 
@@ -25,8 +24,9 @@ Current instance: https://linkvault.mitrich.dev, served through the Cloudflare T
 2. Create `/opt/linkvault/.env` (mode 600) on the server:
 
    ```bash
-   SITE_ADDRESS=159-148-104-114.sslip.io
-   NEXTAUTH_URL=https://159-148-104-114.sslip.io/api/v1/auth
+   COMPOSE_PROFILES=caddy
+   SITE_ADDRESS=linkvault.example.com
+   NEXTAUTH_URL=https://linkvault.example.com/api/v1/auth
    NEXTAUTH_SECRET=<openssl rand -hex 32>
    POSTGRES_PASSWORD=<openssl rand -hex 24>
    NEXT_PUBLIC_ADMIN=1
@@ -50,14 +50,15 @@ Current instance: https://linkvault.mitrich.dev, served through the Cloudflare T
 
    The administrator can still add users under Admin.
 
-### Cloudflare Tunnel and moving to another address
+### Publishing through a Cloudflare Tunnel
 
-Cloudflare's proxy can't reach this VM: something upstream drops connections from Cloudflare's addresses (522, nothing arrives at the VM), while the rest of the Internet gets through. So the site is published through a Cloudflare Tunnel instead: `cloudflared` connects out to Cloudflare and needs no inbound path.
+This instance uses a tunnel because Cloudflare's proxy can't reach the VM: something upstream drops connections from Cloudflare's addresses (522, nothing arrives at the VM), while the rest of the Internet gets through. `cloudflared` connects out to Cloudflare instead.
 
 1. In the Cloudflare dashboard, Tunnels > Create Tunnel (type cloudflared), then add a route of type Published application: hostname `linkvault.mitrich.dev`, service `http://linkvault:3000`. Cloudflare creates the proxied CNAME itself; delete any A record with that name first.
-2. In `.env`: `COMPOSE_PROFILES=tunnel` and `CLOUDFLARE_TUNNEL_TOKEN=<the tunnel's token>`, then `docker compose --env-file .env -f deploy/compose.yaml up -d`.
-3. Point the app and Caddy at the new address: `NEXTAUTH_URL=https://linkvault.mitrich.dev/api/v1/auth`, `CANONICAL_HOST=linkvault.mitrich.dev`. Keep the old address in `SITE_ADDRESS` (here `159-148-104-114.sslip.io`): Caddy keeps its certificate and answers every request on it with a permanent redirect to `CANONICAL_HOST`, path and query kept. Without the tunnel, put the new name first in `SITE_ADDRESS` (`linkvault.mitrich.dev, 159-148-104-114.sslip.io`) and point an A record at the VM.
-4. Recreate the containers. Everyone signs in once more (cookies belong to the old address); the mobile app and the extension need the new server address. Add the new callback URI to the Google OAuth client (below); existing Drive connections keep working.
+2. In `.env`: `COMPOSE_PROFILES=tunnel`, `CLOUDFLARE_TUNNEL_TOKEN=<the tunnel's token>` and `NEXTAUTH_URL=https://linkvault.mitrich.dev/api/v1/auth`; `SITE_ADDRESS` isn't used. Then `docker compose --env-file .env -f deploy/compose.yaml up -d`.
+3. Coming from Caddy, remove its container and certificates (`docker compose --env-file .env -f deploy/compose.yaml --profile caddy rm -sf caddy && docker volume rm linkvault_caddy_data linkvault_caddy_config`) and close ports 80 and 443 in the security group.
+
+Moving to another address means everyone signs in once more (cookies belong to the old address), the mobile app and the extension need the new server address, and the Google OAuth client needs the new callback URI (below); existing Drive connections keep working. With Caddy, an old address can stay in `SITE_ADDRESS` after the new one, with `CANONICAL_HOST` set to the new host: Caddy then redirects it there permanently, path and query kept.
 
 ## Redeploy
 
@@ -66,6 +67,10 @@ Run the rsync from step 1, then:
 ```bash
 ssh linkvault 'cd /opt/linkvault && docker compose --env-file .env -f deploy/compose.yaml up -d --build && docker image prune -f'
 ```
+
+### Upgrading from a version where Caddy always ran
+
+Caddy now starts only with `COMPOSE_PROFILES=caddy`. Add that line to `.env` before redeploying, or the site stops being published.
 
 ### Upgrading from a version with Meilisearch
 
@@ -115,7 +120,7 @@ ssh linkvault 'cd /opt/linkvault && docker compose --env-file .env -f deploy/com
 ## Operations
 
 - Logs: `docker compose --env-file .env -f deploy/compose.yaml logs -f linkvault`
-- Data lives next to the checkout on the server: `data/` (preserved files) and `pgdata/` (PostgreSQL, including the search index). Caddy's certificates are in the `linkvault_caddy_data` volume.
+- Data lives next to the checkout on the server: `data/` (preserved files) and `pgdata/` (PostgreSQL, including the search index). With Caddy, its certificates are in the `linkvault_caddy_data` volume.
 - Database backup: `docker compose --env-file .env -f deploy/compose.yaml exec -T postgres pg_dump -U postgres postgres | gzip > linkvault-$(date +%F).sql.gz`
 - Every container restarts on failure and after a reboot (`restart: unless-stopped`).
 

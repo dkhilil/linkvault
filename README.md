@@ -37,7 +37,7 @@ cp .env.sample .env
 docker compose up -d
 ```
 
-The app listens on port 3000. Put it behind a reverse proxy with HTTPS before exposing it. [DEPLOY.md](./DEPLOY.md) describes a single-server setup with Caddy and automatic HTTPS.
+The app listens on port 3000. Put it behind a reverse proxy with HTTPS before exposing it. [DEPLOY.md](./DEPLOY.md) describes a single-server setup published by Caddy with automatic HTTPS or through a Cloudflare Tunnel.
 
 Full-text search runs in PostgreSQL. Upgrading from a version that used Meilisearch: remove the `meilisearch` service, then `docker compose up -d --remove-orphans`. After the first start the worker indexes every link again in the background, so search finds older links only once it's done (Admin, Background jobs shows the progress). The `meili_data` folder and the `MEILI_*` settings can be deleted.
 
