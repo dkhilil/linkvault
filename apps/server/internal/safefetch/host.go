@@ -15,8 +15,7 @@ var errInvalidHost = errors.New("invalid host")
 
 // parseURL stands in for `new URL(value)`: Go's parser, with http(s) URLs
 // read the WHATWG way (see specialAuthority) and their host normalised so
-// that e.g. http://0x7f.1/ is checked (and fetched) as http://127.0.0.1/, as
-// in the TS code.
+// that e.g. http://0x7f.1/ is checked (and fetched) as http://127.0.0.1/.
 func parseURL(rawURL string) (*url.URL, error) {
 	rawURL = cleanURLInput(rawURL)
 	if scheme, rest, ok := splitScheme(rawURL); ok && isHTTP(scheme) {
@@ -51,9 +50,10 @@ func parseURL(rawURL string) (*url.URL, error) {
 	return u, nil
 }
 
-// resolveReference stands in for `new URL(ref, base)` with an http(s) base,
-// for redirect locations.
-func resolveReference(base *url.URL, ref string) (*url.URL, error) {
+// ResolveReference stands in for `new URL(ref, base)` with an http(s) base,
+// for redirect locations and the resources of preserved pages; ErrInvalidURL
+// where that throws (or Go's parser is stricter).
+func ResolveReference(base *url.URL, ref string) (*url.URL, error) {
 	ref = cleanURLInput(ref)
 	if scheme, rest, ok := splitScheme(ref); ok {
 		if scheme != base.Scheme {

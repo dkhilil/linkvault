@@ -24,9 +24,9 @@ func Size(f io.ReadCloser) (size int64, ok bool) {
 	return 0, false
 }
 
-// NotFoundStatus is the status readFile (packages/filesystem) gave a
-// missing file, which the routes serving files passed on: 404 from the
-// local folder, 400 from S3.
+// NotFoundStatus is the status the routes serving files answer a missing
+// file with, kept from earlier versions: 404 from the local folder, 400
+// from S3.
 func NotFoundStatus(s Storage) int {
 	if _, ok := s.(*S3); ok {
 		return 400

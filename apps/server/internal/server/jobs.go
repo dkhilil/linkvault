@@ -1,0 +1,84 @@
+package server
+
+import (
+	"context"
+	"os"
+	"sync"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/hankeybannister/linkvault/apps/server/internal/api"
+	"github.com/hankeybannister/linkvault/apps/server/internal/archives"
+	"github.com/hankeybannister/linkvault/apps/server/internal/browser"
+	"github.com/hankeybannister/linkvault/apps/server/internal/config"
+	"github.com/hankeybannister/linkvault/apps/server/internal/preserve"
+	"github.com/hankeybannister/linkvault/apps/server/internal/preview"
+	"github.com/hankeybannister/linkvault/apps/server/internal/rss"
+	"github.com/hankeybannister/linkvault/apps/server/internal/safefetch"
+	"github.com/hankeybannister/linkvault/apps/server/internal/searchindex"
+	"github.com/hankeybannister/linkvault/apps/server/internal/ssrfproxy"
+	"github.com/hankeybannister/linkvault/apps/server/internal/storage"
+)
+
+// StartJobs starts the background work: preserving new links, keeping the
+// search index current and polling RSS feeds. stop cancels them, waits
+// for them to finish and closes the browser.
+func StartJobs(cfg *config.Config, pool *pgxpool.Pool) (stop func(), err error) {
+	files, err := storage.New(cfg.Storage)
+	if err != nil {
+		return nil, err
+	}
+	now := time.Now
+	proxy := ssrfproxy.New(safefetch.Default)
+	pages := browser.New(browser.LoadSettings(os.Getenv), proxy)
+
+	preserver := &preserve.Worker{
+		Pool:    pool,
+		Storage: files,
+		Previews: preview.Generator{
+			DB: pool, Storage: files, MaxMB: archives.LoadSettings(os.Getenv).PreviewMaxMB, Now: now,
+		},
+		Fetch:    safefetch.Default,
+		Browser:  browserPages{pages},
+		ProxyURL: proxy.URL,
+		Settings: preserve.LoadSettings(os.Getenv),
+		Now:      now,
+	}
+	feeds := &rss.Handler{
+		Deps:     &api.Deps{Pool: pool, Config: cfg, Storage: files, Now: now},
+		Fetch:    safefetch.Default,
+		Settings: rss.LoadSettings(os.Getenv),
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	var wg sync.WaitGroup
+	wg.Go(func() { preserver.Run(ctx) })
+	wg.Go(func() { searchindex.Run(ctx, pool, searchindex.LoadSettings(os.Getenv)) })
+	wg.Go(func() { feeds.Run(ctx) })
+
+	return func() {
+		cancel()
+		wg.Wait()
+		pages.Close()
+		proxy.Close()
+	}, nil
+}
+
+// browserPages hands preserve the browser's pages. The two packages don't
+// import each other, so their PDF options are separate, identical types.
+type browserPages struct{ m *browser.Manager }
+
+func (b browserPages) NewPage(ctx context.Context) (preserve.Page, error) {
+	p, err := b.m.NewPage(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return page{p}, nil
+}
+
+type page struct{ *browser.Page }
+
+func (p page) PDF(ctx context.Context, o preserve.PDFOptions) ([]byte, error) {
+	return p.Page.PDF(ctx, browser.PDFOptions(o))
+}

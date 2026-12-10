@@ -18,9 +18,8 @@ import (
 	"github.com/hankeybannister/linkvault/apps/server/internal/config"
 )
 
-// S3 keeps files in an S3-compatible bucket, talking to it the way
-// packages/filesystem's AWS SDK client does: Content-MD5 on uploads and
-// multi-object deletes, and none of the newer x-amz-checksum headers, which
+// S3 keeps files in an S3-compatible bucket, sending Content-MD5 on uploads
+// and multi-object deletes and none of the newer x-amz-checksum headers, which
 // some S3-compatible services reject. minio-go only adds those when the
 // client enables TrailingHeaders or a request asks for a checksum, and this
 // backend does neither.
@@ -130,9 +129,9 @@ func (s *S3) Move(ctx context.Context, from, to string) error {
 }
 
 // RemoveFolder deletes every key under key + "/", 1000 per request. The
-// TypeScript version listed with the bare key as prefix, so removing
-// archives/1 also removed archives/10, archives/11/...; the slash keeps it to
-// the folder, like the local backend.
+// trailing slash keeps it to the folder, like the local backend: with the
+// bare key as prefix, removing archives/1 would also remove archives/10,
+// archives/11/...
 func (s *S3) RemoveFolder(ctx context.Context, key string) error {
 	prefix := strings.TrimSuffix(key, "/") + "/"
 	var listErr error

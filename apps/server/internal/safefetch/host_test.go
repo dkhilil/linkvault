@@ -77,7 +77,7 @@ func TestParseHostInvalid(t *testing.T) {
 	}
 }
 
-// href is the WHATWG serialisation of what parseURL and resolveReference
+// href is the WHATWG serialisation of what parseURL and ResolveReference
 // return (Go leaves an empty http path empty).
 func href(u *url.URL) string {
 	if !isHTTP(u.Scheme) {
@@ -154,9 +154,9 @@ func TestResolveReference(t *testing.T) {
 		"javascript:alert(1)": "javascript:alert(1)",
 		`d\e?x\y`:             `http://a.test/b/d/e?x\y`,
 	} {
-		u, err := resolveReference(base, ref)
+		u, err := ResolveReference(base, ref)
 		if err != nil || href(u) != want {
-			t.Errorf("resolveReference(%q) = %v, %v; want %q", ref, u, err, want)
+			t.Errorf("ResolveReference(%q) = %v, %v; want %q", ref, u, err, want)
 		}
 	}
 }

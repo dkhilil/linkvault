@@ -319,8 +319,8 @@ func TestDelete(t *testing.T) {
 	}
 }
 
-// The cases of packages/lib/rssHandler.integration.test.ts, plus the ones
-// the subscription route never meets (an existing lastBuildDate, limits).
+// importItems on its own, including the cases the subscription route never
+// meets (an existing lastBuildDate, limits).
 func TestImportItems(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()

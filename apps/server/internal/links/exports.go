@@ -16,8 +16,8 @@ func DefaultCollection(ctx context.Context, d *api.Deps, userID int) (*models.Co
 	return (&Handler{Deps: d}).setCollection(ctx, userID, 0, "")
 }
 
-// NextCollectionOrder is nextCollectionOrder of packages/lib/linkOrder.ts:
-// the order that puts a new link at the top of its collection.
+// NextCollectionOrder is the order that puts a new link at the top of its
+// collection.
 func NextCollectionOrder(ctx context.Context, q api.Querier, collectionID int) (float64, error) {
 	return nextCollectionOrder(ctx, q, collectionID)
 }

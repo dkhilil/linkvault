@@ -27,7 +27,7 @@ const suites = {
     files: (path) => isVitestTest(path) && !path.includes(".integration.test."),
     areas: {
       UI: ["apps/ui/"],
-      "Worker and packages": ["apps/worker/", "packages/"],
+      Packages: ["packages/"],
     },
   },
   integration: {

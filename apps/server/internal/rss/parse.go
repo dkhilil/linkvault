@@ -11,9 +11,10 @@ import (
 	"github.com/hankeybannister/linkvault/apps/server/internal/js"
 )
 
-// The feeds are read the way the worker's rss-parser (3.13, on xml2js) reads
-// them, keeping what rssHandler uses: the feed's lastBuildDate and each
-// item's title, link and pubDate, in RSS 2.0, 0.9x, 1.0 (RDF) and Atom.
+// The feeds are read the way rss-parser (3.13, on xml2js) reads them, so
+// they import as they did before, keeping what importItems uses: the feed's
+// lastBuildDate and each item's title, link and pubDate, in RSS 2.0, 0.9x,
+// 1.0 (RDF) and Atom.
 // encoding/xml stands in for xml2js's sax parser; a vetted feed library
 // (gofeed) would read more feeds, and differently: it fills pubDate from
 // dc:date, trims text, and guesses at broken dates.
@@ -21,7 +22,7 @@ import (
 // errNotFeed is rss-parser's answer to XML that isn't a feed.
 var errNotFeed = errors.New("Feed not recognized as RSS 1 or 2.")
 
-// feed is what rssHandler reads of rss-parser's output.
+// feed is what importItems reads of a parsed feed.
 type feed struct {
 	lastBuildDate value
 	items         []item

@@ -19,7 +19,8 @@ import (
 	"github.com/hankeybannister/linkvault/apps/server/internal/validate"
 )
 
-// collectionOrderStep is COLLECTION_ORDER_STEP of packages/lib/linkOrder.ts.
+// collectionOrderStep is the gap between the collectionOrder of neighbouring
+// links, leaving room to place links between them.
 const collectionOrderStep = 65536
 
 // create is postLink: the link goes into the collection named by id or

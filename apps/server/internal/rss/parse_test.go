@@ -16,7 +16,7 @@ var (
 )
 
 // The expectations are what rss-parser 3.13 (on Node 22, TZ=America/New_York)
-// made of the same documents, as rssHandler reads them: the type and text of
+// made of the same documents, as importItems reads them: the type and text of
 // lastBuildDate, title and link, and new Date(pubDate).
 func TestParseFeed(t *testing.T) {
 	loc, err := time.LoadLocation("America/New_York")

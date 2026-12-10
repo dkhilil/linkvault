@@ -1,7 +1,7 @@
 // Package safefetch fetches user-supplied URLs from the server without letting
-// them reach internal services (SSRF). It is the Go port of packages/lib/ssrf.ts,
-// packages/lib/safeFetch.ts and apps/web/lib/shared/fetchTitleAndHeaders.ts,
-// which the worker still uses; keep the rules in sync.
+// them reach internal services (SSRF). URLs are parsed and hosts judged as
+// JavaScript's `new URL()` and Node would, so the rules and error messages
+// match what earlier versions enforced.
 package safefetch
 
 import (
@@ -14,8 +14,8 @@ import (
 	"unicode"
 )
 
-// UnsafeURLError is the TS UnsafeUrlError: the URL may not be fetched from the
-// server. Its messages are the TS ones, word for word.
+// UnsafeURLError means the URL may not be fetched from the server. Its
+// messages are kept word for word from earlier versions.
 type UnsafeURLError struct{ Message string }
 
 func (e *UnsafeURLError) Error() string { return e.Message }
@@ -30,7 +30,7 @@ const (
 )
 
 // ErrInvalidURL is `new URL()` throwing: the input is not an absolute URL. It
-// is not an UnsafeURLError, as in the TS code.
+// is not an UnsafeURLError.
 var ErrInvalidURL = errors.New("Invalid URL")
 
 // Resolver is the DNS lookup; *net.Resolver implements it.
@@ -82,7 +82,7 @@ func mustPrefixes(cidrs ...string) []netip.Prefix {
 	return prefixes
 }
 
-// normalizeHostname is the TS trim().toLowerCase() minus trailing dots; JS
+// normalizeHostname is JS's trim().toLowerCase() minus trailing dots; JS
 // trim() also removes the BOM.
 func normalizeHostname(hostname string) string {
 	hostname = strings.TrimFunc(hostname, func(r rune) bool { return unicode.IsSpace(r) || r == '\uFEFF' })
@@ -153,8 +153,8 @@ func embeddedIPv4(b [16]byte) (netip.Addr, bool) {
 	at := func(i int) netip.Addr { return netip.AddrFrom4([4]byte(b[i : i+4])) }
 	switch {
 	// IPv4-compatible ::a.b.c.d. Node prints these dotted (::127.0.0.1), and
-	// the TS code judges a dotted tail as IPv4; ::0.0.0.x is printed as hex
-	// (::1, ::2) and stays an IPv6 address there.
+	// a dotted tail is judged as IPv4; ::0.0.0.x is printed as hex (::1,
+	// ::2) and stays an IPv6 address.
 	case zero(0, 12) && (b[12] != 0 || b[13] != 0):
 		return at(12), true
 	// 64:ff9b::/96 (NAT64 well-known prefix, RFC 6052)
@@ -239,8 +239,8 @@ func (c *Client) ResolveHost(ctx context.Context, host string) ([]netip.Addr, er
 // (always, for http(s), with ALLOW_PRIVATE_NETWORK_ACCESS). It uses Default.
 func CheckURL(ctx context.Context, rawURL string) error { return Default.CheckURL(ctx, rawURL) }
 
-// IsURLSafe is isUrlSafeForServerSideFetch with Default. Unlike the TS
-// function, an unparsable URL gives false instead of throwing.
+// IsURLSafe reports whether CheckURL with Default passes; an unparsable URL
+// gives false.
 func IsURLSafe(ctx context.Context, rawURL string) bool { return Default.IsURLSafe(ctx, rawURL) }
 
 // CheckURL is the package CheckURL with this client's resolver and settings.
@@ -254,8 +254,8 @@ func (c *Client) IsURLSafe(ctx context.Context, rawURL string) bool {
 	return c.CheckURL(ctx, rawURL) == nil
 }
 
-// checkURL returns the URL as fetched: its host in WHATWG form, as in the TS
-// code where `new URL()` already normalised it.
+// checkURL returns the URL as fetched: its host in WHATWG form, as
+// `new URL()` normalises it.
 func (c *Client) checkURL(ctx context.Context, rawURL string) (*url.URL, error) {
 	u, err := parseURL(rawURL)
 	if err != nil {
@@ -267,9 +267,9 @@ func (c *Client) checkURL(ctx context.Context, rawURL string) (*url.URL, error) 
 	if c.AllowPrivateNetworkAccess {
 		return u, nil
 	}
-	// The JS url.hostname of an IPv6 literal keeps its brackets, so the TS
-	// code rejects every IPv6 literal URL as a single-label hostname; this
-	// keeps that.
+	// The host is judged as the JS url.hostname, which keeps an IPv6
+	// literal's brackets, so every IPv6 literal URL is rejected as a
+	// single-label hostname.
 	if _, err := c.resolve(ctx, jsHostname(u)); err != nil {
 		return nil, err
 	}

@@ -13,14 +13,13 @@ import (
 	"github.com/hankeybannister/linkvault/apps/server/internal/searchindex"
 )
 
-// collectionOrderStep is COLLECTION_ORDER_STEP of packages/lib/linkOrder.ts.
+// collectionOrderStep is the gap between the collectionOrder of neighbouring
+// links, leaving room to place links between them.
 const collectionOrderStep = 65536
 
-// importItems is rssHandler of packages/lib/rssHandler.ts, which the worker
-// still runs on every poll: the feed's items published after the
-// subscription's lastBuildDate become links in its collection. Unlike the
-// TS code, the new links are indexed for search at once, as every link the
-// Go server creates.
+// importItems runs on subscribing and on every poll (Run): the feed's items
+// published after the subscription's lastBuildDate become links in its
+// collection, indexed for search at once.
 func (h *Handler) importItems(ctx context.Context, sub *subscription, f *feed) error {
 	// Access was checked when subscribing; the subscriber may have lost it.
 	var canAddLinks bool
@@ -98,7 +97,7 @@ func (h *Handler) importItems(ctx context.Context, sub *subscription, f *feed) e
 		accepted = append(accepted, newLink{position: i, name: it.title.text, url: it.link.text})
 	}
 
-	// The links stay when the subscription can't be updated, as in the TS code.
+	// The links stay when the subscription can't be updated.
 	failure := refused
 	if failure == nil && !lastPublished.valid {
 		failure = fmt.Errorf("invalid lastBuildDate in %s", sub.URL)

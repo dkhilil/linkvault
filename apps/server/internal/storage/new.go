@@ -5,7 +5,7 @@ import (
 )
 
 // New returns the storage cfg describes: the S3 bucket when SPACES_* are
-// set, else the local folder, the choice packages/filesystem makes.
+// set, else the local folder.
 func New(cfg config.StorageConfig) (Storage, error) {
 	if cfg.S3 == nil {
 		return Local{Root: cfg.Dir}, nil

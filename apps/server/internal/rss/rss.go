@@ -52,7 +52,7 @@ func numberOr(s string, fallback float64) float64 {
 }
 
 const (
-	// feedTimeout bounds reading a feed, as the worker's polling does.
+	// feedTimeout bounds reading a feed.
 	feedTimeout = 30 * time.Second
 	// maxFeedBytes bounds the feed held in memory.
 	maxFeedBytes = 20 << 20
@@ -181,8 +181,8 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// An existing collection is checked first, as in the TS code; a new one
-	// is only made once the feed has been read.
+	// An existing collection is checked first; a new one is only made once
+	// the feed has been read.
 	var collection *models.Collection
 	if collectionID != 0 {
 		c, err := links.SetCollection(ctx, h.Deps, user.ID, collectionID, newCollectionName)

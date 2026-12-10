@@ -1,7 +1,6 @@
 // Package config reads the server's settings from the environment. The
 // variable names are the ones the Next.js app used before (NEXTAUTH_*,
-// NEXT_PUBLIC_*), so existing .env files keep working; the worker reads the
-// same file.
+// NEXT_PUBLIC_*), so existing .env files keep working.
 package config
 
 import (
@@ -32,7 +31,7 @@ type Config struct {
 	// Number(PAGINATION_TAKE_COUNT) || 50.
 	PaginationTake int
 
-	// Storage is where preserved files are kept (packages/filesystem).
+	// Storage is where preserved files are kept.
 	Storage StorageConfig
 
 	// Email is enabled when both are set (EMAIL_SERVER is a nodemailer-style smtp(s):// URL).

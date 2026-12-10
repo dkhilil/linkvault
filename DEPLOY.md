@@ -7,7 +7,7 @@ Current instance: https://linkvault.mitrich.dev, served through the Cloudflare T
 ## Requirements
 
 - Docker with the Compose plugin and rsync on the server (`apt install docker.io docker-compose-v2 rsync`).
-- 4 GB RAM plus 2 GB swap is enough to build the image and run it; preserving a page briefly takes 2 to 3 GB.
+- 4 GB RAM plus 2 GB swap is enough to build the image and run it. Running, the server takes about 15 MB; Chromium starts when there are links to preserve and stops a minute after the last one, and a long page (a full Wikipedia article, with screenshot, PDF and single-file copy) peaks at about 0.7 GB.
 - With Caddy: a DNS name pointing at the server (without one, `<ip-with-dashes>.sslip.io` resolves to the IP) and ports 80 and 443 open. With a tunnel: a domain on Cloudflare, and no open ports.
 
 ## First deploy
@@ -67,6 +67,12 @@ Run the rsync from step 1, then:
 ```bash
 ssh linkvault 'cd /opt/linkvault && docker compose --env-file .env -f deploy/compose.yaml up -d --build && docker image prune -f'
 ```
+
+### Upgrading from a version with the Node worker
+
+The image now holds no Node: the Go server also runs the background jobs (preserving links with Chromium's headless shell and monolith, search indexing, RSS polling) and applies the database migrations itself when it starts, in place of `prisma migrate deploy`. Its migration records are Prisma's, so nothing changes in the database and `.env` stays as it is. Redeploy as above.
+
+If a migration ever fails at start, the server refuses to start until it is marked rolled back; the error message gives the SQL for that, since the image has no Prisma CLI.
 
 ### Upgrading from a version where Caddy always ran
 

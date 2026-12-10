@@ -18,7 +18,7 @@ import (
 )
 
 // fakeS3 keeps objects in memory and records every request, to check what
-// the client sends S3-compatible services (packages/filesystem/s3Client.test.ts).
+// the client sends S3-compatible services.
 type fakeS3 struct {
 	mu       sync.Mutex
 	objects  map[string][]byte

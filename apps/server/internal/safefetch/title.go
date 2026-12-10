@@ -10,17 +10,17 @@ import (
 	"unicode/utf8"
 )
 
-// titleRegexp is the TS /<title.*>([^<]*)<\/title>/, quirks included
+// titleRegexp is JavaScript's /<title.*>([^<]*)<\/title>/, quirks included
 // (case-sensitive, greedy, matches <titlefoo>); a JavaScript "." matches
 // anything but line terminators.
 var titleRegexp = regexp.MustCompile(`<title[^\n\r\x{2028}\x{2029}]*>([^<]*)</title>`)
 
-// titleTimeout bounds getting the response, as the TS Promise.race does;
-// reading the body is bounded by ctx only.
+// titleTimeout bounds getting the response; reading the body is bounded by
+// ctx only.
 var titleTimeout = 10 * time.Second
 
-// TitleAndHeaders is fetchTitleAndHeaders: the page title and the response
-// headers of rawURL fetched with c, or, when content is not empty, the title
+// TitleAndHeaders is the page title and the response headers of rawURL
+// fetched with c, or, when content is not empty, the title
 // found in content and nil headers. Any failure gives "" and nil; so does a
 // rawURL not starting with http:// or https:// (case-sensitive).
 func TitleAndHeaders(ctx context.Context, c *Client, rawURL string, content string) (title string, header http.Header) {

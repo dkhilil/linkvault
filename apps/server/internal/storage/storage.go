@@ -1,5 +1,5 @@
-// Package storage keeps preserved files where packages/filesystem does: in
-// a local folder (STORAGE_FOLDER) or an S3-compatible bucket (SPACES_*).
+// Package storage keeps preserved files in a local folder (STORAGE_FOLDER)
+// or an S3-compatible bucket (SPACES_*).
 // Paths are slash-separated keys like "archives/12/34.pdf" in both.
 package storage
 
@@ -31,8 +31,7 @@ type Storage interface {
 	RemoveFolder(ctx context.Context, path string) error
 }
 
-// linkFiles are the files a link's preservation can leave in a collection
-// (packages/filesystem/manageFiles.ts).
+// linkFiles are the files a link's preservation can leave in a collection.
 func linkFiles(collectionID, linkID int) []string {
 	return []string{
 		fmt.Sprintf("archives/%d/%d.pdf", collectionID, linkID),

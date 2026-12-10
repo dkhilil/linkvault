@@ -1,29 +1,10 @@
 package searchindex
 
 import (
-	"os"
-	"regexp"
-	"strconv"
 	"testing"
 
 	"github.com/hankeybannister/linkvault/apps/server/internal/api/apitest"
 )
-
-// The worker and this package must agree on the version, or each would keep
-// re-indexing what the other wrote.
-func TestVersionMatchesTheWorker(t *testing.T) {
-	src, err := os.ReadFile("../../../../packages/lib/constants.ts")
-	if err != nil {
-		t.Fatal(err)
-	}
-	m := regexp.MustCompile(`export const SEARCH_INDEX_VERSION = (\d+);`).FindSubmatch(src)
-	if m == nil {
-		t.Fatal("no SEARCH_INDEX_VERSION in packages/lib/constants.ts")
-	}
-	if n, _ := strconv.Atoi(string(m[1])); n != Version {
-		t.Fatalf("SEARCH_INDEX_VERSION is %d, Version is %d", n, Version)
-	}
-}
 
 func TestRefresh(t *testing.T) {
 	e := apitest.New(t)

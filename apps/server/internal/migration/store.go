@@ -16,7 +16,8 @@ import (
 	"github.com/hankeybannister/linkvault/apps/server/internal/searchindex"
 )
 
-// collectionOrderStep is COLLECTION_ORDER_STEP of packages/lib/linkOrder.ts.
+// collectionOrderStep is the gap between the collectionOrder of neighbouring
+// links, leaving room to place links between them.
 const collectionOrderStep = 65536
 
 // Each collection and link is written on its own, never in a transaction
@@ -27,9 +28,8 @@ const collectionOrderStep = 65536
 
 func (h *Handler) now() time.Time { return h.Now().UTC().Truncate(time.Millisecond) }
 
-// passedLimit is hasPassedLimit of packages/lib/verifyCapacity.ts: whether
-// adding imports (a count, or whatever the file made of it) takes the user
-// past MAX_LINKS_PER_USER.
+// passedLimit reports whether adding imports (a count, or whatever the file
+// made of it) takes the user past MAX_LINKS_PER_USER.
 func (h *Handler) passedLimit(ctx context.Context, userID int, imports any) (bool, error) {
 	var count int
 	if err := h.Pool.QueryRow(ctx, `SELECT count(*) FROM "Link" WHERE "createdById" = $1`, userID).Scan(&count); err != nil {

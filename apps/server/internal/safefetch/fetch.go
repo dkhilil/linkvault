@@ -17,7 +17,7 @@ const (
 	maxRedirects = 5
 )
 
-// Client fetches URLs with the SSRF checks of safeFetch. Configure it before
+// Client fetches URLs with the SSRF checks of CheckURL. Configure it before
 // the first request; the zero value is ready to use (system resolver,
 // private networks blocked, TLS verified, no proxy).
 type Client struct {
@@ -28,20 +28,19 @@ type Client struct {
 	// the address checks off; the http(s)-only rule stays.
 	AllowPrivateNetworkAccess bool
 	// InsecureTLS (ALLOW_INSECURE_TLS or IGNORE_UNAUTHORIZED_CA =true) skips
-	// certificate verification of direct connections. As in the TS code it
-	// doesn't apply through a proxy.
+	// certificate verification of direct connections. It doesn't apply
+	// through a proxy.
 	InsecureTLS bool
 	// Proxy (PROXY, with PROXY_USERNAME/PROXY_PASSWORD) carries every
 	// request: http(s) or socks5(h). The proxy itself resolves and connects,
-	// so only the URL checks apply then, as in the TS code.
+	// so only the URL checks apply then.
 	Proxy *url.URL
 	// Dial opens the connections: to addresses that passed the checks, or
 	// to the proxy. nil means a plain net.Dialer; tests point it at local
 	// servers.
 	Dial func(ctx context.Context, network, address string) (net.Conn, error)
 
-	// proxyErr is an unparsable PROXY, which fails every request as it
-	// does in the TS code.
+	// proxyErr is an unparsable PROXY, which fails every request.
 	proxyErr error
 
 	once sync.Once
@@ -56,7 +55,8 @@ func (c *Client) ProxyURL() (*url.URL, error) { return c.Proxy, c.proxyErr }
 // Default is configured from the environment at startup.
 var Default = FromEnv(os.Getenv)
 
-// FromEnv configures a client from the variables the TS code reads.
+// FromEnv configures a client from the environment variables named on its
+// fields.
 func FromEnv(getenv func(string) string) *Client {
 	c := &Client{
 		AllowPrivateNetworkAccess: getenv("ALLOW_PRIVATE_NETWORK_ACCESS") == "true",
@@ -110,7 +110,7 @@ func (c *Client) client() *http.Client {
 
 // safeDial checks the address actually connected to, so a hostname can't
 // pass the URL check with a public address and then resolve to an internal
-// one (DNS rebinding); the TS code does this in the agent's lookup hook.
+// one (DNS rebinding).
 func (c *Client) safeDial(dial func(ctx context.Context, network, address string) (net.Conn, error)) func(ctx context.Context, network, address string) (net.Conn, error) {
 	return func(ctx context.Context, network, address string) (net.Conn, error) {
 		host, port, err := net.SplitHostPort(address)
@@ -135,11 +135,20 @@ func (c *Client) safeDial(dial func(ctx context.Context, network, address string
 	}
 }
 
-// Get is safeFetch: a GET of rawURL following up to 5 redirects, each hop
+// Get is a GET of rawURL following up to 5 redirects, each hop
 // checked like CheckURL, with the User-Agent "LinkVault (Server-Side
 // Fetch)". A 3xx response without Location is returned as is. The caller
 // closes the body; there is no timeout or size limit beyond ctx.
 func (c *Client) Get(ctx context.Context, rawURL string) (*http.Response, error) {
+	return c.do(ctx, http.MethodGet, rawURL)
+}
+
+// Head is a HEAD of rawURL with Get's checks and redirects.
+func (c *Client) Head(ctx context.Context, rawURL string) (*http.Response, error) {
+	return c.do(ctx, http.MethodHead, rawURL)
+}
+
+func (c *Client) do(ctx context.Context, method, rawURL string) (*http.Response, error) {
 	if c.proxyErr != nil {
 		return nil, c.proxyErr
 	}
@@ -149,7 +158,7 @@ func (c *Client) Get(ctx context.Context, rawURL string) (*http.Response, error)
 		if err != nil {
 			return nil, err
 		}
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+		req, err := http.NewRequestWithContext(ctx, method, u.String(), nil)
 		if err != nil {
 			return nil, err
 		}
@@ -168,7 +177,7 @@ func (c *Client) Get(ctx context.Context, rawURL string) (*http.Response, error)
 		}
 		// Not drained: a redirect body can be endless.
 		resp.Body.Close()
-		next, err := resolveReference(u, location)
+		next, err := ResolveReference(u, location)
 		if err != nil {
 			return nil, err
 		}

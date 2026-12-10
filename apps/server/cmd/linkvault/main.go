@@ -1,6 +1,8 @@
-// Command linkvault is LinkVault's HTTP server. It serves the API and the
-// web UI build (UI_DIR). `linkvault backup restore` restores a user's
-// Google Drive backup (see backup.go).
+// Command linkvault is LinkVault's server. After applying the pending
+// database migrations, it serves the API and the web UI build (UI_DIR) and
+// runs the background jobs: preserving links, search indexing, RSS polling.
+// `linkvault backup restore` restores a user's Google Drive backup (see
+// backup.go); `linkvault migrate` only applies the migrations (migrate.go).
 package main
 
 import (
@@ -17,12 +19,20 @@ import (
 
 	"github.com/hankeybannister/linkvault/apps/server/internal/config"
 	"github.com/hankeybannister/linkvault/apps/server/internal/db"
+	"github.com/hankeybannister/linkvault/apps/server/internal/dbmigrate"
 	"github.com/hankeybannister/linkvault/apps/server/internal/server"
 )
 
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == "backup" {
 		if err := backupCommand(os.Args[2:]); err != nil {
+			fmt.Fprintln(os.Stderr, "error:", err)
+			os.Exit(1)
+		}
+		return
+	}
+	if len(os.Args) > 1 && os.Args[1] == "migrate" {
+		if err := migrateCommand(os.Args[2:]); err != nil {
 			fmt.Fprintln(os.Stderr, "error:", err)
 			os.Exit(1)
 		}
@@ -43,6 +53,10 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	if _, err := dbmigrate.Deploy(ctx, cfg.DatabaseURL, dbmigrate.LoadSettings(os.Getenv).Dir); err != nil {
+		return err
+	}
+
 	pool, err := db.Open(ctx, cfg.DatabaseURL)
 	if err != nil {
 		return err
@@ -53,6 +67,12 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	stopJobs, err := server.StartJobs(cfg, pool)
+	if err != nil {
+		return err
+	}
+	// Before pool.Close: the jobs use the pool until they stop.
+	defer stopJobs()
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,

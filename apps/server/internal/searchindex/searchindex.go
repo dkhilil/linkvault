@@ -1,7 +1,7 @@
-// Package searchindex keeps Link."searchVector" current for the links the
-// Go handlers write. The worker's indexing does the same for every link
-// whose "indexVersion" is behind (apps/worker/workers/linkIndexing.ts), so
-// links written elsewhere are found too, a little later.
+// Package searchindex keeps Link."searchVector" current: at once for the
+// links the Go handlers write (Refresh), and in the background for every
+// link whose "indexVersion" is behind (Run), so links written elsewhere are
+// found too, a little later.
 package searchindex
 
 import (
@@ -10,8 +10,8 @@ import (
 	"github.com/hankeybannister/linkvault/apps/server/internal/api"
 )
 
-// Version is SEARCH_INDEX_VERSION of packages/lib/constants.ts: links with
-// another "indexVersion" are indexed again by the worker.
+// Version is the search index version: links with another "indexVersion"
+// are indexed again by Run.
 const Version = 2
 
 // Refresh writes the search vector of links now, so they can be found as

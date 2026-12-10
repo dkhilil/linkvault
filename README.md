@@ -39,7 +39,7 @@ docker compose up -d
 
 The app listens on port 3000. Put it behind a reverse proxy with HTTPS before exposing it. [DEPLOY.md](./DEPLOY.md) describes a single-server setup published by Caddy with automatic HTTPS or through a Cloudflare Tunnel.
 
-Full-text search runs in PostgreSQL. Upgrading from a version that used Meilisearch: remove the `meilisearch` service, then `docker compose up -d --remove-orphans`. After the first start the worker indexes every link again in the background, so search finds older links only once it's done (Admin, Background jobs shows the progress). The `meili_data` folder and the `MEILI_*` settings can be deleted.
+Full-text search runs in PostgreSQL. Upgrading from a version that used Meilisearch: remove the `meilisearch` service, then `docker compose up -d --remove-orphans`. After the first start the server indexes every link again in the background, so search finds older links only once it's done (Admin, Background jobs shows the progress). The `meili_data` folder and the `MEILI_*` settings can be deleted.
 
 The server is written in Go (it used to be Next.js). Settings keep their old names (`NEXTAUTH_URL`, `NEXTAUTH_SECRET`, `NEXT_PUBLIC_*`), and existing sign-ins and API keys stay valid, so upgrading needs no changes to `.env`.
 
@@ -49,12 +49,11 @@ Yarn 4 monorepo plus a Go server.
 
 | Path | What it is |
 | --- | --- |
-| `apps/server` | Go server on port 3000: the REST API under `/api`, and the built web UI for every other path |
+| `apps/server` | Go server on port 3000: the REST API under `/api`, the built web UI for every other path, and the background jobs: page preservation (headless Chromium + `monolith`), search indexing and RSS polling. Applies the database migrations at start |
 | `apps/ui` | Web UI: Vite + React Router single-page app, built into `apps/ui/dist` |
 | `apps/web` | Playwright end-to-end tests |
-| `apps/worker` | Background worker: page preservation (headless Chromium + `monolith`), search indexing, RSS polling |
 | `packages/prisma` | Database schema and migrations (PostgreSQL) |
-| `packages/types`, `packages/lib`, `packages/filesystem`, `packages/router` | Shared types, helpers, storage (local disk or S3) and TanStack Query hooks |
+| `packages/types`, `packages/lib`, `packages/router` | Shared types, helpers and TanStack Query hooks for the web UI |
 
 Workspace package names keep the upstream `@linkwarden/*` scope so upstream changes can still be merged.
 
@@ -63,7 +62,7 @@ Needs Node 22, Yarn (via corepack) and Go 1.27.
 ```bash
 yarn install
 yarn prisma:deploy
-yarn concurrently:dev   # UI on :5173, Go server on :3000, plus the worker
+yarn concurrently:dev   # UI on :5173, Go server (with the background jobs) on :3000
 yarn test               # unit tests (vitest)
 yarn server:test        # Go tests
 ```

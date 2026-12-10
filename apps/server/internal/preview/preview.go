@@ -1,6 +1,5 @@
-// Package preview makes the small JPEG shown on link cards from an uploaded
-// image, as packages/lib/generatePreview.ts does (the worker still uses that
-// one for the pages it preserves).
+// Package preview makes the small JPEG shown on link cards from an image,
+// uploaded or found while preserving a page (internal/preserve).
 package preview
 
 import (
@@ -105,11 +104,11 @@ type Generator struct {
 	Now   func() time.Time
 }
 
-// Generate is generatePreview: it writes the preview of data to
+// Generate writes the preview of data to
 // archives/preview/<collectionID>/<linkID>.jpeg and sets the link's preview
 // to that path, or to "unavailable" when the preview is over MaxMB. It
 // reports whether a preview was written. An image that can't be read
-// leaves the link alone; like generatePreview, failures are only logged.
+// leaves the link alone, and failures are only logged.
 func (g Generator) Generate(ctx context.Context, data []byte, collectionID, linkID int) bool {
 	if len(data) == 0 || collectionID == 0 || linkID == 0 {
 		return false

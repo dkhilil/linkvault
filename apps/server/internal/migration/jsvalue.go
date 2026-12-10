@@ -116,8 +116,7 @@ func trim(v any) (string, error) {
 	return "", typeError("trim is not a function")
 }
 
-// shorten is shortenText of packages/lib/shortenText.ts on a string or
-// undefined.
+// shorten is shortenText on a string or undefined.
 func shorten(v any, length int) any {
 	if s, ok := v.(string); ok {
 		return shortenText(s, length)

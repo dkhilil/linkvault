@@ -16,8 +16,8 @@ import (
 	"github.com/hankeybannister/linkvault/apps/server/internal/storage"
 )
 
-// contentType is the Content-Type readFile (packages/filesystem) gave a
-// file, by the end of its path.
+// contentType is the Content-Type a preserved file is served with, by the
+// end of its path.
 func contentType(path string) string {
 	switch {
 	case strings.HasSuffix(path, ".pdf"):
