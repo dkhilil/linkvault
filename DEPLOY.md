@@ -125,19 +125,29 @@ ssh linkvault 'cd /opt/linkvault && docker compose --env-file .env -f deploy/com
 
 ## Server backup (optional)
 
-The `backup` service backs up the whole instance every night: a `pg_dump` of the database (every user, setting and session) and the `data/` folder (preserved files and avatars). It stores both as one snapshot in a [restic](https://restic.net/) repository, so the data is encrypted with `RESTIC_PASSWORD` before it leaves the server, and only new and changed data is uploaded. After each run it applies the retention (by default 7 daily, 4 weekly and 12 monthly snapshots), prunes and checks the repository. With S3 storage the preserved files are in the bucket, not in `data/`, and need the bucket's own backup.
+The `backup` service backs up the whole instance every night: a `pg_dump` of the database (every user, setting and session) and the `data/` folder (preserved files and avatars). It stores both as one snapshot in a [restic](https://restic.net/) repository, so the data is encrypted with `RESTIC_PASSWORD` before it leaves the server, and only new and changed data is uploaded. After each run it checks the repository. With S3 storage the preserved files are in the bucket, not in `data/`, and need the bucket's own backup.
 
 Without `RESTIC_PASSWORD` nothing in the repository can be read: keep a copy away from the server (a password manager).
 
-This instance keeps its repository on a second server at another provider (an Oracle Cloud VM), over sftp, as a user that can do nothing but sftp:
+The repository should be append-only for the LinkVault server: it can add snapshots but not delete anything, so someone who takes over the server can't destroy the backups too. Old snapshots are then pruned on the backup host itself.
 
-1. On the backup host, create the user, with the server's public key allowed for sftp only:
+This instance keeps its repository on a second server at another provider (an Oracle Cloud VM), under a user whose ssh key can do one thing: run `rclone serve restic --append-only` on the repository.
+
+1. On the backup host, install `rclone` and `restic` and create the user, with the LinkVault server's public key (step 2) tied to the append-only server:
 
    ```bash
+   sudo apt install rclone restic
    sudo useradd -m -s /bin/bash linkvault-backup && sudo passwd -l linkvault-backup
    sudo install -d -m 700 -o linkvault-backup -g linkvault-backup /home/linkvault-backup/.ssh /home/linkvault-backup/restic
-   echo 'restrict,command="/usr/lib/openssh/sftp-server" <contents of id_ed25519.pub>' | sudo tee /home/linkvault-backup/.ssh/authorized_keys
+   echo 'restrict,command="/usr/bin/rclone serve restic --stdio --append-only /home/linkvault-backup/restic" <contents of id_ed25519.pub>' | sudo tee /home/linkvault-backup/.ssh/authorized_keys
    sudo chown linkvault-backup: /home/linkvault-backup/.ssh/authorized_keys && sudo chmod 600 /home/linkvault-backup/.ssh/authorized_keys
+   sudo -u linkvault-backup sh -c 'mkdir -p ~/.config/rclone && touch ~/.config/rclone/rclone.conf'
+   ```
+
+   Retention runs there every Sunday at 05:00 as that user, with the restic password in a file only it can read (`/etc/linkvault-backup.pass`, mode 640, group `linkvault-backup`). `/etc/cron.d/linkvault-backup-prune`:
+
+   ```bash
+   0 5 * * 0 linkvault-backup restic -r /home/linkvault-backup/restic --password-file /etc/linkvault-backup.pass --cache-dir /home/linkvault-backup/.cache/restic forget --host linkvault --tag linkvault --keep-daily 7 --keep-weekly 4 --keep-monthly 12 --prune >> /home/linkvault-backup/prune.log 2>&1 && restic -r /home/linkvault-backup/restic --password-file /etc/linkvault-backup.pass --cache-dir /home/linkvault-backup/.cache/restic check >> /home/linkvault-backup/prune.log 2>&1
    ```
 
 2. On the LinkVault server, the key, the backup host's host key and an ssh config go in `/etc/linkvault-backup/ssh` (root only; mounted into the container as `/root/.ssh`, change with `RESTIC_SSH_DIR`):
@@ -153,12 +163,13 @@ This instance keeps its repository on a second server at another provider (an Or
 3. In `.env`, add `backup` to `COMPOSE_PROFILES` (here `COMPOSE_PROFILES=tunnel,backup`) and:
 
    ```bash
-   RESTIC_REPOSITORY=sftp:linkvault-backup@<backup host IP>:/home/linkvault-backup/restic
+   RESTIC_REPOSITORY=rclone:
+   RESTIC_RCLONE_PROGRAM=ssh linkvault-backup@<backup host IP>
    RESTIC_PASSWORD=<openssl rand -hex 32>
-   # optional: RESTIC_SCHEDULE (cron, UTC, default "30 3 * * *"), RESTIC_KEEP_DAILY (7), RESTIC_KEEP_WEEKLY (4), RESTIC_KEEP_MONTHLY (12)
+   # optional: RESTIC_SCHEDULE (cron, UTC, default "30 3 * * *")
    ```
 
-   Any other restic repository works the same way (S3, Backblaze B2, a REST server; set its credentials the way restic documents).
+   restic starts `RESTIC_RCLONE_PROGRAM`, and the forced command on the backup host serves the repository through it. Any other restic repository works too (an append-only REST server, S3 with object lock, Backblaze B2; set its credentials the way restic documents); prune it where it is kept.
 
 4. `docker compose --env-file .env -f deploy/compose.yaml up -d --build backup`. The first run creates the repository. To run one now and see the snapshots:
 
@@ -169,7 +180,7 @@ This instance keeps its repository on a second server at another provider (an Or
 
    Each run's output is in `docker compose ... logs backup`.
 
-To restore onto a fresh server: copy the checkout and create `.env` as in First deploy, then get the snapshot with the restic password. From the backup host itself: `sudo apt install restic && sudo restic -r /home/linkvault-backup/restic restore latest --target /tmp/restore`; from a server with the backup container: `restic restore latest --target /tmp/restore`. The snapshot holds `tmp/dump/linkvault.sql` and `data/`. Copy `data/` into the checkout's `data/`, then load the dump into a database the app hasn't started on yet (the app would create empty tables first) and start everything:
+To restore onto a fresh server: copy the checkout and create `.env` as in First deploy, then get the snapshot with the restic password. From the backup host itself: `sudo -u linkvault-backup restic -r /home/linkvault-backup/restic --password-file /etc/linkvault-backup.pass restore latest --target /tmp/restore`; from a server with the backup container: `restic restore latest --target /tmp/restore`. The snapshot holds `tmp/dump/linkvault.sql` and `data/`. Copy `data/` into the checkout's `data/`, then load the dump into a database the app hasn't started on yet (the app would create empty tables first) and start everything:
 
 ```bash
 docker compose --env-file .env -f deploy/compose.yaml up -d postgres

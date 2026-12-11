@@ -79,14 +79,12 @@ services:
       - PGDATABASE=postgres
       - PGPASSWORD=${POSTGRES_PASSWORD}
       - RESTIC_REPOSITORY=${RESTIC_REPOSITORY:-}
+      - RESTIC_RCLONE_PROGRAM=${RESTIC_RCLONE_PROGRAM:-}
       - RESTIC_PASSWORD=${RESTIC_PASSWORD:-}
       - RESTIC_SCHEDULE=${RESTIC_SCHEDULE:-30 3 * * *}
-      - RESTIC_KEEP_DAILY=${RESTIC_KEEP_DAILY:-7}
-      - RESTIC_KEEP_WEEKLY=${RESTIC_KEEP_WEEKLY:-4}
-      - RESTIC_KEEP_MONTHLY=${RESTIC_KEEP_MONTHLY:-12}
     volumes:
       - ../data:/data:ro
-      # SSH key, known_hosts and config for an sftp: repository
+      # SSH key, known_hosts and config for a repository reached over ssh
       - ${RESTIC_SSH_DIR:-/etc/linkvault-backup/ssh}:/root/.ssh:ro
       - backup_cache:/root/.cache/restic
     depends_on:

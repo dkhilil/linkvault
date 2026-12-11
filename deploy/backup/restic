@@ -1,0 +1,10 @@
+#!/bin/sh
+# restic takes the rclone backend's program only as an option, not from the
+# environment. This passes RESTIC_RCLONE_PROGRAM to every restic command, the
+# nightly run's and those run by hand, so an append-only repository served
+# over ssh ("ssh <user>@<host>", whose forced command serves it; see
+# DEPLOY.md) works like any other.
+if [ -n "${RESTIC_RCLONE_PROGRAM:-}" ]; then
+	exec /usr/bin/restic -o rclone.program="$RESTIC_RCLONE_PROGRAM" "$@"
+fi
+exec /usr/bin/restic "$@"

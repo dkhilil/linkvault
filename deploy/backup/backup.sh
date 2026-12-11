@@ -1,7 +1,9 @@
 #!/bin/sh
 # One backup run: dump the database, store the dump and the preserved files
-# (/data) as one restic snapshot, then apply the retention policy and check
-# the repository. Safe to run by hand: docker compose ... exec backup backup.sh
+# (/data) as one restic snapshot, then check the repository. Old snapshots
+# are pruned where the repository is kept, not here: this server can only
+# add to an append-only repository, so whoever takes it over can't delete
+# the backups. Safe to run by hand: docker compose ... exec backup backup.sh
 set -eu
 
 if [ -f /run/backup.env ]; then
@@ -34,10 +36,5 @@ pg_dump --no-owner --no-privileges > "$dump_dir/linkvault.sql"
 log "uploading"
 restic backup --tag linkvault --host linkvault "$dump_dir" /data
 
-restic forget --tag linkvault --host linkvault \
-	--keep-daily "${RESTIC_KEEP_DAILY:-7}" \
-	--keep-weekly "${RESTIC_KEEP_WEEKLY:-4}" \
-	--keep-monthly "${RESTIC_KEEP_MONTHLY:-12}" \
-	--prune
 restic check
 log "done"
