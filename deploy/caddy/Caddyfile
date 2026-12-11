@@ -1,0 +1,2 @@
+	# How Let's Encrypt checks the domain: acme-http.caddy or acme-cloudflare.caddy
+	import acme-{$CADDY_ACME:http}.caddy

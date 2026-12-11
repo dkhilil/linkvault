@@ -32,18 +32,24 @@ services:
       postgres:
         condition: service_healthy
 
-  # Publishes the site on ports 80 and 443 of the host.
+  # Publishes the site on ports 80 and 443 of the host. Only the variables
+  # the Caddyfile reads are passed in, not .env.
   caddy:
-    image: caddy:2-alpine
+    build: ./caddy
+    image: linkvault-caddy:latest
     profiles: [caddy]
     restart: unless-stopped
-    env_file: ../.env
+    environment:
+      - SITE_ADDRESS=${SITE_ADDRESS:-}
+      - CANONICAL_HOST=${CANONICAL_HOST:-}
+      - CADDY_ACME=${CADDY_ACME:-http}
+      - CLOUDFLARE_API_TOKEN=${CLOUDFLARE_API_TOKEN:-}
     ports:
       - "80:80"
       - "443:443"
       - "443:443/udp"
     volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./caddy:/etc/caddy:ro
       - caddy_data:/data
       - caddy_config:/config
     depends_on:

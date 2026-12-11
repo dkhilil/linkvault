@@ -2,13 +2,13 @@
 
 `deploy/compose.yaml` runs LinkVault and PostgreSQL on a single Linux host and publishes the site in one of two ways, chosen by `COMPOSE_PROFILES` in `.env`: `caddy` serves it on ports 80 and 443 with a Let's Encrypt certificate it gets on its own; `tunnel` serves it through a Cloudflare Tunnel, with no open ports. Full-text search runs in PostgreSQL. The image is built on the server from this checkout.
 
-Current instance: https://linkvault.mitrich.dev, served through the Cloudflare Tunnel `linkvault` (DNS for `mitrich.dev` is on Cloudflare). The host is an OpenStack VM `linkvault` (flavor `gp-4-2-96`: 2 vCPU, 4 GB RAM, 96 GB disk; Ubuntu 24.04; security group `linkvault` with only TCP 22 open). SSH alias `linkvault` (user `ubuntu`). The app lives in `/opt/linkvault`. It is backed up every night at 03:30 UTC to the Oracle Cloud VM 203.0.113.10 (see Server backup).
+Current instance: https://linkvault.mitrich.dev, private: it runs on a Raspberry Pi 4 (8 GB, DietPi on Debian 12, arm64) on a home network and is reachable only from that network and through its WireGuard VPN (see Private instance below). SSH alias `linkvault` (user `root`). The app lives in `/opt/linkvault`, its data on the SD card. It is backed up every night at 03:30 UTC to the Oracle Cloud VM 203.0.113.10 (see Server backup). Until 2026-12-11 it ran on an OpenStack VM behind a Cloudflare Tunnel; that VM is stopped.
 
 ## Requirements
 
-- Docker with the Compose plugin and rsync on the server (`apt install docker.io docker-compose-v2 rsync`).
+- Docker with the Compose plugin and rsync on the server (`apt install docker.io docker-compose-v2 rsync`). The images need BuildKit: with Docker's own packages (`docker-ce`), also install `docker-buildx-plugin`, or Compose falls back to the old builder and the build stops at `--mount`. Building on a Raspberry Pi 4 takes about 25 minutes, most of it compiling monolith.
 - 4 GB RAM plus 2 GB swap is enough to build the image and run it. Running, the server takes about 15 MB; Chromium starts when there are links to preserve and stops a minute after the last one, and a long page (a full Wikipedia article, with screenshot, PDF and single-file copy) peaks at about 0.7 GB.
-- With Caddy: a DNS name pointing at the server (without one, `<ip-with-dashes>.sslip.io` resolves to the IP) and ports 80 and 443 open. With a tunnel: a domain on Cloudflare, and no open ports.
+- With Caddy: a DNS name for the server and, for Let's Encrypt, either ports 80 and 443 open to the Internet (without a DNS name, `<ip-with-dashes>.sslip.io` resolves to the IP) or the domain's DNS on Cloudflare (`CADDY_ACME=cloudflare`, no open ports). With a tunnel: a domain on Cloudflare, and no open ports.
 
 ## First deploy
 
@@ -50,13 +50,24 @@ Current instance: https://linkvault.mitrich.dev, served through the Cloudflare T
 
    The administrator can still add users under Admin.
 
+### Private instance: home network and VPN
+
+The site isn't on the Internet at all: Caddy serves it on the server's home network address, gets its certificate through a DNS record instead of a request from Let's Encrypt, and the people allowed in reach it through a VPN.
+
+1. In Cloudflare, create an API token (My Profile > API Tokens) with Zone:Read and DNS:Edit on the domain's zone only.
+2. In `.env`: `COMPOSE_PROFILES=caddy` (plus `backup`), `SITE_ADDRESS=linkvault.mitrich.dev`, `CADDY_ACME=cloudflare`, `CLOUDFLARE_API_TOKEN=<the token>`, `NEXTAUTH_URL=https://linkvault.mitrich.dev/api/v1/auth`. Caddy proves the domain with a `_acme-challenge` TXT record it adds and removes itself.
+3. The name resolves only at home: a local DNS record (here Pi-hole, `dns.hosts = ["192.168.1.50 linkvault.mitrich.dev"]`), and no public record. Pi-hole's Unbound drops private addresses from public answers anyway, so a public A record to 192.168.1.50 wouldn't help.
+4. The VPN: WireGuard on the server (`/etc/wireguard/wg0.conf`, subnet 10.8.0.0/24, UDP 51820 forwarded by the router), with the endpoint `vpn.example.com` kept at the home's public address by a cron job through the same kind of token. Client profiles send only the server's address (`AllowedIPs = 192.168.1.50/32, 10.8.0.1/32`) through the tunnel and use the Pi-hole as DNS, so the name resolves and nothing else changes on the device.
+
+The mobile app and the browser extension use the same address; on a phone, keep the VPN on (WireGuard's on-demand rules can do it outside the home Wi-Fi).
+
 ### Publishing through a Cloudflare Tunnel
 
-This instance uses a tunnel because Cloudflare's proxy can't reach the VM: something upstream drops connections from Cloudflare's addresses (522, nothing arrives at the VM), while the rest of the Internet gets through. `cloudflared` connects out to Cloudflare instead.
+For a public instance on a host Cloudflare's proxy can't reach (the OpenStack VM got 522: something upstream dropped connections from Cloudflare's addresses), `cloudflared` connects out to Cloudflare instead and the host needs no open ports.
 
 1. In the Cloudflare dashboard, Tunnels > Create Tunnel (type cloudflared), then add a route of type Published application: hostname `linkvault.mitrich.dev`, service `http://linkvault:3000`. Cloudflare creates the proxied CNAME itself; delete any A record with that name first.
 2. In `.env`: `COMPOSE_PROFILES=tunnel`, `CLOUDFLARE_TUNNEL_TOKEN=<the tunnel's token>` and `NEXTAUTH_URL=https://linkvault.mitrich.dev/api/v1/auth`; `SITE_ADDRESS` isn't used. Then `docker compose --env-file .env -f deploy/compose.yaml up -d`.
-3. Coming from Caddy, remove its container and certificates (`docker compose --env-file .env -f deploy/compose.yaml --profile caddy rm -sf caddy && docker volume rm linkvault_caddy_data linkvault_caddy_config`) and close ports 80 and 443 in the security group.
+3. Coming from Caddy, remove its container and certificates (`docker compose --env-file .env -f deploy/compose.yaml --profile caddy rm -sf caddy && docker volume rm linkvault_caddy_data linkvault_caddy_config`) and close ports 80 and 443 in the firewall.
 
 Moving to another address means everyone signs in once more (cookies belong to the old address), the mobile app and the extension need the new server address, and the Google OAuth client needs the new callback URI (below); existing Drive connections keep working. With Caddy, an old address can stay in `SITE_ADDRESS` after the new one, with `CANONICAL_HOST` set to the new host: Caddy then redirects it there permanently, path and query kept.
 
@@ -203,4 +214,4 @@ The app's migrations run at start, so a dump from an older version is brought up
 ssh linkvault 'cd /opt/linkvault && docker compose --env-file .env -f deploy/compose.yaml down'
 ```
 
-Add `-v` and delete `data/` and `pgdata/` to remove all data. Delete the VM and the `linkvault` security group in OpenStack to remove the server.
+Add `-v` and delete `data/` and `pgdata/` to remove all data.

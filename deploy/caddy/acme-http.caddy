@@ -1,0 +1,2 @@
+# CADDY_ACME=http (the default): Let's Encrypt checks the site over port 80,
+# which Caddy does on its own, so nothing is configured here.

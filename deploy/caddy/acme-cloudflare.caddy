@@ -1,0 +1,6 @@
+# CADDY_ACME=cloudflare: prove the domain with a DNS record instead, so the
+# site needs no port open to the Internet. CLOUDFLARE_API_TOKEN needs Zone:Read
+# and DNS:Edit on the site's zone.
+tls {
+	dns cloudflare {env.CLOUDFLARE_API_TOKEN}
+}
