@@ -26,6 +26,10 @@ services:
     environment:
       - DATABASE_URL=postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/postgres
     restart: unless-stopped
+    # Each crashed Chromium renderer would otherwise leave a core file, often
+    # hundreds of MB, in the container (Docker passes on an unlimited size).
+    ulimits:
+      core: 0
     volumes:
       - ../data:/data/data
     depends_on:

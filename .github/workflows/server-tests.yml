@@ -96,6 +96,14 @@ jobs:
         working-directory: apps/server
         run: go vet ./...
 
+      # The runner pipes core dumps to systemd-coredump, which ignores the
+      # size limit: a renderer the browser tests crash stays alive until its
+      # dump is written, well past what the tests allow for noticing the crash.
+      - name: Don't dump core
+        run: sudo sysctl -q -w kernel.core_pattern=core
+
       - name: Test
         working-directory: apps/server
-        run: go test ./...
+        run: |
+          ulimit -c 0
+          go test ./...

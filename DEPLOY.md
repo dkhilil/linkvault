@@ -207,6 +207,7 @@ The app's migrations run at start, so a dump from an older version is brought up
 - Data lives next to the checkout on the server: `data/` (preserved files) and `pgdata/` (PostgreSQL, including the search index). With Caddy, its certificates are in the `linkvault_caddy_data` volume.
 - One-off database dump: `docker compose --env-file .env -f deploy/compose.yaml exec -T postgres pg_dump -U postgres postgres | gzip > linkvault-$(date +%F).sql.gz`. Nightly backups: see Server backup above.
 - Every container restarts on failure and after a reboot (`restart: unless-stopped`).
+- The app container writes no core dumps (`ulimits: core: 0`). A host that pipes them to a program (`kernel.core_pattern` starting with `|`, as with systemd-coredump on Ubuntu) dumps a crashed Chromium renderer anyway, whatever the limit, and LinkVault only notices the crash once the dump is written; `sysctl -w kernel.core_pattern=core` avoids that.
 - Monthly, run `deploy/rebuild.sh` (from cron, say): it rebuilds the images on the newest base images and restarts what changed. That picks up fixes that come without a LinkVault change: Debian's packages (Chromium, fonts, curl), Go's patch releases, PostgreSQL 16's minor releases, Caddy and restic. If the new app image doesn't become healthy, it rolls back to the previous one (kept as `linkvault:prev`). It prints a line per step and exits 1 on failure.
 
 ## Teardown
