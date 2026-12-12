@@ -10,6 +10,11 @@ set -eu
 cd "$(dirname "$0")/.."
 
 compose() { docker compose --env-file .env -f deploy/compose.yaml "$@"; }
+# Runs a command, showing its output only when it fails (Compose's -q still
+# prints progress).
+quiet() {
+	out=$("$@" 2>&1) || { printf '%s\n' "$out"; return 1; }
+}
 image_id() { docker image inspect -f '{{.Id}}' "$1" 2>/dev/null || true; }
 chromium() { docker run --rm --entrypoint dpkg-query "$1" -W -f '${Version}' chromium-headless-shell 2>/dev/null || echo '?'; }
 postgres_version() { docker run --rm --entrypoint postgres postgres:16-alpine --version 2>/dev/null | awk '{print $NF}'; }
@@ -38,17 +43,20 @@ old_postgres=$(postgres_version)
 # The runtime stage is rebuilt from scratch: its apt layer would otherwise stay
 # cached with the packages of the last build, even with a newer base image.
 # The other stages rebuild when their pulled base image changed.
-docker build -q --pull --no-cache-filter main-app -t linkvault:latest . > /dev/null
+quiet docker build --pull --no-cache-filter main-app -t linkvault:latest .
 # Caddy (built with its DNS plugin) and the backup (restic from Alpine) are
 # small, so they are rebuilt whole.
-[ -n "$extra" ] && compose build -q --pull --no-cache $extra
-compose pull -q --ignore-buildable
+[ -n "$extra" ] && quiet compose build --pull --no-cache $extra
+quiet compose pull --ignore-buildable
 
 new_app=$(image_id linkvault:latest)
+new_chromium=$(chromium linkvault:latest)
 if [ "$new_app" = "$old_app" ]; then
 	echo "app: unchanged"
+elif [ "$new_chromium" = "$old_chromium" ]; then
+	echo "app: rebuilt, Chromium $new_chromium unchanged"
 else
-	echo "app: rebuilt, Chromium $old_chromium -> $(chromium linkvault:latest)"
+	echo "app: rebuilt, Chromium $old_chromium -> $new_chromium"
 fi
 new_postgres=$(postgres_version)
 [ "$new_postgres" = "$old_postgres" ] || echo "PostgreSQL $old_postgres -> $new_postgres"
