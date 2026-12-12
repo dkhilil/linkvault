@@ -204,12 +204,15 @@ func TestForgotPassword(t *testing.T) {
 			t.Fatalf("%d sent, %d stored", sent, stored)
 		}
 
-		// Open, as in the Next.js app: the limit counts the stored tokens, which
-		// only registered addresses get, so an unknown address keeps answering 200.
-		for range 4 {
+		// An unknown address is limited the same, or the limit would tell
+		// which addresses are registered.
+		for i := range 3 {
 			if code, _ := e.forgot(unknown); code != http.StatusOK {
-				t.Fatalf("unknown: %d", code)
+				t.Fatalf("unknown %d: %d", i, code)
 			}
+		}
+		if code, text := e.forgot(strings.ToUpper(unknown)); code != http.StatusBadRequest || text != tooManyReset {
+			t.Fatalf("unknown, fourth: %d %q", code, text)
 		}
 
 		e.clock.Add(PasswordResetWindow)
@@ -246,7 +249,7 @@ func TestResetPassword(t *testing.T) {
 		e := newEmailApp(t, pool)
 		user := createUser(t, pool, "reset", userOptions{})
 		forgetTokens(t, pool, user.Email)
-		lockOut(t, pool, user.ID, e.clock.Now())
+		lockOut(t, pool, user.ID, 0)
 		key := e.apiKey(pool, user.ID)
 		web := e.webSession(user.ID, nil)
 		// Wrong codes entered with the old password would keep new codes from being sent.
@@ -371,7 +374,7 @@ func TestResetPassword(t *testing.T) {
 		e := newEmailApp(t, pool)
 		user := createUser(t, pool, "reset-invalid", userOptions{})
 		forgetTokens(t, pool, user.Email)
-		lockOut(t, pool, user.ID, e.clock.Now())
+		lockOut(t, pool, user.ID, 0)
 		storeEmailCode(t, pool, user.Email, 3, e.clock.Now(), e.clock.Now())
 
 		if code, text := e.reset(randomHex(32), newPassword); code != http.StatusBadRequest || text != invalidToken {

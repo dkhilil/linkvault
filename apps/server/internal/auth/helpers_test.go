@@ -335,10 +335,19 @@ func retries(t *testing.T, pool *pgxpool.Pool, id int) (count int, at *time.Time
 	return count, at
 }
 
-// lockOut sets the retry count to the limit with the last attempt at at.
-func lockOut(t *testing.T, pool *pgxpool.Pool, id int, at time.Time) {
+// lockOut sets the retry count to the limit with the last attempt ago before
+// now by the database's clock, which the limit goes by (negative: ahead).
+func lockOut(t *testing.T, pool *pgxpool.Pool, id int, ago time.Duration) {
 	t.Helper()
-	execSQL(t, pool, `UPDATE "User" SET "passwordRetries" = $2, "passwordRetryAt" = $3 WHERE id = $1`, id, MaxPasswordRetries, at.UTC())
+	execSQL(t, pool, `UPDATE "User" SET "passwordRetries" = $2,
+		"passwordRetryAt" = (statement_timestamp() AT TIME ZONE 'UTC')::timestamp(3) - $3 * interval '1 millisecond'
+		WHERE id = $1`, id, MaxPasswordRetries, ago.Milliseconds())
+}
+
+// passTime moves the last password attempt d into the past, as if d had passed.
+func passTime(t *testing.T, pool *pgxpool.Pool, id int, d time.Duration) {
+	t.Helper()
+	execSQL(t, pool, `UPDATE "User" SET "passwordRetryAt" = "passwordRetryAt" - $2 * interval '1 millisecond' WHERE id = $1`, id, d.Milliseconds())
 }
 
 type accessToken struct {

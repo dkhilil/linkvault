@@ -145,26 +145,18 @@ func (c *Credentials) checkPassword(ctx context.Context, user *User, password st
 	now := c.Now()
 
 	// Count the attempt before comparing, so parallel guesses can't get past the limit.
-	counted, err := c.Store.CountPasswordAttempt(ctx, user.ID, now)
+	attempt, err := c.Store.CountPasswordAttempt(ctx, user.ID)
 	if err != nil {
 		return LoginResult{}, err
 	}
 
-	if !counted {
-		lastAttempt, found, err := c.Store.PasswordRetryAt(ctx, user.ID)
-		if err != nil {
-			return LoginResult{}, err
-		}
+	if !attempt.Counted {
 		// The account was deleted in the meantime.
-		if !found {
+		if !attempt.Found {
 			return LoginResult{Status: LoginInvalidCredentials}, nil
 		}
 
-		last := now
-		if lastAttempt != nil {
-			last = *lastAttempt
-		}
-		wait := math.Ceil(last.Add(PasswordRetryDelay).Sub(now).Seconds())
+		wait := math.Ceil(attempt.Wait.Seconds())
 		retryAfter := int(min(max(wait, 1), PasswordRetryDelay.Seconds()))
 
 		plural := "s"

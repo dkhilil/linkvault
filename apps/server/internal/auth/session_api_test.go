@@ -367,7 +367,7 @@ func TestEmailCodeLimits(t *testing.T) {
 	t.Run("no code is sent while the password is locked", func(t *testing.T) {
 		a := newApp(t, pool).withEmail()
 		user := createUser(t, pool, "locked-unverified", userOptions{unverified: true})
-		lockOut(t, pool, user.ID, a.clock.Now())
+		lockOut(t, pool, user.ID, 0)
 
 		rec := a.apiLogin(user.Username, testPassword)
 		if rec.Code != http.StatusTooManyRequests || len(a.mailer.sent(user.Email)) != 0 {

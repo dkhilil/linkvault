@@ -57,32 +57,45 @@ func (s *Store) SetUsername(ctx context.Context, id int, username string, now ti
 	return err
 }
 
-// CountPasswordAttempt records a password attempt unless the account is
-// waiting out the retry delay; it reports whether the attempt was counted.
-func (s *Store) CountPasswordAttempt(ctx context.Context, id int, now time.Time) (bool, error) {
-	now = now.UTC()
-	tag, err := s.pool.Exec(ctx, `
-		UPDATE "User"
-		SET "passwordRetries" = "passwordRetries" + 1, "passwordRetryAt" = $2, "updatedAt" = $2
-		WHERE id = $1 AND (
-			"passwordRetries" < $3
-			OR "passwordRetryAt" IS NULL
-			OR "passwordRetryAt" <= $4
-			-- Only a clock that was off can leave a time this far ahead, so it shouldn't lock the account
-			OR "passwordRetryAt" > $5
-		)`,
-		id, now, MaxPasswordRetries, now.Add(-PasswordRetryDelay), now.Add(PasswordRetryDelay))
-	return tag.RowsAffected() > 0, err
+// PasswordAttempt is what CountPasswordAttempt found.
+type PasswordAttempt struct {
+	Counted bool
+	Found   bool          // false when the user no longer exists
+	Wait    time.Duration // until an attempt is counted again, when not Counted
 }
 
-// PasswordRetryAt returns the time of the last counted attempt; found is
-// false when the user no longer exists.
-func (s *Store) PasswordRetryAt(ctx context.Context, id int) (at *time.Time, found bool, err error) {
-	err = s.pool.QueryRow(ctx, `SELECT "passwordRetryAt" FROM "User" WHERE id = $1`, id).Scan(&at)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, false, nil
+// CountPasswordAttempt records a password attempt unless the account is
+// waiting out the retry delay. The times come from the database's clock, so
+// servers whose clocks disagree still share one limit.
+func (s *Store) CountPasswordAttempt(ctx context.Context, id int) (PasswordAttempt, error) {
+	var a PasswordAttempt
+	var last *time.Time
+	var now time.Time
+	// The main query sees the row as it was before the update, which is the
+	// last attempt an uncounted one has to wait after.
+	err := s.pool.QueryRow(ctx, `
+		WITH clock AS (SELECT (statement_timestamp() AT TIME ZONE 'UTC')::timestamp(3) AS now),
+		attempt AS (
+			UPDATE "User"
+			SET "passwordRetries" = "passwordRetries" + 1, "passwordRetryAt" = clock.now, "updatedAt" = clock.now
+			FROM clock
+			WHERE id = $1 AND (
+				"passwordRetries" < $2
+				OR "passwordRetryAt" IS NULL
+				OR "passwordRetryAt" <= clock.now - $3 * interval '1 millisecond'
+				-- Only the database's clock going back can leave a time this far ahead, so it shouldn't lock the account
+				OR "passwordRetryAt" > clock.now + $3 * interval '1 millisecond'
+			)
+			RETURNING id
+		)
+		SELECT EXISTS (SELECT FROM attempt), u.id IS NOT NULL, u."passwordRetryAt", clock.now
+		FROM clock LEFT JOIN "User" u ON u.id = $1`,
+		id, MaxPasswordRetries, PasswordRetryDelay.Milliseconds()).Scan(&a.Counted, &a.Found, &last, &now)
+	if err != nil || a.Counted || last == nil {
+		return a, err
 	}
-	return at, err == nil, err
+	a.Wait = last.Add(PasswordRetryDelay).Sub(now)
+	return a, nil
 }
 
 func (s *Store) ResetPasswordRetries(ctx context.Context, id int, now time.Time) error {

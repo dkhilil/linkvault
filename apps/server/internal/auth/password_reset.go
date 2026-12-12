@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -17,8 +18,8 @@ import (
 	"github.com/hankeybannister/linkvault/apps/server/internal/validate"
 )
 
-// A reset link lasts a day. An address gets at most PasswordResetLimit links
-// within PasswordResetWindow.
+// A reset link lasts a day. An address, registered or not, is limited to
+// PasswordResetLimit requests within PasswordResetWindow.
 const (
 	PasswordResetTTL    = 24 * time.Hour
 	PasswordResetWindow = 5 * time.Minute
@@ -57,14 +58,7 @@ func (h *Email) ForgotPassword(w http.ResponseWriter, r *http.Request) {
 	lower := strings.ToLower(email)
 	ctx := r.Context()
 
-	// Reset tokens are stored under the account's email, which is lowercase
-	// unless an older account was created with capitals.
-	recent, err := h.Store.countPasswordResets(ctx, []string{email, lower}, h.now().Add(-PasswordResetWindow))
-	if err != nil {
-		httpx.ServerError(w, r, err)
-		return
-	}
-	if recent >= PasswordResetLimit {
+	if !h.resetRequests.allow(lower, h.now()) {
 		httpx.Response(w, http.StatusBadRequest, "Too many requests. Please try again later.")
 		return
 	}
@@ -151,12 +145,47 @@ func (h *Email) ResetPassword(w http.ResponseWriter, r *http.Request) {
 	httpx.Response(w, http.StatusOK, "Password has been reset successfully.")
 }
 
-func (s *Store) countPasswordResets(ctx context.Context, identifiers []string, since time.Time) (int, error) {
-	var count int
-	err := s.pool.QueryRow(ctx,
-		`SELECT count(*) FROM "PasswordResetToken" WHERE identifier = ANY($1) AND "createdAt" > $2`,
-		identifiers, since.UTC()).Scan(&count)
-	return count, err
+// resetRequests counts reset requests by address, registered or not: a limit
+// that only registered addresses reach would tell which ones have an account.
+// The counts live in memory, so a restart only lets PasswordResetLimit more
+// requests through.
+type resetRequests struct {
+	mu        sync.Mutex
+	times     map[string][]time.Time // by lowercase email, oldest first
+	lastSweep time.Time
+}
+
+// allow records a request for email at now, unless the address already had
+// PasswordResetLimit requests within PasswordResetWindow.
+func (r *resetRequests) allow(email string, now time.Time) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	since := now.Add(-PasswordResetWindow)
+
+	// Forget addresses with no recent request once a window, so requests for
+	// many addresses don't pile up.
+	if r.times == nil || r.lastSweep.Before(since) {
+		for key, times := range r.times {
+			if !times[len(times)-1].After(since) {
+				delete(r.times, key)
+			}
+		}
+		if r.times == nil {
+			r.times = map[string][]time.Time{}
+		}
+		r.lastSweep = now
+	}
+
+	recent := r.times[email]
+	for len(recent) > 0 && !recent[0].After(since) {
+		recent = recent[1:]
+	}
+	if len(recent) >= PasswordResetLimit {
+		r.times[email] = recent
+		return false
+	}
+	r.times[email] = append(recent, now)
+	return true
 }
 
 type resetAccount struct{ email, name string }

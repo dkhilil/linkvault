@@ -22,7 +22,8 @@ type Email struct {
 	DemoBlocked func(http.ResponseWriter) bool
 	Now         func() time.Time
 
-	background sync.WaitGroup
+	background    sync.WaitGroup
+	resetRequests resetRequests
 }
 
 // Wait waits for the reset emails that are still being sent.
