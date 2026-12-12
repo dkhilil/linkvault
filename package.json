@@ -28,6 +28,7 @@
   },
   "devDependencies": {
     "handlebars": "^4.7.10",
+    "jsdom": "^22.1.0",
     "vitest": "^4.1.0"
   },
   "dependencies": {

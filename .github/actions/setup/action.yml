@@ -28,6 +28,8 @@ runs:
       if: inputs.browsers == 'true'
       shell: bash
       run: |
-        shell=$(find ~/.cache/ms-playwright -path '*chromium_headless_shell-*' -name headless_shell -type f | head -n 1)
+        # Playwright's x64 build is Chrome for Testing's chrome-headless-shell;
+        # its arm64 build is still named headless_shell.
+        shell=$(find ~/.cache/ms-playwright -path '*chromium_headless_shell-*' -type f \( -name chrome-headless-shell -o -name headless_shell \) | head -n 1)
         test -n "$shell" || { echo "Playwright's headless shell is missing"; exit 1; }
         echo "PLAYWRIGHT_LAUNCH_OPTIONS_EXECUTABLE_PATH=$shell" >> "$GITHUB_ENV"
