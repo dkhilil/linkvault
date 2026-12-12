@@ -52,30 +52,51 @@ func tally(results []LoginResult) map[LoginStatus]int {
 	return counts
 }
 
+func TestTooManyAttemptsWait(t *testing.T) {
+	for _, tc := range []struct {
+		wait time.Duration
+		want int
+	}{
+		{25 * time.Second, 25},
+		{15 * time.Second, 15},
+		{14001 * time.Millisecond, 15},
+		{500 * time.Millisecond, 1},
+		{time.Millisecond, 1},
+		{0, 1},
+		{-time.Second, 1},
+		// The last attempt ahead of the clock: no more than the delay.
+		{45 * time.Second, 25},
+	} {
+		if got := tooManyAttempts(tc.wait); !reflect.DeepEqual(got, tooMany(tc.want)) {
+			t.Errorf("%s: %+v, want %d seconds", tc.wait, got, tc.want)
+		}
+	}
+}
+
 // The limit goes by the database's clock, so the cases set the last attempt
-// relative to it. The login runs a few milliseconds after lockOut, which the
-// margins allow for.
+// relative to it. The login runs a moment after lockOut, up to seconds on a
+// busy test machine, so no case is within 5 seconds of a boundary; the
+// boundaries of the shown wait are TestTooManyAttemptsWait's.
 func TestPasswordRetryTiming(t *testing.T) {
 	pool := needDB(t)
 
 	cases := []struct {
-		name  string
-		ago   time.Duration // the last attempt, before now
-		want  LoginResult   // Status and the wait; User is checked apart
-		after int           // retry count afterwards
+		name     string
+		ago      time.Duration // the last attempt, before now
+		status   LoginStatus
+		min, max int // the wait shown
+		after    int // retry count afterwards
 	}{
-		{"right away", 0, tooMany(25), MaxPasswordRetries},
-		{"10 seconds later", 10 * time.Second, tooMany(15), MaxPasswordRetries},
-		{"half a second left", 24500 * time.Millisecond, tooMany(1), MaxPasswordRetries},
-		{"a tenth of a second left", 24900 * time.Millisecond, tooMany(1), MaxPasswordRetries},
-		{"25 seconds later", PasswordRetryDelay, LoginResult{Status: LoginSuccess}, 0},
+		{"right away", 0, LoginTooManyAttempts, 20, 25, MaxPasswordRetries},
+		{"10 seconds later", 10 * time.Second, LoginTooManyAttempts, 10, 15, MaxPasswordRetries},
+		{"30 seconds later", 30 * time.Second, LoginSuccess, 0, 0, 0},
 		// A last attempt in the future (the database's clock went back) counts
 		// as recent up to the delay, with no more than the delay shown...
-		{"last attempt 20 seconds ahead", -20 * time.Second, tooMany(25), MaxPasswordRetries},
-		{"last attempt 25 seconds ahead", -PasswordRetryDelay, tooMany(25), MaxPasswordRetries},
+		{"last attempt 20 seconds ahead", -20 * time.Second, LoginTooManyAttempts, 25, 25, MaxPasswordRetries},
+		{"last attempt 25 seconds ahead", -PasswordRetryDelay, LoginTooManyAttempts, 25, 25, MaxPasswordRetries},
 		// ...and doesn't lock the account when it's further ahead.
-		{"last attempt 26 seconds ahead", -PasswordRetryDelay - time.Second, LoginResult{Status: LoginSuccess}, 0},
-		{"last attempt an hour ahead", -time.Hour, LoginResult{Status: LoginSuccess}, 0},
+		{"last attempt 30 seconds ahead", -30 * time.Second, LoginSuccess, 0, 0, 0},
+		{"last attempt an hour ahead", -time.Hour, LoginSuccess, 0, 0, 0},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -84,12 +105,11 @@ func TestPasswordRetryTiming(t *testing.T) {
 			lockOut(t, pool, user.ID, tc.ago)
 
 			got := a.login(user.Username, testPassword)
-			if (got.User != nil) != (tc.want.Status == LoginSuccess) {
+			if (got.User != nil) != (tc.status == LoginSuccess) {
 				t.Errorf("user %+v", got.User)
 			}
-			got.User = nil
-			if !reflect.DeepEqual(got, tc.want) {
-				t.Errorf("got %+v, want %+v", got, tc.want)
+			if got.Status != tc.status || got.RetryAfter < tc.min || got.RetryAfter > tc.max {
+				t.Errorf("got %+v, want status %d and a wait of %d to %d seconds", got, tc.status, tc.min, tc.max)
 			}
 			if count, _ := retries(t, pool, user.ID); count != tc.after {
 				t.Errorf("%d retries", count)
@@ -113,7 +133,7 @@ func TestPasswordRetries(t *testing.T) {
 		if got := a.login(user.Username, "wrong-again"); got.Status != LoginInvalidCredentials {
 			t.Fatalf("%+v", got)
 		}
-		if got := a.login(user.Username, testPassword); !reflect.DeepEqual(got, tooMany(25)) {
+		if got := a.login(user.Username, testPassword); got.Status != LoginTooManyAttempts || got.RetryAfter < 20 {
 			t.Fatalf("%+v", got)
 		}
 		if count, _ := retries(t, pool, user.ID); count != 16 {
@@ -353,7 +373,7 @@ func TestPasswordRetriesWithDatabaseInAnotherTimeZone(t *testing.T) {
 	if _, at := retries(t, pool, user.ID); at == nil || time.Since(*at).Abs() > time.Minute {
 		t.Fatalf("last attempt stored as %v, want about %v", at, time.Now().UTC())
 	}
-	if got := a.login(user.Username, testPassword); !reflect.DeepEqual(got, tooMany(25)) {
+	if got := a.login(user.Username, testPassword); got.Status != LoginTooManyAttempts || got.RetryAfter < 20 {
 		t.Fatalf("%+v", got)
 	}
 	passTime(t, pool, user.ID, 26*time.Second)

@@ -156,18 +156,7 @@ func (c *Credentials) checkPassword(ctx context.Context, user *User, password st
 			return LoginResult{Status: LoginInvalidCredentials}, nil
 		}
 
-		wait := math.Ceil(attempt.Wait.Seconds())
-		retryAfter := int(min(max(wait, 1), PasswordRetryDelay.Seconds()))
-
-		plural := "s"
-		if retryAfter == 1 {
-			plural = ""
-		}
-		return LoginResult{
-			Status:     LoginTooManyAttempts,
-			Message:    fmt.Sprintf("Too many incorrect passwords. Please try again in %d second%s.", retryAfter, plural),
-			RetryAfter: retryAfter,
-		}, nil
+		return tooManyAttempts(attempt.Wait), nil
 	}
 
 	if !passwordMatches(*user.Password, password) {
@@ -178,6 +167,21 @@ func (c *Credentials) checkPassword(ctx context.Context, user *User, password st
 		return LoginResult{}, err
 	}
 	return LoginResult{Status: LoginSuccess}, nil
+}
+
+// tooManyAttempts tells to wait out wait, in whole seconds: at least one and
+// no more than the delay, whatever a clock that went back left.
+func tooManyAttempts(wait time.Duration) LoginResult {
+	retryAfter := int(min(max(math.Ceil(wait.Seconds()), 1), PasswordRetryDelay.Seconds()))
+	plural := "s"
+	if retryAfter == 1 {
+		plural = ""
+	}
+	return LoginResult{
+		Status:     LoginTooManyAttempts,
+		Message:    fmt.Sprintf("Too many incorrect passwords. Please try again in %d second%s.", retryAfter, plural),
+		RetryAfter: retryAfter,
+	}
 }
 
 // passwordMatches compares like the bcrypt package of the Next.js app, which
