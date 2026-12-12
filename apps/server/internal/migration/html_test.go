@@ -403,9 +403,8 @@ func TestImportHTMLExports(t *testing.T) {
 	})
 
 	t.Run("reads files the way the DOM and himalaya did", func(t *testing.T) {
-		// Names keep entities as the serialised DOM wrote them; descriptions
-		// come only from the outermost lists; a folder name starting with
-		// markup is untitled.
+		// Names and descriptions are decoded; links in folders keep their
+		// description; a folder name starting with markup is untitled.
 		u := e.User("quirks")
 		e.importFile(u, htmlFile, netscape+`<DL><p>
 <DT><H3>Fish &amp; Chips</H3>
@@ -418,15 +417,15 @@ func TestImportHTMLExports(t *testing.T) {
 <DT><A HREF="https://example.com/root">Root</A>
 <DD>Outer &amp; description
 </DL><p>`)
-		equal(t, "collections", e.collections(u.ID), [][2]string{{"Fish &amp; Chips", "<nil>"}, {"Untitled Collection", "<nil>"}, {"Imports", "<nil>"}})
+		equal(t, "collections", e.collections(u.ID), [][2]string{{"Fish & Chips", "<nil>"}, {"Untitled Collection", "<nil>"}, {"Imports", "<nil>"}})
 		var links []string
 		for _, l := range e.links(u.ID) {
 			links = append(links, l.Name+"|"+l.url()+"|"+strings.Join(l.Tags, ",")+"|"+l.Description)
 		}
 		equal(t, "links", links, []string{
-			"Cod &lt;3 &amp; more|https://example.com/fish?a=1&b=2|a&b,c|",
+			"Cod <3 & more|https://example.com/fish?a=1&b=2|a&b,c|Nested description",
 			"Bold|https://example.com/bold||",
-			"Root|https://example.com/root||Outer &amp; description",
+			"Root|https://example.com/root||Outer & description",
 		})
 	})
 }

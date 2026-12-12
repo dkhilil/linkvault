@@ -23,9 +23,9 @@ import (
 // The controller parsed the file with jsdom, removed META and P elements,
 // serialised the document again and parsed that with himalaya, whose tree
 // it walked. The same steps run here (an HTML5 parser, parse5's serialiser,
-// a port of himalaya), so files are read the same way, down to oddities
-// such as entities left escaped in link and folder names ("Fish &amp;
-// Chips") and descriptions only in the outermost lists.
+// a port of himalaya), so files are read the same way, with two of its bugs
+// fixed: names and descriptions kept their entities ("Fish &amp; Chips"),
+// and only links in the outermost lists kept their DD.
 func (h *Handler) importHTML(ctx context.Context, userID int, raw any) (result, error) {
 	// The parser refuses more than 512 open elements (some 250 nested
 	// folders), which also bounds the recursion below. jsdom ran out of
@@ -197,8 +197,8 @@ func serializeChildren(b *strings.Builder, n *html.Node) {
 	}
 }
 
-// processNodes is the controller's processNodes: in the outermost DL of each
-// branch, the DD after a DT moves into the DT's link, as its description.
+// processNodes is the controller's processNodes: in every DL, the DD after a
+// DT moves into the DT's link, as its description.
 func processNodes(nodes []*hNode) {
 	var find func(n *hNode)
 	find = func(n *hNode) {
@@ -223,6 +223,10 @@ func processNodes(nodes []*hNode) {
 					break
 				}
 			}
+		}
+		// A folder's own DL sits inside its DT.
+		for _, c := range n.children {
+			find(c)
 		}
 	}
 	for _, n := range nodes {
@@ -262,8 +266,10 @@ func (b *bookmarks) process(n *hNode, parent int) error {
 					continue
 				}
 				name := "Untitled Collection"
-				if len(h3.children) > 0 && h3.children[0].content != "" {
-					name = h3.children[0].content
+				if len(h3.children) > 0 {
+					if decoded := stdhtml.UnescapeString(h3.children[0].content); decoded != "" {
+						name = decoded
+					}
 				}
 				var err error
 				if collectionID, err = b.collection(name, parent); err != nil {
@@ -302,7 +308,7 @@ func (b *bookmarks) link(a *hNode, parent int) error {
 	l := htmlLink{url: url, name: undefined}
 	for _, c := range a.children {
 		if c.kind == "text" {
-			l.name = c.content
+			l.name = stdhtml.UnescapeString(c.content)
 			break
 		}
 	}
@@ -319,7 +325,7 @@ func (b *bookmarks) link(a *hNode, parent int) error {
 	for _, dd := range a.children {
 		if dd.isElement("dd") {
 			if len(dd.children) > 0 {
-				l.description = dd.children[0].content
+				l.description = stdhtml.UnescapeString(dd.children[0].content)
 			}
 			break
 		}
