@@ -2,7 +2,9 @@
 // database migrations, it serves the API and the web UI build (UI_DIR) and
 // runs the background jobs: preserving links, search indexing, RSS polling.
 // `linkvault backup restore` restores a user's Google Drive backup (see
-// backup.go); `linkvault migrate` only applies the migrations (migrate.go).
+// backup.go); `linkvault migrate` only applies the migrations (migrate.go);
+// `linkvault links recheck` deletes dead links and queues the rest for a
+// reader view (links.go).
 package main
 
 import (
@@ -26,6 +28,13 @@ import (
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == "backup" {
 		if err := backupCommand(os.Args[2:]); err != nil {
+			fmt.Fprintln(os.Stderr, "error:", err)
+			os.Exit(1)
+		}
+		return
+	}
+	if len(os.Args) > 1 && os.Args[1] == "links" {
+		if err := linksCommand(os.Args[2:]); err != nil {
 			fmt.Fprintln(os.Stderr, "error:", err)
 			os.Exit(1)
 		}

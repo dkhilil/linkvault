@@ -39,6 +39,9 @@ type Client struct {
 	// to the proxy. nil means a plain net.Dialer; tests point it at local
 	// servers.
 	Dial func(ctx context.Context, network, address string) (net.Conn, error)
+	// UserAgent replaces "LinkVault (Server-Side Fetch)", for checks that
+	// sites answer differently when they don't see a browser.
+	UserAgent string
 
 	// proxyErr is an unparsable PROXY, which fails every request.
 	proxyErr error
@@ -162,7 +165,11 @@ func (c *Client) do(ctx context.Context, method, rawURL string) (*http.Response,
 		if err != nil {
 			return nil, err
 		}
-		req.Header.Set("User-Agent", userAgent)
+		if c.UserAgent != "" {
+			req.Header.Set("User-Agent", c.UserAgent)
+		} else {
+			req.Header.Set("User-Agent", userAgent)
+		}
 		req.Header.Set("Accept", "*/*")
 		resp, err := c.client().Do(req)
 		if err != nil {
