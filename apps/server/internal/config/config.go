@@ -99,6 +99,9 @@ type PublicSettings struct {
 	// GoogleDriveBackup is whether users can back up to Google Drive: the
 	// OAuth client is configured (GOOGLE_DRIVE_CLIENT_ID and _SECRET).
 	GoogleDriveBackup bool
+	// Chat is whether users can chat with their bookmarks: a model provider
+	// is configured (CHAT_API_KEY).
+	Chat bool
 }
 
 func (c *Config) EmailEnabled() bool { return c.EmailFrom != "" && c.EmailServer != "" }
@@ -184,6 +187,7 @@ func LoadPublic(getenv func(string) string) PublicSettings {
 		UserContentDomain:         getenv("NEXT_PUBLIC_USER_CONTENT_DOMAIN"),
 		Demo:                      demo,
 		GoogleDriveBackup:         getenv("GOOGLE_DRIVE_CLIENT_ID") != "" && getenv("GOOGLE_DRIVE_CLIENT_SECRET") != "",
+		Chat:                      getenv("CHAT_API_KEY") != "",
 	}
 	if demo {
 		s.DemoUsername = getenv("NEXT_PUBLIC_DEMO_USERNAME")

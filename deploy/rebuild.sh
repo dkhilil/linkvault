@@ -17,7 +17,7 @@ quiet() {
 }
 image_id() { docker image inspect -f '{{.Id}}' "$1" 2>/dev/null || true; }
 chromium() { docker run --rm --entrypoint dpkg-query "$1" -W -f '${Version}' chromium-headless-shell 2>/dev/null || echo '?'; }
-postgres_version() { docker run --rm --entrypoint postgres postgres:16-alpine --version 2>/dev/null | awk '{print $NF}'; }
+postgres_version() { docker run --rm --entrypoint postgres linkvault-postgres:latest --version 2>/dev/null | awk '{print $NF}'; }
 
 wait_healthy() {
 	container=$(compose ps -q linkvault)
@@ -28,9 +28,9 @@ wait_healthy() {
 	return 1
 }
 
-# The images this deployment builds, besides the app: Caddy and the backup
-# only when their profile is on.
-extra=""
+# The images this deployment builds, besides the app: PostgreSQL (with
+# pgvector), and Caddy and the backup only when their profile is on.
+extra="postgres"
 for service in caddy backup; do
 	compose config --services | grep -qx "$service" && extra="$extra $service"
 done
@@ -44,9 +44,9 @@ old_postgres=$(postgres_version)
 # cached with the packages of the last build, even with a newer base image.
 # The other stages rebuild when their pulled base image changed.
 quiet docker build --pull --no-cache-filter main-app -t linkvault:latest .
-# Caddy (built with its DNS plugin) and the backup (restic from Alpine) are
-# small, so they are rebuilt whole.
-[ -n "$extra" ] && quiet compose build --pull --no-cache $extra
+# PostgreSQL (pgvector compiled in), Caddy (built with its DNS plugin) and
+# the backup (restic from Alpine) are small, so they are rebuilt whole.
+quiet compose build --pull --no-cache $extra
 quiet compose pull --ignore-buildable
 
 new_app=$(image_id linkvault:latest)

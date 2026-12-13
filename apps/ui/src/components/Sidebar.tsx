@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import Wordmark, { LogoMark } from "@/components/Wordmark";
 import { useCollections } from "@linkwarden/router/collections";
 import { useTags } from "@linkwarden/router/tags";
+import { useConfig } from "@linkwarden/router/config";
 import TagListing from "./TagListing";
 import { Button } from "./ui/button";
 import {
@@ -42,6 +43,7 @@ export default function Sidebar({
   sidebarIsCollapsed?: boolean;
 }) {
   const { t } = useTranslation();
+  const { data: config } = useConfig();
   const { ref, inView } = useInView();
   const [tagDisclosure, setTagDisclosure] = useState<boolean>(() => {
     const storedValue = localStorage.getItem("tagDisclosure");
@@ -148,6 +150,15 @@ export default function Sidebar({
               active={active === `/links/pinned`}
               sidebarIsCollapsed={collapsed}
             />
+            {config?.CHAT && (
+              <SidebarHighlightLink
+                title={t("chat")}
+                href={`/chat`}
+                icon={"bi-chat-dots"}
+                active={active === `/chat`}
+                sidebarIsCollapsed={collapsed}
+              />
+            )}
             <SidebarHighlightLink
               title={t("collections")}
               href={`/collections`}

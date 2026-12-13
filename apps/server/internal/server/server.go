@@ -15,6 +15,7 @@ import (
 	"github.com/hankeybannister/linkvault/apps/server/internal/archives"
 	"github.com/hankeybannister/linkvault/apps/server/internal/auth"
 	"github.com/hankeybannister/linkvault/apps/server/internal/backup"
+	"github.com/hankeybannister/linkvault/apps/server/internal/chat"
 	"github.com/hankeybannister/linkvault/apps/server/internal/collections"
 	"github.com/hankeybannister/linkvault/apps/server/internal/config"
 	"github.com/hankeybannister/linkvault/apps/server/internal/favicon"
@@ -101,6 +102,7 @@ func New(cfg *config.Config, pool *pgxpool.Pool) (handler http.Handler, flush fu
 	(&favicon.Handler{Fetch: safefetch.Default}).Register(mux)
 	(&worker.Handler{Deps: deps}).Register(mux)
 	(&migration.Handler{Deps: deps, Settings: migration.LoadSettings(os.Getenv)}).Register(mux)
+	(&chat.Handler{Deps: deps, Provider: &chat.Provider{Settings: chat.LoadSettings(os.Getenv)}}).Register(mux)
 	backups, err := backup.New(deps, cfg.Backup, googleEndpoints)
 	if err != nil {
 		return nil, nil, err

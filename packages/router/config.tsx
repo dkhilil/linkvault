@@ -14,6 +14,7 @@ export type Config = {
   POSTHOG_KEY: string | null;
   POSTHOG_HOST: string | null;
   GOOGLE_DRIVE_BACKUP: boolean;
+  CHAT: boolean;
 };
 
 const normalizeVersion = (version?: string | null) => {

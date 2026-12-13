@@ -52,6 +52,7 @@ export const router = createBrowserRouter([
           { path: "/tags", lazy: page(() => import("@/pages/tags/tags")) },
           { path: "/tags/:id", lazy: page(() => import("@/pages/tags/tag")) },
           { path: "/search", lazy: page(() => import("@/pages/search")) },
+          { path: "/chat", lazy: page(() => import("@/pages/chat")) },
         ],
       },
       { path: "/links/:id", lazy: page(() => import("@/pages/links/link")) },

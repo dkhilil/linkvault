@@ -1,6 +1,7 @@
 services:
   postgres:
-    image: postgres:16-alpine
+    # PostgreSQL 16 (Alpine) with pgvector, for the chat's passage vectors.
+    build: ./deploy/postgres
     env_file: .env
     restart: always
     volumes:

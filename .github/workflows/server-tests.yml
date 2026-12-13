@@ -10,7 +10,7 @@ jobs:
     timeout-minutes: 15
     services:
       postgres:
-        image: postgres:16-alpine
+        image: pgvector/pgvector:pg16 # PostgreSQL 16 with pgvector; deploy/postgres builds the same on Alpine
         env:
           POSTGRES_PASSWORD: password
           POSTGRES_DB: linkvault

@@ -7,8 +7,10 @@
 name: linkvault
 
 services:
+  # PostgreSQL 16 (Alpine) with pgvector, for the chat's passage vectors.
   postgres:
-    image: postgres:16-alpine
+    build: ./postgres
+    image: linkvault-postgres:latest
     env_file: ../.env
     restart: unless-stopped
     volumes:

@@ -64,12 +64,13 @@ The web app only records intent. The Go server runs the heavy lifting in backgro
 
 - At start, `internal/dbmigrate` applies the pending Prisma migrations of `packages/prisma/migrations` (what `prisma migrate deploy` does).
 - `internal/preserve` claims unpreserved links fairly across users, drives a headless Chromium (`internal/browser`, outbound traffic through the SSRF-checking proxy `internal/ssrfproxy`) to produce a screenshot, PDF, readability text, preview image and single-file HTML (Rust `monolith` binary), and optionally pushes to the Wayback Machine. Artifacts go through `internal/storage`, so they land on disk or in S3.
+- `internal/chat` (only with `CHAT_API_KEY`) keeps each preserved link's passages (`LinkPassage`: passage 0 its details, then its page text in pieces) and their embeddings (pgvector `vector(1024)`, HNSW cosine index) current, redoing a link when its `updatedAt` passes `LinkPassageSource.linkUpdatedAt` and its text hash or the model changed. `/api/v1/chat` answers a conversation as server-sent events (sources, deltas, done/error) from passages found by embedding and full-text words (reciprocal rank fusion), within the user's accessible collections; `/api/v1/chat/status` counts indexed links. Both models are called over an OpenAI-compatible API; DB tests use a fake provider. `linkvault-server links recheck` (`internal/linkcheck`) deletes dead links and queues the rest for a reader view.
 - `internal/searchindex` writes each link's PostgreSQL full-text vector (`Link."searchVector"`, built by the SQL function `link_search_vector`) whenever its `indexVersion` is behind `SEARCH_INDEX_VERSION` (null after its searchable data changed, or after the version is bumped to re-index everything). Search queries match that column. Go handlers that change searchable data refresh the vector in the same transaction.
 - `internal/rss` polls the RSS subscriptions and adds their new items as links.
 
 ### Infrastructure dependencies
 
-PostgreSQL (Prisma; also full-text search, with the `unaccent` extension), Chromium via Playwright plus the `monolith` binary (preservation), optional S3-compatible storage, optional SMTP.
+PostgreSQL 16 (Prisma; also full-text search, with the `unaccent` extension, and the chat's vectors, with `pgvector`: `deploy/postgres` builds the image), Chromium via Playwright plus the `monolith` binary (preservation), optional S3-compatible storage, optional SMTP.
 
 ## Commands
 

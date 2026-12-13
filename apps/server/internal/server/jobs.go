@@ -11,6 +11,7 @@ import (
 	"github.com/hankeybannister/linkvault/apps/server/internal/api"
 	"github.com/hankeybannister/linkvault/apps/server/internal/archives"
 	"github.com/hankeybannister/linkvault/apps/server/internal/browser"
+	"github.com/hankeybannister/linkvault/apps/server/internal/chat"
 	"github.com/hankeybannister/linkvault/apps/server/internal/config"
 	"github.com/hankeybannister/linkvault/apps/server/internal/preserve"
 	"github.com/hankeybannister/linkvault/apps/server/internal/preview"
@@ -22,8 +23,9 @@ import (
 )
 
 // StartJobs starts the background work: preserving new links, keeping the
-// search index current and polling RSS feeds. stop cancels them, waits
-// for them to finish and closes the browser.
+// search index and (with a chat model configured) the chat's passages
+// current, and polling RSS feeds. stop cancels them, waits for them to
+// finish and closes the browser.
 func StartJobs(cfg *config.Config, pool *pgxpool.Pool) (stop func(), err error) {
 	files, err := storage.New(cfg.Storage)
 	if err != nil {
@@ -56,6 +58,10 @@ func StartJobs(cfg *config.Config, pool *pgxpool.Pool) (stop func(), err error) 
 	wg.Go(func() { preserver.Run(ctx) })
 	wg.Go(func() { searchindex.Run(ctx, pool, searchindex.LoadSettings(os.Getenv)) })
 	wg.Go(func() { feeds.Run(ctx) })
+	if s := chat.LoadSettings(os.Getenv); s.Enabled() {
+		indexer := &chat.Indexer{Pool: pool, Provider: &chat.Provider{Settings: s}, Now: now}
+		wg.Go(func() { indexer.Run(ctx) })
+	}
 
 	return func() {
 		cancel()

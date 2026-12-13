@@ -79,6 +79,10 @@ Run the rsync from step 1, then:
 ssh linkvault 'cd /opt/linkvault && docker compose --env-file .env -f deploy/compose.yaml up -d --build && docker image prune -f'
 ```
 
+### Upgrading from a version with the plain PostgreSQL image
+
+The database now runs `linkvault-postgres`, built from `deploy/postgres`: the same `postgres:16-alpine` with the pgvector extension compiled in, for the chat. It's the same PostgreSQL on the same data folder, so nothing is converted: the redeploy builds the image (about a minute) and recreates the database container, and the app's next start creates the extension and the passage tables. Restoring a `pg_dump` taken since then needs this image too (the dump creates the extension).
+
 ### Upgrading from a version with the Node worker
 
 The image now holds no Node: the Go server also runs the background jobs (preserving links with Chromium's headless shell and monolith, search indexing, RSS polling) and applies the database migrations itself when it starts, in place of `prisma migrate deploy`. Its migration records are Prisma's, so nothing changes in the database and `.env` stays as it is. Redeploy as above.
@@ -106,6 +110,27 @@ The image now runs the Go server and the worker only; the Go server also serves 
 ```bash
 ssh linkvault 'cd /opt/linkvault && rm -rf apps/web/.next apps/web/public'
 ```
+
+## Chat with your bookmarks (optional)
+
+With a model provider configured, the sidebar gets a Chat page: questions are answered from the user's own bookmarks, with numbered links to the bookmarks used. Each link is cut into passages (its title, address, note and tags, then its saved page text), and every passage gets an embedding, stored in PostgreSQL with pgvector. A question is matched both by embedding and by the full-text search words, and the best passages go to a chat model. Only links in collections the user can read are searched. Both models run at an OpenAI-compatible API, by default [DeepInfra](https://deepinfra.com/); the server only sends requests, so a Raspberry Pi is plenty.
+
+```bash
+CHAT_API_KEY=<the provider's API key>
+# optional: CHAT_API_URL (default https://api.deepinfra.com/v1/openai), CHAT_MODEL (default Qwen/Qwen4-35B-A3B),
+# CHAT_EMBEDDING_MODEL (default BAAI/bge-m3; it must make 1024-number vectors, and changing it indexes everything again)
+```
+
+The passages and the questions go to the provider. Cost at DeepInfra's December 2026 prices: indexing 2,000 links with page text is about 10 million tokens of embeddings, $0.10; a question with its passages is about 5,000 tokens in and 300 out, a tenth of a cent. Links are indexed in the background once they are preserved, newest first, and again after an edit that changed what their passages are made from. The Chat page shows how many links are searchable by their page text.
+
+Links saved without a reader view (an import with preservation off) are found by title and note only. `linkvault-server links recheck` fixes that for links saved since a date: it checks each one, deletes the dead ones (the domain no longer exists, HTTP 404 or 410, or the server refuses connections, on two checks three minutes apart), after writing them to a bookmarks file that Settings > Account > Import can read back, and queues the others for a reader view only. Pages that answer 403, 429, a server error or a timeout are kept: a browser may still get through.
+
+```bash
+ssh linkvault 'cd /opt/linkvault && docker compose --env-file .env -f deploy/compose.yaml exec linkvault linkvault-server links recheck --since 2020-01-01 --dry-run --report /tmp/recheck.tsv'
+ssh linkvault 'cd /opt/linkvault && docker compose --env-file .env -f deploy/compose.yaml exec linkvault linkvault-server links recheck --since 2020-01-01 --deleted /tmp/deleted.html --report /tmp/recheck.tsv'
+```
+
+Copy the files out of the container with `docker cp linkvault-linkvault-1:/tmp/deleted.html .` before it's recreated.
 
 ## Google Drive backup (optional)
 

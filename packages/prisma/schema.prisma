@@ -135,15 +135,15 @@ model UsersAndCollections {
 }
 
 model Link {
-  id              Int         @id @default(autoincrement())
-  name            String      @default("")
-  type            String      @default("url")
-  description     String      @default("")
+  id              Int                      @id @default(autoincrement())
+  name            String                   @default("")
+  type            String                   @default("url")
+  description     String                   @default("")
   highlight       Highlight[]
-  pinnedBy        User[]      @relation("PinnedLinks")
-  createdBy       User?       @relation("CreatedLinks", fields: [createdById], references: [id], onDelete: Cascade)
+  pinnedBy        User[]                   @relation("PinnedLinks")
+  createdBy       User?                    @relation("CreatedLinks", fields: [createdById], references: [id], onDelete: Cascade)
   createdById     Int?
-  collection      Collection  @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  collection      Collection               @relation(fields: [collectionId], references: [id], onDelete: Cascade)
   collectionId    Int
   collectionOrder Float
   tags            Tag[]
@@ -157,20 +157,53 @@ model Link {
   pdf             String?
   readable        String?
   monolith        String?
-  clientSide      Boolean     @default(false)
+  clientSide      Boolean                  @default(false)
   metaDescription String?
   // The link's words for full-text search, written by the server's indexing
   // (apps/server/internal/searchindex) whenever indexVersion is behind.
   searchVector    Unsupported("tsvector")?
   indexVersion    Int?
+  passages        LinkPassage[]
+  passageSource   LinkPassageSource?
   lastPreserved   DateTime?
   importDate      DateTime?
-  createdAt       DateTime    @default(now())
-  updatedAt       DateTime    @default(now()) @updatedAt
+  createdAt       DateTime                 @default(now())
+  updatedAt       DateTime                 @default(now()) @updatedAt
 
   @@index([collectionId])
   @@index([collectionId, collectionOrder, id])
   @@index([searchVector], type: Gin)
+}
+
+// A passage of a link for the chat, with its embedding, written by the
+// server's chat indexing (apps/server/internal/chat). Passage 0 is the link's
+// own details (name, URL, description, tags, collection), the others its page
+// text in order. The cosine HNSW index on embedding is created in the
+// migration's SQL, which Prisma can't express: if `prisma migrate dev` offers
+// to drop "LinkPassage_embedding_idx", remove that from the new migration.
+model LinkPassage {
+  id        Int                         @id @default(autoincrement())
+  link      Link                        @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  linkId    Int
+  position  Int
+  content   String
+  embedding Unsupported("vector(1024)")
+
+  @@unique([linkId, position])
+}
+
+// What a link's passages were made from, so they are made again only when
+// the link changed (its updatedAt moved on and the text hash differs) or the
+// embedding model did.
+model LinkPassageSource {
+  link          Link     @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  linkId        Int      @id
+  // sha256 of the text the passages were cut from, hex.
+  hash          String
+  model         String
+  // The link's updatedAt when its passages were checked.
+  linkUpdatedAt DateTime
+  indexedAt     DateTime
 }
 
 model Tag {

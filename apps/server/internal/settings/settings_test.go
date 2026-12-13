@@ -52,7 +52,8 @@ func TestConfigUnsetValuesAreNull(t *testing.T) {
 		"DEMO_PASSWORD": null,
 		"POSTHOG_KEY": null,
 		"POSTHOG_HOST": null,
-		"GOOGLE_DRIVE_BACKUP": false
+		"GOOGLE_DRIVE_BACKUP": false,
+		"CHAT": false
 	}}`)
 	// Any method, like the Next.js route.
 	for _, method := range []string{http.MethodGet, http.MethodPost} {
@@ -77,6 +78,7 @@ func TestConfigValues(t *testing.T) {
 		PostHogKey:                "phc_test",
 		PostHogHost:               "https://eu.i.posthog.com",
 		GoogleDriveBackup:         true,
+		Chat:                      true,
 	}}
 
 	want := parse(t, `{"response": {
@@ -92,7 +94,8 @@ func TestConfigValues(t *testing.T) {
 		"DEMO_PASSWORD": "demo-password",
 		"POSTHOG_KEY": "phc_test",
 		"POSTHOG_HOST": "https://eu.i.posthog.com",
-		"GOOGLE_DRIVE_BACKUP": true
+		"GOOGLE_DRIVE_BACKUP": true,
+		"CHAT": true
 	}}`)
 	if got := serve(t, h, http.MethodGet, "/api/v1/config"); !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v", got)

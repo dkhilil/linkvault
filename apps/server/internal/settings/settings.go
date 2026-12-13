@@ -38,6 +38,8 @@ type Config struct {
 	// LinkVault's own: always a boolean, so the web UI can hide the backup
 	// settings page.
 	GoogleDriveBackup bool `json:"GOOGLE_DRIVE_BACKUP"`
+	// Likewise, so the web UI can show the chat.
+	Chat bool `json:"CHAT"`
 }
 
 func trueOrNull(b bool) *bool {
@@ -70,6 +72,7 @@ func (h *Handler) config(w http.ResponseWriter, r *http.Request) {
 		PostHogKey:                stringOrNull(s.PostHogKey),
 		PostHogHost:               stringOrNull(s.PostHogHost),
 		GoogleDriveBackup:         s.GoogleDriveBackup,
+		Chat:                      s.Chat,
 	})
 }
 
