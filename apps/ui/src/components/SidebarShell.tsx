@@ -3,6 +3,7 @@ import { useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
 import useWindowDimensions from "@/hooks/useWindowDimensions";
 import ProfileDropdown from "@/components/ProfileDropdown";
+import ToggleDarkMode from "@/components/ToggleDarkMode";
 import { Button } from "./ui/button";
 import {
   Tooltip,
@@ -132,6 +133,8 @@ export default function SidebarShell({
               <ProfileDropdown showName />
             </div>
           )}
+
+          <ToggleDarkMode align={collapsed ? "right" : "top"} />
 
           {toggle && (
             <TooltipProvider>

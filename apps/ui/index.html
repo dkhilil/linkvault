@@ -9,6 +9,18 @@
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
     <link rel="manifest" href="/site.webmanifest" />
+    <script>
+      // The theme last shown (written by src/hooks/useTheme.ts), applied
+      // before the first paint so light users don't see a dark flash.
+      try {
+        if (localStorage.getItem("theme") === "light") {
+          document.documentElement.setAttribute("data-theme", "light");
+          document
+            .querySelector('meta[name="theme-color"]')
+            .setAttribute("content", "#f5f6f8");
+        }
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

@@ -1,4 +1,3 @@
-import { ChangeEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "./ui/button";
 import {
@@ -7,54 +6,42 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { useUpdateUserPreference, useUser } from "@linkwarden/router/user";
+import { useUpdateUserPreference } from "@linkwarden/router/user";
+import useTheme from "@/hooks/useTheme";
+import { cn } from "@/lib/utils";
 
 type Props = {
   hideInMobile?: boolean;
   align?: "left" | "right" | "top" | "bottom";
 };
 
+// Switches between light and dark in one click, starting from the theme on
+// screen; "System" stays available in the profile menu and in Preferences.
 export default function ToggleDarkMode({ hideInMobile, align }: Props) {
   const { t } = useTranslation();
-  const { data } = useUser();
+  const theme = useTheme();
   const updateUserPreference = useUpdateUserPreference();
 
-  const handleToggle = (e: ChangeEvent<HTMLInputElement>) => {
-    updateUserPreference.mutateAsync({
-      theme: e.target.checked ? "dark" : "light",
-    });
-  };
+  if (!theme) return null;
 
-  if (!data?.theme) return <></>;
+  const next = theme === "dark" ? "light" : "dark";
 
   return (
     <TooltipProvider>
       <Tooltip>
-        <TooltipTrigger className={hideInMobile ? "hidden sm:inline-grid" : ""}>
+        <TooltipTrigger asChild>
           <Button
-            asChild
             variant="ghost"
             size="icon"
-            className={"inline-grid swap swap-rotate text-neutral"}
+            className={cn("shrink-0", hideInMobile && "hidden sm:inline-flex")}
+            onClick={() => updateUserPreference.mutate({ theme: next })}
+            aria-label={t("switch_to", { theme: t(next) })}
           >
-            <label>
-              <input
-                type="checkbox"
-                onChange={handleToggle}
-                className="theme-controller"
-                checked={data?.theme === "dark"}
-              />
-              <i className="bi-sun-fill text-xl swap-on"></i>
-              <i className="bi-moon-fill text-xl swap-off"></i>
-            </label>
+            <i className={next === "light" ? "bi-sun" : "bi-moon"} />
           </Button>
         </TooltipTrigger>
         <TooltipContent side={align || "bottom"}>
-          <p>
-            {t("switch_to", {
-              theme: data?.theme === "light" ? "Dark" : "Light",
-            })}
-          </p>
+          {t("switch_to", { theme: t(next) })}
         </TooltipContent>
       </Tooltip>
     </TooltipProvider>
