@@ -33,7 +33,7 @@ export default function CenteredForm({
         <Wordmark size={30} className="mx-auto" />
         <div className="flex flex-col gap-4 rounded-lg border border-neutral-content bg-base-200/90 backdrop-blur p-5 sm:p-7 shadow-2xl shadow-black/20">
           {header && (
-            <h1 className="text-2xl text-center font-semibold tracking-tight text-balance">
+            <h1 className="font-display text-2xl text-center font-semibold tracking-tight text-balance">
               {header}
             </h1>
           )}

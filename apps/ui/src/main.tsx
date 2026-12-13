@@ -1,5 +1,6 @@
 import "@/styles/globals.css";
 import "bootstrap-icons/font/bootstrap-icons.css";
+import "@fontsource-variable/inter";
 import "@fontsource-variable/space-grotesk";
 import "@fontsource-variable/jetbrains-mono";
 import { StrictMode } from "react";

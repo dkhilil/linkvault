@@ -90,9 +90,7 @@ export default function SidebarHighlightLink({
                 </span>
               )}
               {!sidebarIsCollapsed && (
-                <p className="truncate w-full font-medium text-[13px]">
-                  {title}
-                </p>
+                <p className="truncate w-full font-medium text-sm">{title}</p>
               )}
             </div>
           </Link>

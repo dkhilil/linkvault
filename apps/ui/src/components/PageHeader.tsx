@@ -29,7 +29,7 @@ export default function PageHeader({
         <i className={cn("text-primary text-lg leading-none", icon)}></i>
       </div>
       <div>
-        <h1 className="capitalize text-2xl font-semibold tracking-tight leading-tight">
+        <h1 className="capitalize font-display text-2xl font-semibold tracking-tight leading-tight">
           {title}
         </h1>
         {description && (

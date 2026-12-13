@@ -394,7 +394,7 @@ const renderItem = (
                 ></i>
               )}
 
-              <p className="truncate w-full text-xs">{collection.name}</p>
+              <p className="truncate w-full text-sm">{collection.name}</p>
 
               {collection.isPublic && (
                 <i
@@ -402,7 +402,7 @@ const renderItem = (
                   title="This collection is being shared publicly."
                 ></i>
               )}
-              <div className="drop-shadow text-neutral text-xs">
+              <div className="drop-shadow text-neutral text-xs num">
                 {collection._count?.links}
               </div>
             </div>

@@ -6,7 +6,7 @@ const daisyuiColorObj = require("daisyui/src/theming/index");
 
 // Shape shared by both themes: tight radii and quick, flat buttons.
 const shape = {
-  "--rounded-box": "0.5rem",
+  "--rounded-box": "0.625rem",
   "--rounded-btn": "0.375rem",
   "--rounded-badge": "0.25rem",
   "--animation-btn": "0.15s",
@@ -29,12 +29,12 @@ module.exports = {
           "secondary-content": "#ffffff",
           accent: "#6d4aff",
           "accent-content": "#ffffff",
-          neutral: "#586172",
-          "neutral-content": "#d5dae1",
-          "base-100": "#f5f6f8",
+          neutral: "#6b6b6b",
+          "neutral-content": "#e3e3e3",
+          "base-100": "#f4f4f4",
           "base-200": "#ffffff",
-          "base-300": "#e8ebef",
-          "base-content": "#0b0e13",
+          "base-300": "#ebebeb",
+          "base-content": "#1f1f1f",
           info: "#0072a3",
           success: "#15803d",
           warning: "#a16207",
@@ -79,7 +79,9 @@ module.exports = {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['"Space Grotesk Variable"', ...defaultTheme.fontFamily.sans],
+        // Inter for reading, Space Grotesk for page titles only.
+        sans: ['"Inter Variable"', ...defaultTheme.fontFamily.sans],
+        display: ['"Space Grotesk Variable"', ...defaultTheme.fontFamily.sans],
         mono: ['"JetBrains Mono Variable"', ...defaultTheme.fontFamily.mono],
       },
       colors: {
