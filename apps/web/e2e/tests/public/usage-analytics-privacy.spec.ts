@@ -30,8 +30,8 @@ const decode = ({ body }: Sent): Captured[] => {
   return Array.isArray(parsed) ? parsed : parsed.batch ?? [parsed];
 };
 
-const isEventRequest = (request: Request) =>
-  /^\/(e|i\/v0\/e|batch)\/?$/.test(new URL(request.url()).pathname);
+const isEventRequest = ({ path }: Sent) =>
+  /^\/(e|i\/v0\/e|batch)\/?$/.test(path);
 
 const actLikeARealBrowser = (target: Page | BrowserContext) =>
   target.addInitScript(() => {
@@ -96,13 +96,13 @@ async function withAnalytics(target: Page | BrowserContext) {
 
   const isConfig = (url: URL) => url.pathname === "/api/v1/config";
   await target.route(isConfig, async (route) => {
-      const response = await route.fetch();
-      const json = await response.json();
+    const response = await route.fetch();
+    const json = await response.json();
 
-      json.response.POSTHOG_KEY = "phc_e2e_privacy";
-      json.response.POSTHOG_HOST = POSTHOG_HOST;
+    json.response.POSTHOG_KEY = "phc_e2e_privacy";
+    json.response.POSTHOG_HOST = posthog.host;
 
-      await route.fulfill({ response, json });
+    await route.fulfill({ response, json });
   });
 
   return {
