@@ -19,6 +19,7 @@ import {
 import { isDangerousLinkUrl } from "@linkwarden/lib/isDangerousLinkUrl";
 import PageHeader from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
+import unescapeString from "@/lib/client/unescapeString";
 
 type Turn =
   | { role: "user"; content: string }
@@ -82,7 +83,7 @@ function renderInline(
                       href={href}
                       target="_blank"
                       rel="noopener noreferrer"
-                      title={source.name || source.url}
+                      title={unescapeString(source.name) || source.url}
                       className="text-primary font-semibold hover:underline px-px"
                     >
                       {n}
@@ -186,6 +187,7 @@ function SourceList({ sources }: { sources: ChatSource[] }) {
       <ol className="flex flex-col gap-2">
         {sources.map((source) => {
           const href = safeHref(source.url);
+          const title = unescapeString(source.name) || source.url;
           const details = [domainOf(source.url), source.collectionName]
             .filter(Boolean)
             .join(" · ");
@@ -200,9 +202,9 @@ function SourceList({ sources }: { sources: ChatSource[] }) {
                   <Link
                     to={`/links/${source.linkId}`}
                     className="truncate font-medium hover:underline"
-                    title={source.name || source.url}
+                    title={title}
                   >
-                    {source.name || source.url}
+                    {title}
                   </Link>
                   {href && (
                     <a
