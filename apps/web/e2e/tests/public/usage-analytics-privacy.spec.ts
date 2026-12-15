@@ -1,19 +1,20 @@
+import { once } from "events";
+import { createServer } from "http";
+import { AddressInfo } from "net";
 import { gunzipSync } from "zlib";
-import { BrowserContext, Page, Request, Response } from "@playwright/test";
+import { BrowserContext, Page, Response } from "@playwright/test";
 import { expect, test } from "../../index";
 import { auth, createCollection, createUser, TestUser } from "@/e2e/data/api";
-
-const POSTHOG_HOST = "https://posthog-privacy.e2e.test";
 
 // A constant in posthog-js that Linkwarden's own code doesn't contain, so a
 // script that has it is posthog-js itself.
 const POSTHOG_JS_MARKER = "$posthog_cookieless";
 
 type Captured = { event: string; properties: Record<string, any> };
+type Sent = { path: string; body: Buffer };
 
-const decode = (request: Request): Captured[] => {
-  const body = request.postDataBuffer();
-  if (!body?.length) return [];
+const decode = ({ body }: Sent): Captured[] => {
+  if (!body.length) return [];
 
   let text =
     body[0] === 0x1f && body[1] === 0x8b
@@ -42,16 +43,59 @@ const actLikeARealBrowser = (target: Page | BrowserContext) =>
     });
   });
 
+// Stands in for PostHog: records every request and answers like it. A real
+// server rather than page.route, so the batch posthog-js sends while a page
+// unloads (page leave, last heatmap positions) isn't intercepted; see
+// stopIntercepting below.
+async function startPostHog() {
+  const requests: Sent[] = [];
+  const server = createServer((req, res) => {
+    const chunks: Uint8Array[] = [];
+    req.on("data", (chunk: Uint8Array) => chunks.push(chunk));
+    req.on("end", () => {
+      const path = new URL(req.url ?? "/", "http://posthog").pathname;
+      res.setHeader("Access-Control-Allow-Origin", req.headers.origin ?? "*");
+      res.setHeader("Access-Control-Allow-Credentials", "true");
+      if (req.method === "OPTIONS") {
+        res.setHeader("Access-Control-Allow-Methods", "GET, POST");
+        res.setHeader(
+          "Access-Control-Allow-Headers",
+          req.headers["access-control-request-headers"] ?? "*"
+        );
+        res.writeHead(204).end();
+        return;
+      }
+      requests.push({ path, body: Buffer.concat(chunks) });
+      if (path.endsWith(".js"))
+        res.writeHead(200, { "Content-Type": "text/javascript" }).end();
+      else res.writeHead(200, { "Content-Type": "application/json" }).end("{}");
+    });
+  });
+  server.listen(0, "127.0.0.1").unref();
+  await once(server, "listening");
+  const { port } = server.address() as AddressInfo;
+
+  return {
+    host: `http://127.0.0.1:${port}`,
+    requests,
+    close: () => {
+      server.closeAllConnections();
+      server.close();
+    },
+  };
+}
+
 // Turns usage analytics on for this page or context, like on Linkwarden Cloud,
-// and catches everything sent to PostHog.
+// and catches everything sent to PostHog until the page or context closes.
 async function withAnalytics(target: Page | BrowserContext) {
-  const requests: Request[] = [];
+  const posthog = await startPostHog();
+  if ("goto" in target) target.on("close", posthog.close);
+  else target.on("close", posthog.close);
 
   await actLikeARealBrowser(target);
 
-  await target.route(
-    (url) => url.pathname === "/api/v1/config",
-    async (route) => {
+  const isConfig = (url: URL) => url.pathname === "/api/v1/config";
+  await target.route(isConfig, async (route) => {
       const response = await route.fetch();
       const json = await response.json();
 
@@ -59,20 +103,17 @@ async function withAnalytics(target: Page | BrowserContext) {
       json.response.POSTHOG_HOST = POSTHOG_HOST;
 
       await route.fulfill({ response, json });
-    }
-  );
-
-  await target.route(`${POSTHOG_HOST}/**`, async (route) => {
-    requests.push(route.request());
-
-    if (route.request().url().endsWith(".js"))
-      await route.fulfill({ contentType: "text/javascript", body: "" });
-    else await route.fulfill({ json: {} });
   });
 
   return {
-    requests,
-    events: () => requests.filter(isEventRequest).flatMap(decode),
+    requests: posthog.requests,
+    events: () => posthog.requests.filter(isEventRequest).flatMap(decode),
+    // While any route is set, Playwright holds every request for its
+    // handlers, and Chromium then keeps a keepalive request from a page that
+    // is unloading until the context closes. Removing the route before
+    // leaving a page lets its page-leave batch through; pages loaded after
+    // it get the instance's own config, without analytics.
+    stopIntercepting: () => target.unroute(isConfig),
   };
 }
 
@@ -201,6 +242,7 @@ test.describe("Usage analytics privacy", () => {
     await page.mouse.click(900, 650);
     await page.mouse.move(920, 660);
     await page.waitForTimeout(700);
+    await analytics.stopIntercepting();
     await page.goto("/dashboard");
     await expect(page.getByTestId("dashboard-wrapper")).toBeVisible();
 

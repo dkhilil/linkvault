@@ -23,6 +23,9 @@ type Options struct {
 	// Since: links saved on or after it, by their import date when they
 	// have one (the date the bookmark was first saved elsewhere).
 	Since time.Time
+	// Before, when set, leaves out links saved on or after it, by the same
+	// date as Since.
+	Before time.Time
 	// UserID, when not 0, limits the run to collections this user owns.
 	UserID int
 	// DryRun only reports.
@@ -168,15 +171,20 @@ func ids(targets []target) []int {
 }
 
 func selectTargets(ctx context.Context, pool *pgxpool.Pool, opts Options) ([]target, error) {
+	var before *time.Time
+	if !opts.Before.IsZero() {
+		before = &opts.Before
+	}
 	rows, err := pool.Query(ctx, `
 		SELECT l.id, l."collectionId", l.url
 		FROM "Link" l JOIN "Collection" c ON c.id = l."collectionId"
 		WHERE l.url ~* '^https?://'
 			AND COALESCE(l."importDate", l."createdAt") >= $1
+			AND ($3::timestamp IS NULL OR COALESCE(l."importDate", l."createdAt") < $3::timestamp)
 			AND (l.readable IS NULL OR l.readable = 'unavailable')
 			AND l."lastPreserved" IS NOT NULL
 			AND ($2 = 0 OR c."ownerId" = $2)
-		ORDER BY l.id`, opts.Since, opts.UserID)
+		ORDER BY l.id`, opts.Since, opts.UserID, before)
 	if err != nil {
 		return nil, err
 	}

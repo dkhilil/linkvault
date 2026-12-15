@@ -18,10 +18,10 @@ import (
 	"github.com/hankeybannister/linkvault/apps/server/internal/storage"
 )
 
-const linksUsage = `usage: linkvault-server links recheck --since <YYYY-MM-DD> [--user <username|id>] [--deleted <file>] [--report <file>] [--dry-run]
+const linksUsage = `usage: linkvault-server links recheck --since <YYYY-MM-DD> [--before <YYYY-MM-DD>] [--user <username|id>] [--deleted <file>] [--report <file>] [--dry-run]
 
-Checks every link saved on or after --since (by its import date when it has
-one) that has no reader view yet:
+Checks every link saved on or after --since and, with --before, before that
+day (by its import date when it has one) that has no reader view yet:
 - dead links (the domain no longer exists, HTTP 404 or 410, or the server
   refuses connections, on two checks minutes apart) are written to the
   bookmarks file --deleted, which LinkVault can import again, then deleted
@@ -38,6 +38,7 @@ func linksCommand(args []string) error {
 	flags := flag.NewFlagSet("links recheck", flag.ContinueOnError)
 	flags.Usage = func() { fmt.Fprintln(flags.Output(), linksUsage) }
 	since := flags.String("since", "", "first date of the links to check, YYYY-MM-DD")
+	before := flags.String("before", "", "leave out links saved on or after this date, YYYY-MM-DD")
 	user := flags.String("user", "", "only the collections of this account: username or id")
 	deleted := flags.String("deleted", "", "bookmarks file for the deleted links")
 	report := flags.String("report", "", "file for the per-link results")
@@ -57,6 +58,15 @@ func linksCommand(args []string) error {
 	if err != nil {
 		return fmt.Errorf("--since: %w", err)
 	}
+	var end time.Time
+	if *before != "" {
+		if end, err = time.Parse(time.DateOnly, *before); err != nil {
+			return fmt.Errorf("--before: %w", err)
+		}
+		if !end.After(start) {
+			return errors.New("--before must be later than --since")
+		}
+	}
 
 	cfg, err := config.Load()
 	if err != nil {
@@ -74,7 +84,7 @@ func linksCommand(args []string) error {
 		return err
 	}
 
-	opts := linkcheck.Options{Since: start, DryRun: *dryRun, Concurrency: *concurrency, ConfirmAfter: *confirm, Log: os.Stdout}
+	opts := linkcheck.Options{Since: start, Before: end, DryRun: *dryRun, Concurrency: *concurrency, ConfirmAfter: *confirm, Log: os.Stdout}
 	if *user != "" {
 		if err := pool.QueryRow(ctx, `SELECT id FROM "User" WHERE username = $1 OR id::text = $1`, *user).Scan(&opts.UserID); err != nil {
 			return fmt.Errorf("no account %s: %w", strconv.Quote(*user), err)

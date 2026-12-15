@@ -69,9 +69,22 @@ func TestRecheck(t *testing.T) {
 	opts := Options{Since: time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC), UserID: owner.ID, Concurrency: 2,
 		Deleted: &deleted, Report: &report, Log: &bytes.Buffer{}}
 
+	// Before leaves out the links saved since that day: of the three links
+	// without a reader view, only the one from 2019 is checked.
+	early := Options{Since: time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC), Before: time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC),
+		UserID: owner.ID, Concurrency: 2, DryRun: true, Report: &report, Log: &bytes.Buffer{}}
+	s, err := Recheck(ctx, e.Deps.Pool, e.Deps.Storage, c, early)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Checked != 1 || !strings.Contains(report.String(), "http://o.example.com/missing") {
+		t.Fatalf("before 2020: %+v\n%s", s, report.String())
+	}
+	report.Reset()
+
 	// A dry run changes nothing.
 	opts.DryRun = true
-	s, err := Recheck(ctx, e.Deps.Pool, e.Deps.Storage, c, opts)
+	s, err = Recheck(ctx, e.Deps.Pool, e.Deps.Storage, c, opts)
 	if err != nil {
 		t.Fatal(err)
 	}
