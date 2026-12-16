@@ -5,8 +5,8 @@ package settings
 import (
 	"net/http"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/config"
-	"github.com/hankeybannister/linkvault/apps/server/internal/httpx"
+	"github.com/dkhilil/linkvault/apps/server/internal/config"
+	"github.com/dkhilil/linkvault/apps/server/internal/httpx"
 )
 
 type Handler struct {

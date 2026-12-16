@@ -3,7 +3,7 @@ package validate
 import (
 	"strings"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/safefetch"
+	"github.com/dkhilil/linkvault/apps/server/internal/safefetch"
 )
 
 type urlSchema struct{ inner *StringSchema }

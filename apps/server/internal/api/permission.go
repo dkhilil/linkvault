@@ -6,7 +6,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/js"
+	"github.com/dkhilil/linkvault/apps/server/internal/js"
 )
 
 // Member is a row of UsersAndCollections: a user a collection is shared with.

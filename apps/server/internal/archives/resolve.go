@@ -8,7 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/api"
+	"github.com/dkhilil/linkvault/apps/server/internal/api"
 )
 
 // archive is a preserved file a user may read.

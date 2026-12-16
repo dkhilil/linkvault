@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/api"
-	"github.com/hankeybannister/linkvault/apps/server/internal/safefetch"
+	"github.com/dkhilil/linkvault/apps/server/internal/api"
+	"github.com/dkhilil/linkvault/apps/server/internal/safefetch"
 )
 
 const (

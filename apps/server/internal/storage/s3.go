@@ -15,7 +15,7 @@ import (
 	"github.com/minio/minio-go/v7"
 	"github.com/minio/minio-go/v7/pkg/credentials"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/config"
+	"github.com/dkhilil/linkvault/apps/server/internal/config"
 )
 
 // S3 keeps files in an S3-compatible bucket, sending Content-MD5 on uploads

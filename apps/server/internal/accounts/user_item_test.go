@@ -16,10 +16,10 @@ import (
 
 	"golang.org/x/crypto/bcrypt"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/api/apitest"
-	"github.com/hankeybannister/linkvault/apps/server/internal/mail"
-	"github.com/hankeybannister/linkvault/apps/server/internal/nextauth"
-	"github.com/hankeybannister/linkvault/apps/server/internal/validate/zodtest"
+	"github.com/dkhilil/linkvault/apps/server/internal/api/apitest"
+	"github.com/dkhilil/linkvault/apps/server/internal/mail"
+	"github.com/dkhilil/linkvault/apps/server/internal/nextauth"
+	"github.com/dkhilil/linkvault/apps/server/internal/validate/zodtest"
 )
 
 var updateUserInputs = []string{

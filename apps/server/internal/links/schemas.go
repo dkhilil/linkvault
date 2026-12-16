@@ -1,7 +1,7 @@
 package links
 
 import (
-	"github.com/hankeybannister/linkvault/apps/server/internal/validate"
+	"github.com/dkhilil/linkvault/apps/server/internal/validate"
 )
 
 var tagsSchema = validate.Array(validate.Object(

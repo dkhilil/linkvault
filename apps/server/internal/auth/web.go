@@ -8,8 +8,8 @@ import (
 	"net/url"
 	"time"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/httpx"
-	"github.com/hankeybannister/linkvault/apps/server/internal/nextauth"
+	"github.com/dkhilil/linkvault/apps/server/internal/httpx"
+	"github.com/dkhilil/linkvault/apps/server/internal/nextauth"
 )
 
 // SessionMaxAge is how long a web session lasts without being refreshed.

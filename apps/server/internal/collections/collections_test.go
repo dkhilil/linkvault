@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/api/apitest"
-	"github.com/hankeybannister/linkvault/apps/server/internal/storage"
-	"github.com/hankeybannister/linkvault/apps/server/internal/validate/zodtest"
+	"github.com/dkhilil/linkvault/apps/server/internal/api/apitest"
+	"github.com/dkhilil/linkvault/apps/server/internal/storage"
+	"github.com/dkhilil/linkvault/apps/server/internal/validate/zodtest"
 )
 
 func TestSchemasMatchZod(t *testing.T) {

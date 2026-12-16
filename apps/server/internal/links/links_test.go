@@ -12,11 +12,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/analytics"
-	"github.com/hankeybannister/linkvault/apps/server/internal/api"
-	"github.com/hankeybannister/linkvault/apps/server/internal/api/apitest"
-	"github.com/hankeybannister/linkvault/apps/server/internal/safefetch"
-	"github.com/hankeybannister/linkvault/apps/server/internal/searchindex"
+	"github.com/dkhilil/linkvault/apps/server/internal/analytics"
+	"github.com/dkhilil/linkvault/apps/server/internal/api"
+	"github.com/dkhilil/linkvault/apps/server/internal/api/apitest"
+	"github.com/dkhilil/linkvault/apps/server/internal/safefetch"
+	"github.com/dkhilil/linkvault/apps/server/internal/searchindex"
 )
 
 func TestLoadSettings(t *testing.T) {

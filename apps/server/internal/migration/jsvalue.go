@@ -7,7 +7,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/js"
+	"github.com/dkhilil/linkvault/apps/server/internal/js"
 )
 
 // The importers read files users made with other tools, so they took any

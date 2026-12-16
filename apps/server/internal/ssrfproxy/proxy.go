@@ -33,7 +33,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/safefetch"
+	"github.com/dkhilil/linkvault/apps/server/internal/safefetch"
 	"golang.org/x/net/proxy"
 )
 

@@ -15,7 +15,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/safefetch"
+	"github.com/dkhilil/linkvault/apps/server/internal/safefetch"
 )
 
 // Verdict is what a check found.

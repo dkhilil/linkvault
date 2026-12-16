@@ -9,7 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/js"
+	"github.com/dkhilil/linkvault/apps/server/internal/js"
 )
 
 // connection is a BackupConnection row, the refresh token still sealed.

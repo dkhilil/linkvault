@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/httpx"
+	"github.com/dkhilil/linkvault/apps/server/internal/httpx"
 )
 
 // RequestVerificationEmail serves POST

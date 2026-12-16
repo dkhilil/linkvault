@@ -12,9 +12,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/js"
-	"github.com/hankeybannister/linkvault/apps/server/internal/migration"
-	"github.com/hankeybannister/linkvault/apps/server/internal/searchindex"
+	"github.com/dkhilil/linkvault/apps/server/internal/js"
+	"github.com/dkhilil/linkvault/apps/server/internal/migration"
+	"github.com/dkhilil/linkvault/apps/server/internal/searchindex"
 )
 
 // Restoring reads a backup file and the mirrored files from the user's

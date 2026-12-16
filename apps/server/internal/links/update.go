@@ -10,12 +10,12 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/api"
-	"github.com/hankeybannister/linkvault/apps/server/internal/httpx"
-	"github.com/hankeybannister/linkvault/apps/server/internal/models"
-	"github.com/hankeybannister/linkvault/apps/server/internal/searchindex"
-	"github.com/hankeybannister/linkvault/apps/server/internal/storage"
-	"github.com/hankeybannister/linkvault/apps/server/internal/validate"
+	"github.com/dkhilil/linkvault/apps/server/internal/api"
+	"github.com/dkhilil/linkvault/apps/server/internal/httpx"
+	"github.com/dkhilil/linkvault/apps/server/internal/models"
+	"github.com/dkhilil/linkvault/apps/server/internal/searchindex"
+	"github.com/dkhilil/linkvault/apps/server/internal/storage"
+	"github.com/dkhilil/linkvault/apps/server/internal/validate"
 )
 
 // get is getLinkById: a link of a collection the user owns or is a member of.

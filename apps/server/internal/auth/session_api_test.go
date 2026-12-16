@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/nextauth"
+	"github.com/dkhilil/linkvault/apps/server/internal/nextauth"
 )
 
 // Validation fails before the database is used.

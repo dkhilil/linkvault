@@ -19,8 +19,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/crypto/bcrypt"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/db"
-	"github.com/hankeybannister/linkvault/apps/server/internal/nextauth"
+	"github.com/dkhilil/linkvault/apps/server/internal/db"
+	"github.com/dkhilil/linkvault/apps/server/internal/nextauth"
 )
 
 const (

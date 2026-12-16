@@ -8,8 +8,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/api"
-	"github.com/hankeybannister/linkvault/apps/server/internal/js"
+	"github.com/dkhilil/linkvault/apps/server/internal/api"
+	"github.com/dkhilil/linkvault/apps/server/internal/js"
 )
 
 // Collection is every column of a Collection row.

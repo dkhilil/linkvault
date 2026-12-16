@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/api/apitest"
-	"github.com/hankeybannister/linkvault/apps/server/internal/config"
-	"github.com/hankeybannister/linkvault/apps/server/internal/migration"
+	"github.com/dkhilil/linkvault/apps/server/internal/api/apitest"
+	"github.com/dkhilil/linkvault/apps/server/internal/config"
+	"github.com/dkhilil/linkvault/apps/server/internal/migration"
 )
 
 func TestNotConfigured(t *testing.T) {

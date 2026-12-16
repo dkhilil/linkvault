@@ -12,10 +12,10 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/api"
-	"github.com/hankeybannister/linkvault/apps/server/internal/js"
-	"github.com/hankeybannister/linkvault/apps/server/internal/preview"
-	"github.com/hankeybannister/linkvault/apps/server/internal/safefetch"
+	"github.com/dkhilil/linkvault/apps/server/internal/api"
+	"github.com/dkhilil/linkvault/apps/server/internal/js"
+	"github.com/dkhilil/linkvault/apps/server/internal/preview"
+	"github.com/dkhilil/linkvault/apps/server/internal/safefetch"
 )
 
 // Settings are the environment variables these routes read.

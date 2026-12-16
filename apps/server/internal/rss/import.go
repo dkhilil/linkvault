@@ -9,8 +9,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/links"
-	"github.com/hankeybannister/linkvault/apps/server/internal/searchindex"
+	"github.com/dkhilil/linkvault/apps/server/internal/links"
+	"github.com/dkhilil/linkvault/apps/server/internal/searchindex"
 )
 
 // collectionOrderStep is the gap between the collectionOrder of neighbouring

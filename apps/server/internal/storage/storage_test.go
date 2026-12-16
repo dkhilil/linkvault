@@ -16,7 +16,7 @@ import (
 
 	"github.com/minio/minio-go/v7"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/config"
+	"github.com/dkhilil/linkvault/apps/server/internal/config"
 )
 
 func TestLocal(t *testing.T) {

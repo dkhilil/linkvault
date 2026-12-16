@@ -14,7 +14,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/config"
+	"github.com/dkhilil/linkvault/apps/server/internal/config"
 )
 
 // fakeS3 keeps objects in memory and records every request, to check what

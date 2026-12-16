@@ -188,7 +188,7 @@ export default function ProfileDropdown({
         </DropdownMenuItem>
 
         <a
-          href="https://github.com/hankeybannister/linkvault"
+          href="https://github.com/dkhilil/linkvault"
           target="_blank"
           rel="noopener noreferrer"
           className="block px-2 py-1.5 text-xs text-neutral hover:opacity-50 duration-100"

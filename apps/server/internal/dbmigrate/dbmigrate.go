@@ -25,7 +25,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgconn/ctxwatch"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/db"
+	"github.com/dkhilil/linkvault/apps/server/internal/db"
 )
 
 // Settings locate the migrations.

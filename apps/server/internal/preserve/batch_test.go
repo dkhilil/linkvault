@@ -9,7 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/api/apitest"
+	"github.com/dkhilil/linkvault/apps/server/internal/api/apitest"
 )
 
 // TestPickFairly runs the batch query on a connection of its own where

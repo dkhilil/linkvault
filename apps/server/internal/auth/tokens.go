@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/nextauth"
+	"github.com/dkhilil/linkvault/apps/server/internal/nextauth"
 )
 
 // Tokens resolves the session or API token of a request.

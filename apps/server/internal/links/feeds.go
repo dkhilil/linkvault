@@ -3,8 +3,8 @@ package links
 import (
 	"context"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/api"
-	"github.com/hankeybannister/linkvault/apps/server/internal/models"
+	"github.com/dkhilil/linkvault/apps/server/internal/api"
+	"github.com/dkhilil/linkvault/apps/server/internal/models"
 )
 
 // SetCollection is lib/api/setCollection.ts for the RSS subscriptions: the

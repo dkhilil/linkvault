@@ -4,8 +4,8 @@ import (
 	"context"
 	"strings"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/js"
-	"github.com/hankeybannister/linkvault/apps/server/internal/validate"
+	"github.com/dkhilil/linkvault/apps/server/internal/js"
+	"github.com/dkhilil/linkvault/apps/server/internal/validate"
 )
 
 // importPocket is importFromPocket.ts: the rows of a Pocket CSV export

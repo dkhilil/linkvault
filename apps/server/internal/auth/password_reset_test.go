@@ -12,7 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/crypto/bcrypt"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/validate/zodtest"
+	"github.com/dkhilil/linkvault/apps/server/internal/validate/zodtest"
 )
 
 const (

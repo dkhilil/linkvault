@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/safefetch"
+	"github.com/dkhilil/linkvault/apps/server/internal/safefetch"
 )
 
 // The expected origins and hostnames are what Node 22 gave for new URL(raw);

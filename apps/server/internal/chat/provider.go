@@ -18,7 +18,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/js"
+	"github.com/dkhilil/linkvault/apps/server/internal/js"
 )
 
 // Dimensions is the size of the embeddings LinkPassage.embedding holds

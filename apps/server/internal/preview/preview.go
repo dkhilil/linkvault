@@ -20,8 +20,8 @@ import (
 	xdraw "golang.org/x/image/draw"
 	_ "golang.org/x/image/tiff"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/api"
-	"github.com/hankeybannister/linkvault/apps/server/internal/storage"
+	"github.com/dkhilil/linkvault/apps/server/internal/api"
+	"github.com/dkhilil/linkvault/apps/server/internal/storage"
 )
 
 const (

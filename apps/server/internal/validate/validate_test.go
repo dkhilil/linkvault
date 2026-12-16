@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	v "github.com/hankeybannister/linkvault/apps/server/internal/validate"
-	"github.com/hankeybannister/linkvault/apps/server/internal/validate/zodtest"
+	v "github.com/dkhilil/linkvault/apps/server/internal/validate"
+	"github.com/dkhilil/linkvault/apps/server/internal/validate/zodtest"
 )
 
 // Every building block against the zod schema it copies.

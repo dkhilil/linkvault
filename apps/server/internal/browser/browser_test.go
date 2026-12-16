@@ -20,8 +20,8 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
-	"github.com/hankeybannister/linkvault/apps/server/internal/safefetch"
-	"github.com/hankeybannister/linkvault/apps/server/internal/ssrfproxy"
+	"github.com/dkhilil/linkvault/apps/server/internal/safefetch"
+	"github.com/dkhilil/linkvault/apps/server/internal/ssrfproxy"
 )
 
 // These tests run a real Chromium: PLAYWRIGHT_LAUNCH_OPTIONS_EXECUTABLE_PATH

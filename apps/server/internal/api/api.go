@@ -14,12 +14,12 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/analytics"
-	"github.com/hankeybannister/linkvault/apps/server/internal/auth"
-	"github.com/hankeybannister/linkvault/apps/server/internal/config"
-	"github.com/hankeybannister/linkvault/apps/server/internal/httpx"
-	"github.com/hankeybannister/linkvault/apps/server/internal/nextauth"
-	"github.com/hankeybannister/linkvault/apps/server/internal/storage"
+	"github.com/dkhilil/linkvault/apps/server/internal/analytics"
+	"github.com/dkhilil/linkvault/apps/server/internal/auth"
+	"github.com/dkhilil/linkvault/apps/server/internal/config"
+	"github.com/dkhilil/linkvault/apps/server/internal/httpx"
+	"github.com/dkhilil/linkvault/apps/server/internal/nextauth"
+	"github.com/dkhilil/linkvault/apps/server/internal/storage"
 )
 
 // Deps are the dependencies handlers share.

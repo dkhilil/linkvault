@@ -17,7 +17,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/db"
+	"github.com/dkhilil/linkvault/apps/server/internal/db"
 )
 
 // realDir is the repository's migrations.

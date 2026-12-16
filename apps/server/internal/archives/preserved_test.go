@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/nextauth"
+	"github.com/dkhilil/linkvault/apps/server/internal/nextauth"
 )
 
 const contentDomain = "https://content.example.com"

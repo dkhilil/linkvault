@@ -7,9 +7,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/api"
-	"github.com/hankeybannister/linkvault/apps/server/internal/httpx"
-	"github.com/hankeybannister/linkvault/apps/server/internal/models"
+	"github.com/dkhilil/linkvault/apps/server/internal/api"
+	"github.com/dkhilil/linkvault/apps/server/internal/httpx"
+	"github.com/dkhilil/linkvault/apps/server/internal/models"
 )
 
 const deprecatedMessage = "This route is deprecated, please use the new /api/v1/search route instead, for more info please refer to the api documentation."

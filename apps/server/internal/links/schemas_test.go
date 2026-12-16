@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/validate/zodtest"
+	"github.com/dkhilil/linkvault/apps/server/internal/validate/zodtest"
 )
 
 func quote(s string) string {

@@ -4,8 +4,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/safefetch"
-	"github.com/hankeybannister/linkvault/apps/server/internal/validate"
+	"github.com/dkhilil/linkvault/apps/server/internal/safefetch"
+	"github.com/dkhilil/linkvault/apps/server/internal/validate"
 )
 
 // parseOrigin is url.origin and url.hostname of `new URL(raw)` for http(s)

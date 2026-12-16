@@ -7,10 +7,10 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/api"
-	"github.com/hankeybannister/linkvault/apps/server/internal/httpx"
-	"github.com/hankeybannister/linkvault/apps/server/internal/js"
-	"github.com/hankeybannister/linkvault/apps/server/internal/models"
+	"github.com/dkhilil/linkvault/apps/server/internal/api"
+	"github.com/dkhilil/linkvault/apps/server/internal/httpx"
+	"github.com/dkhilil/linkvault/apps/server/internal/js"
+	"github.com/dkhilil/linkvault/apps/server/internal/models"
 )
 
 // The backup is the user row as Prisma returned it (without id and

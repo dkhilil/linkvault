@@ -7,9 +7,9 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/api/apitest"
-	"github.com/hankeybannister/linkvault/apps/server/internal/safefetch"
-	"github.com/hankeybannister/linkvault/apps/server/internal/storage"
+	"github.com/dkhilil/linkvault/apps/server/internal/api/apitest"
+	"github.com/dkhilil/linkvault/apps/server/internal/safefetch"
+	"github.com/dkhilil/linkvault/apps/server/internal/storage"
 )
 
 type env struct {

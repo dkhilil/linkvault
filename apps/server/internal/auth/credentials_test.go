@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/db"
+	"github.com/dkhilil/linkvault/apps/server/internal/db"
 )
 
 func (a *app) login(username, password string) LoginResult {

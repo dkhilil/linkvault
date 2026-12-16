@@ -9,7 +9,7 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/dbmigrate"
+	"github.com/dkhilil/linkvault/apps/server/internal/dbmigrate"
 )
 
 const migrateUsage = `usage: linkvault-server migrate

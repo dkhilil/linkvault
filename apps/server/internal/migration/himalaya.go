@@ -4,7 +4,7 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/js"
+	"github.com/dkhilil/linkvault/apps/server/internal/js"
 )
 
 // A port of himalaya 1.1.0's parse (lexer.js, parser.js, format.js) with its

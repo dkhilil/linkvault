@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/js"
+	"github.com/dkhilil/linkvault/apps/server/internal/js"
 )
 
 // The feeds are read the way rss-parser (3.13, on xml2js) reads them, so

@@ -10,8 +10,8 @@ import (
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/js"
-	"github.com/hankeybannister/linkvault/apps/server/internal/validate"
+	"github.com/dkhilil/linkvault/apps/server/internal/js"
+	"github.com/dkhilil/linkvault/apps/server/internal/validate"
 )
 
 // importHTML is importFromHTMLFile.ts: a Netscape bookmarks file, as browsers

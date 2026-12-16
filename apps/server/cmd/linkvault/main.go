@@ -19,10 +19,10 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/config"
-	"github.com/hankeybannister/linkvault/apps/server/internal/db"
-	"github.com/hankeybannister/linkvault/apps/server/internal/dbmigrate"
-	"github.com/hankeybannister/linkvault/apps/server/internal/server"
+	"github.com/dkhilil/linkvault/apps/server/internal/config"
+	"github.com/dkhilil/linkvault/apps/server/internal/db"
+	"github.com/dkhilil/linkvault/apps/server/internal/dbmigrate"
+	"github.com/dkhilil/linkvault/apps/server/internal/server"
 )
 
 func main() {

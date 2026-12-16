@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/validate"
+	"github.com/dkhilil/linkvault/apps/server/internal/validate"
 )
 
 // Case is a zod schema, given as a JavaScript expression with z (zod) and S

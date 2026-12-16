@@ -17,8 +17,8 @@ import (
 
 	"golang.org/x/image/bmp"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/api/apitest"
-	"github.com/hankeybannister/linkvault/apps/server/internal/storage"
+	"github.com/dkhilil/linkvault/apps/server/internal/api/apitest"
+	"github.com/dkhilil/linkvault/apps/server/internal/storage"
 )
 
 // halves is a w×h image, red on the left half and blue on the right.

@@ -3,7 +3,7 @@ package collections
 import (
 	"context"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/api"
+	"github.com/dkhilil/linkvault/apps/server/internal/api"
 )
 
 type linkCount struct {

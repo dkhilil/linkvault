@@ -3,7 +3,7 @@ package migration
 import (
 	"context"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/validate"
+	"github.com/dkhilil/linkvault/apps/server/internal/validate"
 )
 
 // importLinkwarden is importFromLinkwarden.ts: a backup from GET

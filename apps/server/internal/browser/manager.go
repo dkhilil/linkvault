@@ -19,7 +19,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/ssrfproxy"
+	"github.com/dkhilil/linkvault/apps/server/internal/ssrfproxy"
 )
 
 const (

@@ -1,7 +1,7 @@
 package storage
 
 import (
-	"github.com/hankeybannister/linkvault/apps/server/internal/config"
+	"github.com/dkhilil/linkvault/apps/server/internal/config"
 )
 
 // New returns the storage cfg describes: the S3 bucket when SPACES_* are

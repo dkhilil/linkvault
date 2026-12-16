@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/safefetch"
+	"github.com/dkhilil/linkvault/apps/server/internal/safefetch"
 )
 
 // The request guard of a remote browser (PLAYWRIGHT_WS_URL), which can't

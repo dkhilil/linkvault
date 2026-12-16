@@ -9,8 +9,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/auth"
-	"github.com/hankeybannister/linkvault/apps/server/internal/httpx"
+	"github.com/dkhilil/linkvault/apps/server/internal/auth"
+	"github.com/dkhilil/linkvault/apps/server/internal/httpx"
 )
 
 func (h *Handler) deleteUser(w http.ResponseWriter, r *http.Request) {

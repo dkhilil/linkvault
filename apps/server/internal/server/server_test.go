@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/config"
+	"github.com/dkhilil/linkvault/apps/server/internal/config"
 )
 
 // The routes of every package fit in one ServeMux (it panics on ambiguous

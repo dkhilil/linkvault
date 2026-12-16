@@ -7,7 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/api"
+	"github.com/dkhilil/linkvault/apps/server/internal/api"
 )
 
 // link is a link to preserve: LinkWithCollectionOwnerAndTags, down to what

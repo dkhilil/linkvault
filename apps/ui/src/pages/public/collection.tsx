@@ -178,7 +178,7 @@ export default function PublicCollections() {
                 <Tooltip>
                   <TooltipTrigger>
                     <a
-                      href="https://github.com/hankeybannister/linkvault"
+                      href="https://github.com/dkhilil/linkvault"
                       target="_blank"
                       rel="noopener noreferrer"
                     >

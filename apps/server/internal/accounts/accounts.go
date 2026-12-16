@@ -5,7 +5,7 @@ package accounts
 import (
 	"net/http"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/api"
+	"github.com/dkhilil/linkvault/apps/server/internal/api"
 )
 
 type Handler struct {

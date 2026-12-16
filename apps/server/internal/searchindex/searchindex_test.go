@@ -3,7 +3,7 @@ package searchindex
 import (
 	"testing"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/api/apitest"
+	"github.com/dkhilil/linkvault/apps/server/internal/api/apitest"
 )
 
 func TestRefresh(t *testing.T) {

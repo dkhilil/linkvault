@@ -4,7 +4,7 @@ import (
 	"math"
 	"net/http"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/js"
+	"github.com/dkhilil/linkvault/apps/server/internal/js"
 )
 
 // QueryNumber is Number(req.query[key]): NaN when the parameter is missing

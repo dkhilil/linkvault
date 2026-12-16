@@ -122,7 +122,7 @@ A single root `.env` feeds the Go server. `.env.sample` is the documented list a
 
 ## Branching and CI
 
-`main` is the only long-lived branch. CI in `.github/workflows/`: build, unit, integration and Playwright E2E checks on push and PR (`ci.yml`, areas defined in `.github/scripts/test-areas.mjs`), and release containers published to `ghcr.io/hankeybannister/linkvault` on tag.
+`main` is the only long-lived branch. CI in `.github/workflows/`: build, unit, integration and Playwright E2E checks on push and PR (`ci.yml`, areas defined in `.github/scripts/test-areas.mjs`), and release containers published to `ghcr.io/dkhilil/linkvault` on tag.
 
 Translations live in `apps/ui/src/locales/<lang>/common.json`; the languages offered are listed in `packages/lib/languages.ts`. Add new keys to `en` first; other languages fall back to English for missing keys.
 

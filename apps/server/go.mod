@@ -1,4 +1,4 @@
-module github.com/hankeybannister/linkvault/apps/server
+module github.com/dkhilil/linkvault/apps/server
 
 go 1.27
 

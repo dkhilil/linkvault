@@ -3,8 +3,8 @@ package links
 import (
 	"context"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/api"
-	"github.com/hankeybannister/linkvault/apps/server/internal/models"
+	"github.com/dkhilil/linkvault/apps/server/internal/api"
+	"github.com/dkhilil/linkvault/apps/server/internal/models"
 )
 
 // What the archives package shares with link creation: an uploaded file

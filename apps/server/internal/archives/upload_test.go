@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/api/apitest"
-	"github.com/hankeybannister/linkvault/apps/server/internal/searchindex"
+	"github.com/dkhilil/linkvault/apps/server/internal/api/apitest"
+	"github.com/dkhilil/linkvault/apps/server/internal/searchindex"
 )
 
 const tooLarge = "Sorry, we couldn't process your file. Please ensure it doesn't exceed 10MB."

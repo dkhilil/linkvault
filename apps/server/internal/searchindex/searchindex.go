@@ -7,7 +7,7 @@ package searchindex
 import (
 	"context"
 
-	"github.com/hankeybannister/linkvault/apps/server/internal/api"
+	"github.com/dkhilil/linkvault/apps/server/internal/api"
 )
 
 // Version is the search index version: links with another "indexVersion"
