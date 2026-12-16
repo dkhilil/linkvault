@@ -293,6 +293,9 @@ func TestLinkCreatedEvent(t *testing.T) {
 	if res.Code != 200 {
 		t.Fatal(res.Code)
 	}
+	// Events are sent in the background, so the first is waited for before
+	// the second, to keep their order.
+	ph.Events()
 	e.Request("POST", "/api/v1/links", map[string]any{"url": "http://127.0.0.1:9/from-phone"}, user.Token,
 		http.Header{"User-Agent": {"Linkwarden/42 CFNetwork/3826.500.111 Darwin/25.0.0"}})
 

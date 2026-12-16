@@ -232,6 +232,9 @@ func TestCollectionCreatedEvent(t *testing.T) {
 	user := e.User("events")
 
 	_, parent := e.post(user.Token, map[string]any{"name": "Medical records"})
+	// Events are sent in the background, so the first is waited for before
+	// the second, to keep their order.
+	ph.Events()
 	e.post(user.Token, map[string]any{"name": "Lab results", "parentId": parent["id"]})
 	events := ph.Events()
 	if len(events) != 2 {
