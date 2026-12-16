@@ -2,7 +2,7 @@
 
 `deploy/compose.yaml` runs LinkVault and PostgreSQL on a single Linux host and publishes the site in one of two ways, chosen by `COMPOSE_PROFILES` in `.env`: `caddy` serves it on ports 80 and 443 with a Let's Encrypt certificate it gets on its own; `tunnel` serves it through a Cloudflare Tunnel, with no open ports. Full-text search runs in PostgreSQL. The image is built on the server from this checkout.
 
-Current instance: https://linkvault.mitrich.dev, private: it runs on a Raspberry Pi 4 (8 GB, DietPi on Debian 12, arm64) on a home network and is reachable only from that network and through its WireGuard VPN (see Private instance below). SSH alias `linkvault` (user `root`). The app lives in `/opt/linkvault`, its data on the SD card. It is backed up every night at 03:30 UTC to the Oracle Cloud VM 203.0.113.10 (see Server backup). Until 2026-12-11 it ran on an OpenStack VM behind a Cloudflare Tunnel; that VM is stopped.
+Current instance: https://linkvault.mitrich.dev, private: it runs on a Raspberry Pi 4 (8 GB, DietPi on Debian 12, arm64) on a home network and is reachable only from that network and through its WireGuard VPN (see Private instance below). SSH alias `linkvault` (user `root`). The app lives in `/opt/linkvault`, its data on the SD card. It is backed up every night at 03:30 UTC to the Oracle Cloud VM 203.0.113.10, and at 02:45 local time to the USB drive (`/media/crucial/linkvault-restic`; see Server backup). Until 2026-12-11 it ran on an OpenStack VM behind a Cloudflare Tunnel; that VM is stopped.
 
 ## Requirements
 
@@ -161,9 +161,9 @@ ssh linkvault 'cd /opt/linkvault && docker compose --env-file .env -f deploy/com
 
 ## Server backup (optional)
 
-The `backup` service backs up the whole instance every night: a `pg_dump` of the database (every user, setting and session) and the `data/` folder (preserved files and avatars). It stores both as one snapshot in a [restic](https://restic.net/) repository, so the data is encrypted with `RESTIC_PASSWORD` before it leaves the server, and only new and changed data is uploaded. After each run it checks the repository. With S3 storage the preserved files are in the bucket, not in `data/`, and need the bucket's own backup.
+The `backup` service backs up the whole instance every night: a `pg_dump` of the database (every user, setting and session), the `data/` folder (preserved files and avatars) and `.env`. It stores them as one snapshot in a [restic](https://restic.net/) repository, so the data is encrypted with `RESTIC_PASSWORD` before it leaves the server, and only new and changed data is uploaded. After each run it checks the repository. With S3 storage the preserved files are in the bucket, not in `data/`, and need the bucket's own backup.
 
-Without `RESTIC_PASSWORD` nothing in the repository can be read: keep a copy away from the server (a password manager).
+Without `RESTIC_PASSWORD` nothing in the repository can be read: keep a copy away from the server (a password manager). It is the one secret a restore needs from elsewhere: the others are in the snapshot's `.env`, among them `NEXTAUTH_SECRET`, without which a restored instance signs everyone out and can't decrypt the Google Drive connections (each account would have to connect Drive again).
 
 The repository should be append-only for the LinkVault server: it can add snapshots but not delete anything, so someone who takes over the server can't destroy the backups too. Old snapshots are then pruned on the backup host itself.
 
@@ -216,15 +216,39 @@ This instance keeps its repository on a second server at another provider (an Or
 
    Each run's output is in `docker compose ... logs backup`.
 
-To restore onto a fresh server: copy the checkout and create `.env` as in First deploy, then get the snapshot with the restic password. From the backup host itself: `sudo -u linkvault-backup restic -r /home/linkvault-backup/restic --password-file /etc/linkvault-backup.pass restore latest --target /tmp/restore`; from a server with the backup container: `restic restore latest --target /tmp/restore`. The snapshot holds `tmp/dump/linkvault.sql` and `data/`. Copy `data/` into the checkout's `data/`, then load the dump into a database the app hasn't started on yet (the app would create empty tables first) and start everything:
+### Second copy on a local disk
+
+`deploy/local-backup.sh <directory>` makes the same snapshot in a restic repository on another disk of the server (a USB drive), encrypted with the same `RESTIC_PASSWORD`, and keeps one snapshot a day for a week and one a week for a month. A failed SD card is then restored in minutes without the off-site download. The repository directory has to exist already, so a drive that isn't mounted makes the run fail instead of filling the system disk. Here the drive's NTFS partition is also a Samba share that guests can read, which is why the copy is encrypted rather than plain files.
 
 ```bash
-docker compose --env-file .env -f deploy/compose.yaml up -d postgres
-docker compose --env-file .env -f deploy/compose.yaml exec -T postgres psql -U postgres -v ON_ERROR_STOP=1 < linkvault.sql
-docker compose --env-file .env -f deploy/compose.yaml up -d --build
+mkdir /media/crucial/linkvault-restic
+/opt/linkvault/deploy/local-backup.sh --init /media/crucial/linkvault-restic
 ```
 
-The app's migrations run at start, so a dump from an older version is brought up to date.
+`/etc/cron.d/linkvault-local-backup`:
+
+```bash
+45 2 * * * root /opt/linkvault/deploy/local-backup.sh /media/crucial/linkvault-restic > /var/lib/home-updates/linkvault-local-backup.log 2>&1
+```
+
+### Restore from a backup
+
+Rehearsed on 2026-12-15: the snapshot of that night (547 MiB: 3,063 links, 1,559 files) restored into a new database on another machine in about two minutes plus the image build, with sign-in, archives, search and the chat's passages working.
+
+1. Get the newest snapshot into `/tmp/restore` (each holds `tmp/dump/linkvault.sql`, `data/` and `instance/.env`):
+   - From the backup host, which needs nothing from the lost server: `sudo -u linkvault-backup restic -r /home/linkvault-backup/restic --password-file /etc/linkvault-backup.pass --cache-dir /home/linkvault-backup/.cache/restic restore latest --target /tmp/restore`, then copy `/tmp/restore` to the new server.
+   - From the USB repository, on any machine with restic and the drive: `restic -r /media/crucial/linkvault-restic restore latest --target /tmp/restore` (it asks for `RESTIC_PASSWORD`).
+2. Copy the checkout to the new server as in First deploy, then from `/tmp/restore` move `instance/.env` to the checkout's `.env` (mode 600; change `SITE_ADDRESS` and `NEXTAUTH_URL` if the address changes) and `data/` to the checkout's `data/`.
+3. Load the dump into a database the app hasn't started on yet (the app would create empty tables first), then start everything:
+
+   ```bash
+   docker compose --env-file .env -f deploy/compose.yaml up -d --build postgres
+   docker compose --env-file .env -f deploy/compose.yaml exec -T postgres psql -U postgres -q -v ON_ERROR_STOP=1 < /tmp/restore/tmp/dump/linkvault.sql
+   docker compose --env-file .env -f deploy/compose.yaml up -d --build
+   ```
+
+   The app's migrations run at start, so a dump from an older version is brought up to date.
+4. Check: sign in, open a preserved copy, search. Then delete `/tmp/restore`: it holds every account's data and the secrets unencrypted. On a new server, set up the backups again (steps 2 to 4 above, with a new ssh key on the backup host).
 
 ## Operations
 

@@ -1,7 +1,7 @@
 #!/bin/sh
 # A second backup on another local disk (a USB drive, say), for a restore
 # without the off-site repository: the same snapshot as the nightly off-site
-# one (database dump plus data/), in a restic repository on that disk,
+# one (database dump, data/ and .env), in a restic repository on that disk,
 # encrypted with RESTIC_PASSWORD, so a shared or lost disk gives nothing away.
 # Snapshots kept: one a day for a week, one a week for a month.
 #
@@ -21,7 +21,8 @@ repo=${1:?usage: deploy/local-backup.sh [--init] <directory on the other disk>}
 cd "$(dirname "$0")/.."
 
 # Runs in a one-off container of the backup service: its restic, its
-# pg_dump, the password and data/ (read-only), with the repository at /local.
+# pg_dump, the password, data/ and .env (read-only), with the repository at
+# /local.
 backup() {
 	docker compose --env-file .env -f deploy/compose.yaml run --rm -T --no-deps \
 		-v "$(realpath "$repo"):/local" backup sh -c "$1"
@@ -39,7 +40,7 @@ backup '
 	set -eu
 	mkdir -p /tmp/dump
 	pg_dump --no-owner --no-privileges > /tmp/dump/linkvault.sql
-	restic -r /local backup -q --tag linkvault --host linkvault /tmp/dump /data
+	restic -r /local backup -q --tag linkvault --host linkvault /tmp/dump /data /instance/.env
 	restic -r /local forget -q --tag linkvault --host linkvault --keep-daily 7 --keep-weekly 4 --prune
 	restic -r /local check -q
 '

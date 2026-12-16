@@ -96,6 +96,10 @@ services:
       - RESTIC_SCHEDULE=${RESTIC_SCHEDULE:-30 3 * * *}
     volumes:
       - ../data:/data:ro
+      # For .env, which goes into each snapshot: the folder rather than the
+      # file, because a file mount keeps showing the old file once an editor
+      # or sed -i replaces it.
+      - ..:/instance:ro
       # SSH key, known_hosts and config for a repository reached over ssh
       - ${RESTIC_SSH_DIR:-/etc/linkvault-backup/ssh}:/root/.ssh:ro
       - backup_cache:/root/.cache/restic

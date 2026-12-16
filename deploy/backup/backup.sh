@@ -1,6 +1,9 @@
 #!/bin/sh
-# One backup run: dump the database, store the dump and the preserved files
-# (/data) as one restic snapshot, then check the repository. Old snapshots
+# One backup run: dump the database, store the dump, the preserved files
+# (/data) and the instance's .env as one restic snapshot, then check the
+# repository. .env holds NEXTAUTH_SECRET, without which a restored instance
+# signs everyone out and can't decrypt the Google Drive connections; the
+# snapshot is encrypted with RESTIC_PASSWORD like the rest. Old snapshots
 # are pruned where the repository is kept, not here: this server can only
 # add to an append-only repository, so whoever takes it over can't delete
 # the backups. Safe to run by hand: docker compose ... exec backup backup.sh
@@ -34,7 +37,7 @@ log "dumping the database"
 pg_dump --no-owner --no-privileges > "$dump_dir/linkvault.sql"
 
 log "uploading"
-restic backup --tag linkvault --host linkvault "$dump_dir" /data
+restic backup --tag linkvault --host linkvault "$dump_dir" /data /instance/.env
 
 restic check
 log "done"
