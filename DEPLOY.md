@@ -218,7 +218,7 @@ This instance keeps its repository on a second server at another provider (an Or
 
 ### Second copy on a local disk
 
-`deploy/local-backup.sh <directory>` makes the same snapshot in a restic repository on another disk of the server (a USB drive), encrypted with the same `RESTIC_PASSWORD`, and keeps one snapshot a day for a week and one a week for a month. A failed SD card is then restored in minutes without the off-site download. The repository directory has to exist already, so a drive that isn't mounted makes the run fail instead of filling the system disk. Here the drive's NTFS partition is also a Samba share that guests can read, which is why the copy is encrypted rather than plain files.
+`deploy/local-backup.sh <directory>` makes the same snapshot in a restic repository on another disk of the server (a USB drive), encrypted with the same `RESTIC_PASSWORD`, and keeps one snapshot a day for a week and one a week for a month. A failed SD card is then restored in minutes without the off-site download. The repository directory has to exist already, so a drive that isn't mounted makes the run fail instead of filling the system disk. Encrypted rather than plain files, so a drive that is also shared on the network, or gets lost, gives nothing away.
 
 ```bash
 mkdir /media/crucial/linkvault-restic
