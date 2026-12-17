@@ -40,6 +40,9 @@ type Settings struct {
 	// Interval is ARCHIVE_SCRIPT_INTERVAL seconds (10), the indexing's pause
 	// once every link is indexed.
 	Interval time.Duration
+	// AutoFile is AUTO_FILE (on unless "false"): a new link saved to
+	// Unorganized is filed at once when its suggestion is clear.
+	AutoFile bool
 }
 
 // LoadSettings reads the settings with getenv (os.Getenv outside tests).
@@ -60,6 +63,7 @@ func LoadSettings(getenv func(string) string) Settings {
 		Model:          or("CHAT_MODEL", "Qwen/Qwen4-35B-A3B"),
 		EmbeddingModel: or("CHAT_EMBEDDING_MODEL", "BAAI/bge-m3"),
 		Interval:       time.Duration(interval * float64(time.Second)),
+		AutoFile:       getenv("AUTO_FILE") != "false",
 	}
 }
 
@@ -157,6 +161,50 @@ func (p *Provider) Embed(ctx context.Context, inputs []string) ([][]float32, err
 type Message struct {
 	Role    string `json:"role"`
 	Content string `json:"content"`
+}
+
+// ErrBadAnswer is an answer that isn't the JSON object asked for: asking
+// again likely gives the same, unlike a provider failure.
+var ErrBadAnswer = errors.New("the model's answer is not the JSON asked for")
+
+// CompleteJSON has the chat model answer messages with one JSON object,
+// decoded into out.
+func (p *Provider) CompleteJSON(ctx context.Context, messages []Message, maxTokens int, out any) error {
+	resp, err := p.post(ctx, "/chat/completions", map[string]any{
+		"model":            p.Settings.Model,
+		"messages":         messages,
+		"response_format":  map[string]string{"type": "json_object"},
+		"reasoning_effort": "none",
+		"temperature":      0,
+		"max_tokens":       maxTokens,
+	})
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	var answer struct {
+		Choices []struct {
+			Message struct {
+				Content string `json:"content"`
+			} `json:"message"`
+		} `json:"choices"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&answer); err != nil {
+		return fmt.Errorf("reading the answer: %w", err)
+	}
+	if len(answer.Choices) == 0 {
+		return fmt.Errorf("%w: no choices", ErrBadAnswer)
+	}
+	// Some models wrap the object in a Markdown code block anyway.
+	content := answer.Choices[0].Message.Content
+	start, end := strings.IndexByte(content, '{'), strings.LastIndexByte(content, '}')
+	if start < 0 || end < start {
+		return fmt.Errorf("%w: %.200q", ErrBadAnswer, content)
+	}
+	if err := json.Unmarshal([]byte(content[start:end+1]), out); err != nil {
+		return fmt.Errorf("%w: %v", ErrBadAnswer, err)
+	}
+	return nil
 }
 
 // Stream has the chat model answer messages, passing each piece of the

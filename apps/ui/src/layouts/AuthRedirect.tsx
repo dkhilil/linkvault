@@ -38,6 +38,7 @@ export default function AuthRedirect({ children }: Props) {
       { path: "/admin", isProtected: true },
       { path: "/search", isProtected: true },
       { path: "/chat", isProtected: true },
+      { path: "/share", isProtected: true },
     ];
 
     if (isPublicPage) {

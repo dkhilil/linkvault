@@ -56,6 +56,7 @@ export const router = createBrowserRouter([
         ],
       },
       { path: "/links/:id", lazy: page(() => import("@/pages/links/link")) },
+      { path: "/share", lazy: page(() => import("@/pages/share")) },
       {
         path: "/preserved/:id",
         lazy: page(

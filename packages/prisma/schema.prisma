@@ -165,6 +165,7 @@ model Link {
   indexVersion    Int?
   passages        LinkPassage[]
   passageSource   LinkPassageSource?
+  suggestion      LinkSuggestion?
   lastPreserved   DateTime?
   importDate      DateTime?
   createdAt       DateTime                 @default(now())
@@ -204,6 +205,30 @@ model LinkPassageSource {
   // The link's updatedAt when its passages were checked.
   linkUpdatedAt DateTime
   indexedAt     DateTime
+}
+
+// Where a link saved to Unorganized could go (apps/server/internal/chat,
+// suggest.go): made once per link, after its passages are indexed. When the
+// chat model and the nearest filed links agree, a new link is filed there
+// at once ("filed"), keeping what undoing it needs.
+model LinkSuggestion {
+  link          Link     @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  linkId        Int      @id
+  // The owner's collections, best first.
+  collectionIds Int[]
+  // The owner's tags that fit it.
+  tagIds        Int[]
+  // suggested, filed (moved automatically), undone (filing undone), applied
+  // (moved by the user from the suggestions).
+  status        String
+  // When filed: the collection it came from and the tags filing added.
+  filedFromId   Int?
+  addedTagIds   Int[]    @default([])
+  model         String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @default(now()) @updatedAt
+
+  @@index([status, updatedAt])
 }
 
 model Tag {

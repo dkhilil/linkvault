@@ -56,7 +56,10 @@ func (e env) link(collection int, name, text string) int {
 // test's links (others share the database).
 func (e env) indexAll() {
 	e.T.Helper()
-	for range 100 {
+	// The database keeps other tests' links, so how many batches it takes
+	// grows with it, and other packages' tests add links meanwhile.
+	batches := 2*e.id(`SELECT count(*) FROM "Link" WHERE "lastPreserved" IS NOT NULL`)/indexTake + 50
+	for range batches {
 		n, err := e.ix.indexBatch(context.Background())
 		if err != nil {
 			e.T.Fatal(err)

@@ -25,7 +25,10 @@ type fakeProvider struct {
 	// fail makes every request answer 500.
 	fail   bool
 	answer []string
-	srv    *httptest.Server
+	// pick answers a request for a JSON object (choosing a collection) from
+	// the user message; nil answers that nothing fits.
+	pick func(prompt string) string
+	srv  *httptest.Server
 }
 
 func newFakeProvider(t *testing.T) *fakeProvider {
@@ -98,7 +101,16 @@ func (f *fakeProvider) serve(w http.ResponseWriter, r *http.Request) {
 		json.NewDecoder(r.Body).Decode(&req)
 		f.mu.Lock()
 		f.chats = append(f.chats, req.Messages)
+		pick := f.pick
 		f.mu.Unlock()
+		if !req.Stream {
+			content := `{"collection": 0, "alternatives": [], "tags": [], "sure": false}`
+			if pick != nil {
+				content = pick(req.Messages[len(req.Messages)-1].Content)
+			}
+			json.NewEncoder(w).Encode(map[string]any{"choices": []any{map[string]any{"message": map[string]any{"content": content}}}})
+			return
+		}
 		w.Header().Set("Content-Type", "text/event-stream")
 		for _, piece := range f.answer {
 			data, _ := json.Marshal(map[string]any{"choices": []any{map[string]any{"delta": map[string]any{"content": piece}}}})

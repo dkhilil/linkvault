@@ -21,11 +21,12 @@
     }
   ],
   "share_target": {
-    "action": "/api/v1/links/",
-    "method": "POST",
-    "enctype": "multipart/form-data",
+    "action": "/share",
+    "method": "GET",
     "params": {
-      "url": "link"
+      "title": "title",
+      "text": "text",
+      "url": "url"
     }
   },
   "theme_color": "#07080a",

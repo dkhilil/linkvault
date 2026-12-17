@@ -40,6 +40,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import useLinkSort from "@/hooks/useLinkSort";
+import FiledLinks from "@/components/FiledLinks";
 
 export default function Page() {
   const { t } = useTranslation();
@@ -363,6 +364,10 @@ export default function Page() {
       )}
 
       {activeCollection?.description && <p>{activeCollection.description}</p>}
+
+      {activeCollection?.name === "Unorganized" &&
+        !activeCollection.parentId &&
+        activeCollection.ownerId === user?.id && <FiledLinks />}
 
       <Separator />
 

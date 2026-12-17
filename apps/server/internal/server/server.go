@@ -102,7 +102,7 @@ func New(cfg *config.Config, pool *pgxpool.Pool) (handler http.Handler, flush fu
 	(&favicon.Handler{Fetch: safefetch.Default}).Register(mux)
 	(&worker.Handler{Deps: deps}).Register(mux)
 	(&migration.Handler{Deps: deps, Settings: migration.LoadSettings(os.Getenv)}).Register(mux)
-	(&chat.Handler{Deps: deps, Provider: &chat.Provider{Settings: chat.LoadSettings(os.Getenv)}}).Register(mux)
+	(&chat.Handler{Deps: deps, Provider: &chat.Provider{Settings: chat.LoadSettings(os.Getenv)}, Fetch: safefetch.Default}).Register(mux)
 	backups, err := backup.New(deps, cfg.Backup, googleEndpoints)
 	if err != nil {
 		return nil, nil, err

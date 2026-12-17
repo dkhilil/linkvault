@@ -12,6 +12,7 @@ import (
 
 	"github.com/dkhilil/linkvault/apps/server/internal/api"
 	"github.com/dkhilil/linkvault/apps/server/internal/httpx"
+	"github.com/dkhilil/linkvault/apps/server/internal/safefetch"
 )
 
 const (
@@ -22,15 +23,18 @@ const (
 	passagesPerAnswer = 8
 )
 
-// Handler serves the chat API.
+// Handler serves the chat API and the suggestions where to file links.
 type Handler struct {
 	*api.Deps
 	Provider *Provider
+	// Fetch fetches the title of a page shared to the web app.
+	Fetch *safefetch.Client
 }
 
 func (h *Handler) Register(mux *http.ServeMux) {
 	api.Handle(mux, "/api/v1/chat", api.Methods{"POST": h.chat})
 	api.Handle(mux, "/api/v1/chat/status", api.Methods{"GET": h.status})
+	h.registerSuggestions(mux)
 }
 
 func (h *Handler) enabled(w http.ResponseWriter) bool {

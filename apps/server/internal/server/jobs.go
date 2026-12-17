@@ -61,6 +61,8 @@ func StartJobs(cfg *config.Config, pool *pgxpool.Pool) (stop func(), err error) 
 	if s := chat.LoadSettings(os.Getenv); s.Enabled() {
 		indexer := &chat.Indexer{Pool: pool, Provider: &chat.Provider{Settings: s}, Now: now}
 		wg.Go(func() { indexer.Run(ctx) })
+		filer := &chat.Filer{Pool: pool, Provider: &chat.Provider{Settings: s}, Storage: files, Move: s.AutoFile, Now: now}
+		wg.Go(func() { filer.Run(ctx) })
 	}
 
 	return func() {

@@ -24,6 +24,7 @@ import clsx from "clsx";
 import toast from "react-hot-toast";
 import CollectionSelection from "./InputSelect/CollectionSelection";
 import TagSelection from "./InputSelect/TagSelection";
+import LinkSuggestions from "./LinkSuggestions";
 import unescapeString from "@/lib/client/unescapeString";
 import IconPopover from "./IconPopover";
 import TextInput from "./TextInput";
@@ -384,6 +385,7 @@ export default function LinkDetails({
                     )}
                   </div>
                 </Link>
+                {!isPublicRoute && <LinkSuggestions link={link} />}
               </div>
             ) : (
               <CollectionSelection
