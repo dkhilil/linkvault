@@ -111,6 +111,10 @@ func (f *Filer) file(ctx context.Context, now time.Time, w waiting) error {
 	status := statusSuggested
 	var from *int
 	var added []int
+	if len(s.Collections) > 0 {
+		slog.Info("suggested a collection", "link", w.ID, "first", s.Collections[0].Path, "clear", s.Clear,
+			"model picked", s.modelPick, "model sure", s.modelSure, "nearest agree", s.nearestAgree)
+	}
 	if f.Move && w.New && s.Clear {
 		var sure []int
 		for _, t := range s.Tags {

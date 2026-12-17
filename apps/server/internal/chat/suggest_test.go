@@ -192,13 +192,15 @@ func TestFilerOnlySuggests(t *testing.T) {
 		case strings.Contains(prompt, "Old lasagna"), strings.Contains(prompt, "Imported lasagna"):
 			return pickByName("lasagna", "Cooking")(prompt)
 		case strings.Contains(prompt, "Tomato garden"):
-			// The model disagrees with the neighbours (Cooking).
-			return pickByName("Tomato garden", "Programming")(prompt)
+			// The model is sure of a collection only one near link is in.
+			return pickByName("Tomato garden", "Gardening")(prompt)
 		case strings.Contains(prompt, "Garbled"):
 			return "I'd say Cooking."
 		}
 		return `{"collection": 0}`
 	}
+	gardening := e.collection(lib.user, "Gardening")
+	e.link(gardening, "Growing tomatoes", "Grow tomatoes in your garden with basil next to them.")
 	unclear := e.link(lib.unorganized, "Tomato garden", "Tomato sauce from your garden: basil, garlic, pasta.")
 	old := e.link(lib.unorganized, "Old lasagna", "Lasagna: pasta sheets with tomato sauce, garlic and basil.")
 	e.Exec(`UPDATE "Link" SET "createdAt" = now() - interval '2 days' WHERE id = $1`, old)
@@ -219,7 +221,7 @@ func TestFilerOnlySuggests(t *testing.T) {
 
 	r := e.Request("GET", fmt.Sprintf("/api/v1/links/%d/suggestion", unclear), nil, lib.token)
 	cols := r.Response().(map[string]any)["collections"].([]any)
-	if len(cols) < 2 || cols[0].(map[string]any)["id"] != float64(lib.coding) || cols[1].(map[string]any)["id"] != float64(lib.cooking) {
+	if len(cols) < 2 || cols[0].(map[string]any)["id"] != float64(gardening) || cols[1].(map[string]any)["id"] != float64(lib.cooking) {
 		t.Fatalf("collections %s", r.Body)
 	}
 	// An unreadable answer leaves the neighbours' vote.

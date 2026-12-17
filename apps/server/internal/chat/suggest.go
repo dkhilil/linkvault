@@ -18,10 +18,13 @@ const (
 	// neighbourPassages is how many of the nearest passages are looked at,
 	// and neighbourLinks how many of their links vote for a collection.
 	neighbourPassages, neighbourLinks = 80, 10
-	// minNeighbours is how many filed links must be near for their vote to
-	// count as agreeing with the model; a suggested tag is sure when one of
-	// as many nearest links carries it.
-	minNeighbours = 3
+	// The nearest filed links agree with the model's collection when at
+	// least agreeLinks of them are in it and its vote is at least
+	// agreeShare of the leading collection's. Collections often overlap (a
+	// "Python" under two parents), so the model's pick needn't lead.
+	agreeLinks, agreeShare = 2, 0.5
+	// sureTagLinks is how many of the nearest links' tags count as sure.
+	sureTagLinks = 3
 	// maxSuggested is how many collections and tags are suggested.
 	maxSuggested = 4
 	// maxListed bounds the collections and tags put in front of the model.
@@ -39,6 +42,8 @@ type Suggestion struct {
 	// collection, with the model sure of it: the link may be filed there
 	// without asking.
 	Clear bool `json:"clear"`
+	// What Clear was decided from, for the log.
+	modelPick, modelSure, nearestAgree bool
 }
 
 type SuggestedCollection struct {
@@ -115,8 +120,8 @@ func suggest(ctx context.Context, pool *pgxpool.Pool, provider *Provider, ownerI
 	}
 
 	_, known := byID[pick.Collection]
-	s.Clear = known && pick.Sure && len(votes) > 0 && votes[0].collection == pick.Collection &&
-		totalLinks(votes) >= minNeighbours
+	s.modelPick, s.modelSure, s.nearestAgree = known, pick.Sure, agree(votes, pick.Collection)
+	s.Clear = s.modelPick && s.modelSure && s.nearestAgree
 
 	tagID := make(map[string]int, len(tags))
 	for _, t := range tags {
@@ -217,17 +222,19 @@ type vote struct {
 	weight     float64
 }
 
-func totalLinks(votes []vote) int {
-	n := 0
+// agree reports whether votes (best first) back collection.
+func agree(votes []vote, collection int) bool {
 	for _, v := range votes {
-		n += v.links
+		if v.collection == collection {
+			return v.links >= agreeLinks && v.weight >= agreeShare*votes[0].weight
+		}
 	}
-	return n
+	return false
 }
 
 // neighbours are the collections of the links nearest to the query vector
 // q among collections, best first (by summed similarity), and the tags the
-// minNeighbours nearest links carry.
+// sureTagLinks nearest links carry.
 func neighbours(ctx context.Context, pool *pgxpool.Pool, q string, collections []int, exclude int) ([]vote, map[int]bool, error) {
 	type hit struct {
 		link, collection int
@@ -297,7 +304,7 @@ func neighbours(ctx context.Context, pool *pgxpool.Pool, q string, collections [
 
 	tags := map[int]bool{}
 	if len(linkIDs) > 0 {
-		rows, err := pool.Query(ctx, `SELECT DISTINCT "B" FROM "_LinkToTag" WHERE "A" = ANY($1)`, linkIDs[:min(len(linkIDs), minNeighbours)])
+		rows, err := pool.Query(ctx, `SELECT DISTINCT "B" FROM "_LinkToTag" WHERE "A" = ANY($1)`, linkIDs[:min(len(linkIDs), sureTagLinks)])
 		if err != nil {
 			return nil, nil, err
 		}

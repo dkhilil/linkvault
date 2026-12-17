@@ -8,6 +8,7 @@ import { useAddLink } from "@linkwarden/router/links";
 import { usePageSuggestion } from "@linkwarden/router/suggestions";
 import CollectionSelection from "@/components/InputSelect/CollectionSelection";
 import TextInput from "@/components/TextInput";
+import unescapeString from "@/lib/client/unescapeString";
 import { Button } from "@/components/ui/button";
 
 type Choice = { id?: number; name: string };
@@ -55,7 +56,9 @@ export default function Share() {
     pickedTags ??
     suggestion?.tags.filter((tag) => tag.sure).map((tag) => tag.id) ??
     [];
-  const title = name ?? suggestion?.title ?? shared.title;
+  // Titles read from pages keep their HTML entities (&#8212;), as saved
+  // links' names do.
+  const title = name ?? unescapeString(suggestion?.title ?? shared.title) ?? "";
 
   const addLink = useAddLink({ toast, t });
 
