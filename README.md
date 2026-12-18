@@ -17,7 +17,7 @@ LinkVault is a fork of [Linkwarden](https://github.com/linkwarden/linkwarden) v2
 - Shared collections with per-member permissions, and public sharing
 - Full-text search, filters and sorting
 - RSS subscriptions that save new articles automatically
-- With a model provider (optional): chat with your bookmarks, and links saved to Unorganized filed into the right collection, or suggestions where to file them
+- With a model provider (optional): chat with your bookmarks, and links saved to Unorganized filed into the right collection, or suggestions where to file them; editing any link can ask where it fits
 - Save from any Android app's share menu once the web app is installed, with the collection and tags suggested
 - Import from browser bookmarks, Linkwarden, Pocket, Omnivore and Wallabag; export to JSON
 - Nightly backup of each user's links, collections, tags and preserved files to their own Google Drive (optional; see `DEPLOY.md`), restored with `linkvault-server backup restore`

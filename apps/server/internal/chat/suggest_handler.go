@@ -27,6 +27,7 @@ func (h *Handler) registerSuggestions(mux *http.ServeMux) {
 	api.Handle(mux, "/api/v1/links/{id}/suggestion", api.Methods{"GET": h.linkSuggestion})
 	api.Handle(mux, "/api/v1/links/{id}/suggestion/apply", api.Methods{"POST": h.applySuggestion})
 	api.Handle(mux, "/api/v1/links/{id}/suggestion/undo", api.Methods{"POST": h.undoFiling})
+	api.Handle(mux, "/api/v1/links/{id}/suggest", api.Methods{"POST": h.suggestLink})
 	api.Handle(mux, "/api/v1/autofile/suggest", api.Methods{"POST": h.suggestPage})
 	api.Handle(mux, "/api/v1/autofile/recent", api.Methods{"GET": h.recentlyFiled})
 }
@@ -344,13 +345,7 @@ func (h *Handler) suggestPage(w http.ResponseWriter, r *http.Request) {
 
 	s, err := suggest(ctx, h.Pool, h.Provider, user.ID, 0, linkText{Name: title, URL: address, Description: text})
 	if err != nil {
-		var provider *ProviderError
-		if errors.As(err, &provider) {
-			slog.Error("a suggestion request to the model provider failed", "error", err)
-			httpx.Response(w, http.StatusBadGateway, "The model provider failed; try again later.")
-			return
-		}
-		httpx.ServerError(w, r, err)
+		suggestFailed(w, r, err)
 		return
 	}
 	out := PageSuggestion{Suggestion: s, URL: address, Title: title}
@@ -360,6 +355,49 @@ func (h *Handler) suggestPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.Response(w, http.StatusOK, out)
+}
+
+// suggestLink is POST /api/v1/links/{id}/suggest: where one of the user's
+// links could go, worked out now for a link in any collection (the edit
+// form's Suggest button). Nothing is stored or moved.
+func (h *Handler) suggestLink(w http.ResponseWriter, r *http.Request) {
+	if !h.suggestionsEnabled(w) {
+		return
+	}
+	user, ok := h.User(w, r)
+	if !ok {
+		return
+	}
+	linkID, _, ok := h.ownedLink(w, r, user.ID)
+	if !ok {
+		return
+	}
+	ctx := r.Context()
+	var l linkText
+	err := h.Pool.QueryRow(ctx, `SELECT name, COALESCE(url, ''), description, COALESCE("metaDescription", ''), COALESCE("textContent", '')
+		FROM "Link" WHERE id = $1`, linkID).Scan(&l.Name, &l.URL, &l.Description, &l.MetaDescription, &l.Text)
+	if err != nil {
+		httpx.ServerError(w, r, err)
+		return
+	}
+	s, err := suggest(ctx, h.Pool, h.Provider, user.ID, linkID, l)
+	if err != nil {
+		suggestFailed(w, r, err)
+		return
+	}
+	httpx.Response(w, http.StatusOK, s)
+}
+
+// suggestFailed answers a suggestion that couldn't be made: 502 when the
+// model provider failed, which the user can retry.
+func suggestFailed(w http.ResponseWriter, r *http.Request, err error) {
+	var provider *ProviderError
+	if errors.As(err, &provider) {
+		slog.Error("a suggestion request to the model provider failed", "error", err)
+		httpx.Response(w, http.StatusBadGateway, "The model provider failed; try again later.")
+		return
+	}
+	httpx.ServerError(w, r, err)
 }
 
 // fetchTitle is the page's title, "" if it takes more than a few seconds:

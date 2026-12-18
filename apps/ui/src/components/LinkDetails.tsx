@@ -25,6 +25,8 @@ import toast from "react-hot-toast";
 import CollectionSelection from "./InputSelect/CollectionSelection";
 import TagSelection from "./InputSelect/TagSelection";
 import LinkSuggestions from "./LinkSuggestions";
+import LinkEditSuggestions from "./LinkEditSuggestions";
+import { SuggestedCollection } from "@linkwarden/router/suggestions";
 import unescapeString from "@/lib/client/unescapeString";
 import IconPopover from "./IconPopover";
 import TextInput from "./TextInput";
@@ -137,6 +139,33 @@ export default function LinkDetails({
   const setTags = (e: any) => {
     const tagNames = e.map((e: any) => ({ name: e.label }));
     setLink({ ...link, tags: tagNames });
+  };
+
+  // Bumped when a suggestion changes the collection or tags, so their
+  // selects show the new value.
+  const [picks, setPicks] = useState(0);
+
+  const pickCollection = (c: SuggestedCollection) => {
+    setLink({
+      ...link,
+      collection: { id: c.id, name: c.name, ownerId: user?.id as number },
+    });
+    setPicks(picks + 1);
+  };
+
+  const toggleTag = (name: string) => {
+    const has = link.tags.some(
+      (tag) => tag.name.toLowerCase() === name.toLowerCase()
+    );
+    setLink({
+      ...link,
+      tags: has
+        ? link.tags.filter(
+            (tag) => tag.name.toLowerCase() !== name.toLowerCase()
+          )
+        : [...link.tags, { name } as (typeof link.tags)[number]],
+    });
+    setPicks(picks + 1);
   };
 
   const [iconPopover, setIconPopover] = useState(false);
@@ -388,15 +417,33 @@ export default function LinkDetails({
                 {!isPublicRoute && <LinkSuggestions link={link} />}
               </div>
             ) : (
-              <CollectionSelection
-                onChange={setCollection}
-                defaultValue={
-                  link.collection.id
-                    ? { value: link.collection.id, label: link.collection.name }
-                    : { value: null as unknown as number, label: "Unorganized" }
-                }
-                creatable={false}
-              />
+              <>
+                <CollectionSelection
+                  key={`collection-${picks}`}
+                  onChange={setCollection}
+                  defaultValue={
+                    link.collection.id
+                      ? {
+                          value: link.collection.id,
+                          label: link.collection.name,
+                        }
+                      : {
+                          value: null as unknown as number,
+                          label: "Unorganized",
+                        }
+                  }
+                  creatable={false}
+                />
+                {link.id && activeLink.collection.ownerId === user?.id && (
+                  <LinkEditSuggestions
+                    linkId={link.id}
+                    collectionId={link.collection.id}
+                    tagNames={link.tags.map((tag) => tag.name)}
+                    onPickCollection={pickCollection}
+                    onToggleTag={toggleTag}
+                  />
+                )}
+              </>
             )}
           </div>
 
@@ -434,6 +481,7 @@ export default function LinkDetails({
               </div>
             ) : (
               <TagSelection
+                key={`tags-${picks}`}
                 onChange={setTags}
                 defaultValue={link.tags.map((e) => ({
                   label: e.name,

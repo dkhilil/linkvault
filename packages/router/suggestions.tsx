@@ -30,12 +30,16 @@ export type LinkSuggestion = {
   updatedAt: string;
 };
 
-export type PageSuggestion = {
-  url: string;
-  title: string;
+export type Suggestion = {
   collections: SuggestedCollection[];
   tags: SuggestedTag[];
+  // The model and the nearest filed links agree on the first collection.
   clear: boolean;
+};
+
+export type PageSuggestion = Suggestion & {
+  url: string;
+  title: string;
   // The user's link with this address, if they saved it before.
   saved: { id: number; collection: SuggestedCollection } | null;
 };
@@ -110,6 +114,14 @@ const usePageSuggestion = (
   });
 };
 
+// The edit form's Suggest button: where a link in any collection could go,
+// worked out when asked. Nothing is stored or moved.
+const useSuggestForLink = () =>
+  useMutation({
+    mutationFn: (linkId: number) =>
+      post<Suggestion>(`/api/v1/links/${linkId}/suggest`),
+  });
+
 // Moving a link changes what every list of links, collection count and tag
 // count shows.
 const useInvalidateMoved = () => {
@@ -163,6 +175,7 @@ export {
   useLinkSuggestion,
   useFiledLinks,
   usePageSuggestion,
+  useSuggestForLink,
   useApplySuggestion,
   useUndoFiling,
 };

@@ -327,6 +327,58 @@ func TestSuggestPage(t *testing.T) {
 	}
 }
 
+func TestSuggestLink(t *testing.T) {
+	e := newEnv(t)
+	lib := e.library("file-edit")
+	other := e.library("file-edit-other")
+	// A recipe filed among programming links.
+	link := e.link(lib.coding, "Misfiled lasagna", "Lasagna: layer pasta sheets with tomato sauce, garlic and basil.")
+	e.indexAll()
+	var prompt string
+	e.fake.pick = func(p string) string {
+		prompt = p
+		return pickByName("Misfiled lasagna", "Cooking", "recipes")(p)
+	}
+	path := fmt.Sprintf("/api/v1/links/%d/suggest", link)
+
+	r := e.Request("POST", path, nil, lib.token)
+	if r.Code != http.StatusOK {
+		t.Fatalf("suggest: %d %s", r.Code, r.Body)
+	}
+	got := r.Response().(map[string]any)
+	if cols := got["collections"].([]any); len(cols) == 0 || cols[0].(map[string]any)["id"] != float64(lib.cooking) || got["clear"] != true {
+		t.Errorf("suggestion %s", r.Body)
+	}
+	if tags := got["tags"].([]any); len(tags) != 1 || tags[0].(map[string]any)["id"] != float64(lib.recipes) {
+		t.Errorf("tags %v", tags)
+	}
+	// Only a suggestion: the link stays, and none is stored.
+	if collection, tags := e.where(link); collection != lib.coding || len(tags) != 0 {
+		t.Errorf("link changed: collection %d, tags %v", collection, tags)
+	}
+	if s := e.status(link); s != "" {
+		t.Errorf("stored %q", s)
+	}
+
+	// Collections come with titles of their links, never the link's own.
+	if !strings.Contains(prompt, "   e.g. Cooking file-edit 2; Cooking file-edit 1; Cooking file-edit 0\n") {
+		t.Errorf("no example titles for Cooking in\n%s", prompt)
+	}
+	for _, line := range strings.Split(prompt, "\n") {
+		if strings.HasPrefix(line, "   e.g.") && strings.Contains(line, "Misfiled lasagna") {
+			t.Errorf("the link itself is an example: %q", line)
+		}
+	}
+
+	if r := e.Request("POST", path, nil, other.token); r.Code != http.StatusUnauthorized {
+		t.Errorf("someone else's link: %d", r.Code)
+	}
+	e.fake.setFail(true)
+	if r := e.Request("POST", path, nil, lib.token); r.Code != http.StatusBadGateway {
+		t.Errorf("provider down: %d", r.Code)
+	}
+}
+
 func TestFilerRetriesWhenTheProviderIsDown(t *testing.T) {
 	e := newEnv(t)
 	lib := e.library("file-down")
