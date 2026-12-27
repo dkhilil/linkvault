@@ -293,12 +293,16 @@ func neighbours(ctx context.Context, pool *pgxpool.Pool, q string, collections [
 		if _, err := tx.Exec(ctx, `SET LOCAL hnsw.ef_search = 100`); err != nil {
 			return err
 		}
+		// relaxed_order may return rows slightly out of distance order, and
+		// which links are nearest decides the vote and the sure tags.
 		rows, err := tx.Query(ctx, `
-			SELECT p."linkId", l."collectionId", 1 - (p.embedding <=> $1::vector)
-			FROM "LinkPassage" p JOIN "Link" l ON l.id = p."linkId"
-			WHERE l."collectionId" = ANY($2) AND p."linkId" <> $3
-			ORDER BY p.embedding <=> $1::vector
-			LIMIT $4`, q, collections, exclude, neighbourPassages)
+			WITH hits AS MATERIALIZED (
+				SELECT p."linkId", l."collectionId", 1 - (p.embedding <=> $1::vector) AS similarity
+				FROM "LinkPassage" p JOIN "Link" l ON l.id = p."linkId"
+				WHERE l."collectionId" = ANY($2) AND p."linkId" <> $3
+				ORDER BY p.embedding <=> $1::vector
+				LIMIT $4)
+			SELECT * FROM hits ORDER BY similarity DESC`, q, collections, exclude, neighbourPassages)
 		if err != nil {
 			return err
 		}

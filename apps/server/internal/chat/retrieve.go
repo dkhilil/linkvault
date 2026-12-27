@@ -49,11 +49,16 @@ func Retrieve(ctx context.Context, pool *pgxpool.Pool, provider *Provider, colle
 		if _, err := tx.Exec(ctx, `SET LOCAL hnsw.ef_search = 100`); err != nil {
 			return err
 		}
+		// relaxed_order may return rows slightly out of distance order; the
+		// fusion below ranks by position.
 		rows, err := tx.Query(ctx, `
-			SELECT p.id FROM "LinkPassage" p JOIN "Link" l ON l.id = p."linkId"
-			WHERE l."collectionId" = ANY($2)
-			ORDER BY p.embedding <=> $1::vector
-			LIMIT $3`, q, collectionIDs, vectorTake)
+			WITH nearest AS MATERIALIZED (
+				SELECT p.id, p.embedding <=> $1::vector AS distance
+				FROM "LinkPassage" p JOIN "Link" l ON l.id = p."linkId"
+				WHERE l."collectionId" = ANY($2)
+				ORDER BY p.embedding <=> $1::vector
+				LIMIT $3)
+			SELECT id FROM nearest ORDER BY distance`, q, collectionIDs, vectorTake)
 		if err != nil {
 			return err
 		}

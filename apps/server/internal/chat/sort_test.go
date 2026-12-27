@@ -19,7 +19,7 @@ func TestSortCollection(t *testing.T) {
 	carbonara := e.link(unsorted, "Pasta carbonara", "Carbonara: boil the pasta, toss with eggs, pecorino and guanciale.")
 	mystery := e.link(unsorted, "Mystery page", "Nothing here matches anything.")
 
-	pickLasagna := pickByName("Weeknight lasagna", "Cooking", "recipes", "golang")
+	pickLasagna := pickByName("Weeknight lasagna", "Cooking", "recipes")
 	pickCarbonara := pickByName("Pasta carbonara", "Travel")
 	e.fake.pick = func(prompt string) string {
 		for _, m := range listed.FindAllStringSubmatch(prompt, -1) {
