@@ -7,6 +7,7 @@ import { useConfig } from "@linkwarden/router/config";
 import { useAddLink } from "@linkwarden/router/links";
 import { usePageSuggestion } from "@linkwarden/router/suggestions";
 import CollectionSelection from "@/components/InputSelect/CollectionSelection";
+import TagSelection from "@/components/InputSelect/TagSelection";
 import TextInput from "@/components/TextInput";
 import unescapeString from "@/lib/client/unescapeString";
 import { Button } from "@/components/ui/button";
@@ -42,8 +43,11 @@ export default function Share() {
 
   // Until the user picks, the first suggestion and the sure tags.
   const [picked, setPicked] = useState<Choice | null>(null);
-  const [pickedTags, setPickedTags] = useState<number[] | null>(null);
+  const [pickedTags, setPickedTags] = useState<string[] | null>(null);
   const [name, setName] = useState<string | null>(null);
+  const [description, setDescription] = useState("");
+  // Bumped when a suggested tag is toggled, so the tag select shows it.
+  const [tagPicks, setTagPicks] = useState(0);
   const [saved, setSaved] = useState<{
     id?: number;
     collection: string;
@@ -52,10 +56,20 @@ export default function Share() {
   const first = suggestion?.collections[0];
   const collection: Choice =
     picked ?? (first ? { id: first.id, name: first.path } : unorganized);
-  const tagIds =
+  const tagNames =
     pickedTags ??
-    suggestion?.tags.filter((tag) => tag.sure).map((tag) => tag.id) ??
+    suggestion?.tags.filter((tag) => tag.sure).map((tag) => tag.name) ??
     [];
+  const hasTag = (name: string) =>
+    tagNames.some((tag) => tag.toLowerCase() === name.toLowerCase());
+  const toggleTag = (name: string) => {
+    setPickedTags(
+      hasTag(name)
+        ? tagNames.filter((tag) => tag.toLowerCase() !== name.toLowerCase())
+        : [...tagNames, name]
+    );
+    setTagPicks(tagPicks + 1);
+  };
   // Titles read from pages keep their HTML entities (&#8212;), as saved
   // links' names do.
   const title = name ?? unescapeString(suggestion?.title ?? shared.title) ?? "";
@@ -67,10 +81,10 @@ export default function Share() {
       const link = await addLink.mutateAsync({
         url,
         name: title.trim() || undefined,
+        description: description.trim() || undefined,
         collection: collection.id ? { id: collection.id } : undefined,
-        tags: (suggestion?.tags ?? [])
-          .filter((tag) => tagIds.includes(tag.id))
-          .map((tag) => ({ id: tag.id, name: tag.name })),
+        // By name: the server reuses the user's tag of that name or makes one.
+        tags: tagNames.map((name) => ({ name })),
       });
       setSaved({ id: link.id, collection: collection.name });
     } catch (error) {
@@ -178,12 +192,15 @@ export default function Share() {
               />
             </div>
 
-            {suggestion && suggestion.tags.length > 0 && (
-              <div className="flex flex-col gap-2">
-                <p className="text-sm text-neutral">{t("tags")}</p>
-                <div className="flex flex-wrap gap-2 text-xs">
+            <div className="flex flex-col gap-2">
+              <p className="text-sm text-neutral">{t("tags")}</p>
+              {suggestion && suggestion.tags.length > 0 && (
+                <div
+                  className="flex flex-wrap gap-2 text-xs"
+                  data-testid="share-tags"
+                >
                   {suggestion.tags.map((tag) => {
-                    const selected = tagIds.includes(tag.id);
+                    const selected = hasTag(tag.name);
                     return (
                       <button
                         key={tag.id}
@@ -195,21 +212,32 @@ export default function Share() {
                             ? "bg-primary/20 text-base-content"
                             : "bg-base-200 text-neutral"
                         )}
-                        onClick={() =>
-                          setPickedTags(
-                            selected
-                              ? tagIds.filter((id) => id !== tag.id)
-                              : [...tagIds, tag.id]
-                          )
-                        }
+                        onClick={() => toggleTag(tag.name)}
                       >
                         {tag.name}
                       </button>
                     );
                   })}
                 </div>
-              </div>
-            )}
+              )}
+              <TagSelection
+                key={`tags-${tagPicks}-${suggestion ? "suggested" : "none"}`}
+                onChange={(options: { label: string }[]) =>
+                  setPickedTags(options.map((option) => option.label))
+                }
+                defaultValue={tagNames.map((name) => ({ label: name }))}
+              />
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <p className="text-sm text-neutral">{t("description")}</p>
+              <textarea
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder={t("link_description_placeholder")}
+                className="resize-none w-full h-24 rounded-md p-2 border-neutral-content bg-base-200 focus:border-primary border-solid border outline-none duration-100"
+              />
+            </div>
 
             <Button
               variant="primary"

@@ -447,6 +447,8 @@ func TestDeleteSessionNeedsAValidToken(t *testing.T) {
 		t.Fatal(err)
 	}
 	noID, _ := a.codec.Encode(nextauth.Token{"name": "x"}, time.Hour)
+	// Expired days ago, as a week-long API key some app still sends.
+	longExpired, _ := a.codec.Encode(nextauth.Token{"id": 7}, -72*time.Hour)
 	// A clock past exp, but still within the decoder's tolerance.
 	a.clock.Set(time.Now().Add(time.Hour + 5*time.Second))
 
@@ -458,6 +460,7 @@ func TestDeleteSessionNeedsAValidToken(t *testing.T) {
 		{"other scheme", "Basic " + expiring, "You must be logged in."},
 		{"no user id", "Bearer " + noID, "You must be logged in."},
 		{"expired", "Bearer " + expiring, "Your session has expired, please log in again."},
+		{"long expired", "Bearer " + longExpired, "Your session has expired, please log in again."},
 	}
 	for _, tc := range cases {
 		r := httptest.NewRequest(http.MethodDelete, "/api/v1/session", nil)

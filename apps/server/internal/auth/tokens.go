@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/url"
 	"strings"
@@ -22,36 +23,42 @@ type Tokens struct {
 // invalid. A Bearer token wins over the session cookie, so a stale cookie in
 // an app's cookie jar can't outrank the token the app sends.
 func (t *Tokens) FromRequest(r *http.Request) nextauth.Token {
+	token, _ := t.decode(r)
+	return token
+}
+
+// decode is FromRequest with the reason a token was refused.
+func (t *Tokens) decode(r *http.Request) (nextauth.Token, error) {
 	raw := ""
 	if scheme, value, _ := strings.Cut(r.Header.Get("Authorization"), " "); scheme == "Bearer" {
 		value, _, _ = strings.Cut(value, " ")
 		decoded, err := url.PathUnescape(value)
 		if err != nil {
-			return nil
+			return nil, err
 		}
 		raw = decoded
 	} else {
 		raw = t.Cookies.SessionToken(r)
 	}
 	if raw == "" {
-		return nil
+		return nil, nil
 	}
-
-	token, err := t.Codec.Decode(raw)
-	if err != nil {
-		return nil
-	}
-	return token
+	return t.Codec.Decode(raw)
 }
 
 // Verify returns the request's token, or the message for a 401 response.
 func (t *Tokens) Verify(r *http.Request) (nextauth.Token, string, error) {
-	token := t.FromRequest(r)
+	const expired = "Your session has expired, please log in again."
+	token, err := t.decode(r)
+	// An API key past its expiry date fails decoding; saying so tells the
+	// app (such as the browser extension) to ask for a new one, where "not
+	// logged in" sent users looking for a network problem.
+	if errors.Is(err, nextauth.ErrExpired) {
+		return nil, expired, nil
+	}
 	if token == nil || token.UserID() == 0 {
 		return nil, "You must be logged in.", nil
 	}
-
-	const expired = "Your session has expired, please log in again."
 	if token.Expires().Before(t.Now()) {
 		return nil, expired, nil
 	}
