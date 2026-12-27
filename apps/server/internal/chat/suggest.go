@@ -75,11 +75,18 @@ type target struct {
 
 // suggest finds where the page described by l belongs among the
 // collections ownerID owns (other than Unorganized), leaving out link
-// exclude (the link itself, 0 for a page not saved yet).
-func suggest(ctx context.Context, pool *pgxpool.Pool, provider *Provider, ownerID, exclude int, l linkText) (Suggestion, error) {
+// exclude (the link itself, 0 for a page not saved yet) and collection
+// sortingOut (a catch-all its links are being sorted out of, 0 for none),
+// which is never suggested and whose links neither vote nor serve as
+// examples: they say nothing about where a link belongs.
+func suggest(ctx context.Context, pool *pgxpool.Pool, provider *Provider, ownerID, exclude, sortingOut int, l linkText) (Suggestion, error) {
 	targets, err := ownTargets(ctx, pool, ownerID)
-	if err != nil || len(targets) == 0 {
+	if err != nil {
 		return Suggestion{}, err
+	}
+	targets = slices.DeleteFunc(targets, func(t target) bool { return t.ID == sortingOut })
+	if len(targets) == 0 {
+		return Suggestion{}, nil
 	}
 	tags, err := ownTags(ctx, pool, ownerID)
 	if err != nil {

@@ -104,7 +104,7 @@ func (f *Filer) fileBatch(ctx context.Context) (n int, err error) {
 }
 
 func (f *Filer) file(ctx context.Context, now time.Time, w waiting) error {
-	s, err := suggest(ctx, f.Pool, f.Provider, w.OwnerID, w.ID, w.Text)
+	s, err := suggest(ctx, f.Pool, f.Provider, w.OwnerID, w.ID, 0, w.Text)
 	if err != nil {
 		return err
 	}

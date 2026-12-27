@@ -11,6 +11,9 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/dkhilil/linkvault/apps/server/internal/chat"
 	"github.com/dkhilil/linkvault/apps/server/internal/config"
 	"github.com/dkhilil/linkvault/apps/server/internal/db"
 	"github.com/dkhilil/linkvault/apps/server/internal/linkcheck"
@@ -19,8 +22,9 @@ import (
 )
 
 const linksUsage = `usage: linkvault-server links recheck --since <YYYY-MM-DD> [--before <YYYY-MM-DD>] [--user <username|id>] [--deleted <file>] [--report <file>] [--dry-run]
+       linkvault-server links sort --collection <id> [--report <file>] [--dry-run] [--concurrency <n>]
 
-Checks every link saved on or after --since and, with --before, before that
+recheck checks every link saved on or after --since and, with --before, before that
 day (by its import date when it has one) that has no reader view yet:
 - dead links (the domain no longer exists, HTTP 404 or 410, or the server
   refuses connections, on two checks minutes apart) are written to the
@@ -28,13 +32,31 @@ day (by its import date when it has one) that has no reader view yet:
   with their files;
 - the others are queued for a reader view only, which the running server's
   background preservation then makes.
---report gets one line per link: id, verdict, reason, URL. Run it from the
-server's directory with its environment.`
+--report gets one line per link: id, verdict, reason, URL.
+
+sort goes through a catch-all collection such as Unsorted with the chat
+model (CHAT_API_KEY): each link gets a suggestion where to go, never the
+collection itself, and the links whose suggestion is clear move there with
+the suggested tags their nearest links carry, as new links saved to
+Unorganized do; each keeps an Undo in its details. --report gets the links
+in Markdown: the filed ones by where they went, the others by their best
+suggestion.
+
+Run either from the server's directory with its environment.`
 
 func linksCommand(args []string) error {
-	if len(args) == 0 || args[0] != "recheck" {
-		return errors.New(linksUsage)
+	if len(args) > 0 {
+		switch args[0] {
+		case "recheck":
+			return recheckCommand(args[1:])
+		case "sort":
+			return sortCommand(args[1:])
+		}
 	}
+	return errors.New(linksUsage)
+}
+
+func recheckCommand(args []string) error {
 	flags := flag.NewFlagSet("links recheck", flag.ContinueOnError)
 	flags.Usage = func() { fmt.Fprintln(flags.Output(), linksUsage) }
 	since := flags.String("since", "", "first date of the links to check, YYYY-MM-DD")
@@ -45,7 +67,7 @@ func linksCommand(args []string) error {
 	dryRun := flags.Bool("dry-run", false, "only check and report")
 	concurrency := flags.Int("concurrency", 8, "links checked at once")
 	confirm := flags.Duration("confirm-after", 3*time.Minute, "wait before checking dead-looking links again")
-	if err := flags.Parse(args[1:]); err != nil {
+	if err := flags.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return nil
 		}
@@ -68,21 +90,13 @@ func linksCommand(args []string) error {
 		}
 	}
 
-	cfg, err := config.Load()
-	if err != nil {
-		return err
-	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	pool, err := db.Open(ctx, cfg.DatabaseURL)
+	pool, files, err := openServer(ctx)
 	if err != nil {
 		return err
 	}
 	defer pool.Close()
-	files, err := storage.New(cfg.Storage)
-	if err != nil {
-		return err
-	}
 
 	opts := linkcheck.Options{Since: start, Before: end, DryRun: *dryRun, Concurrency: *concurrency, ConfirmAfter: *confirm, Log: os.Stdout}
 	if *user != "" {
@@ -112,6 +126,68 @@ func linksCommand(args []string) error {
 	summary, err := linkcheck.Recheck(ctx, pool, files, linkcheck.NewChecker(safefetch.Default), opts)
 	fmt.Print(linkcheck.FormatSummary(summary, *dryRun))
 	return err
+}
+
+func sortCommand(args []string) error {
+	flags := flag.NewFlagSet("links sort", flag.ContinueOnError)
+	flags.Usage = func() { fmt.Fprintln(flags.Output(), linksUsage) }
+	collection := flags.Int("collection", 0, "id of the collection to sort out")
+	report := flags.String("report", "", "Markdown file for the links, grouped")
+	dryRun := flags.Bool("dry-run", false, "only suggest and report")
+	concurrency := flags.Int("concurrency", 4, "links suggested at once")
+	if err := flags.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return nil
+		}
+		return err
+	}
+	if *collection <= 0 || *concurrency < 1 || flags.NArg() > 0 {
+		return errors.New(linksUsage)
+	}
+	settings := chat.LoadSettings(os.Getenv)
+	if !settings.Enabled() {
+		return errors.New("sorting needs the chat model: set CHAT_API_KEY")
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	pool, files, err := openServer(ctx)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+
+	opts := chat.SortOptions{Collection: *collection, DryRun: *dryRun, Concurrency: *concurrency, Log: os.Stdout}
+	if *report != "" {
+		f, err := os.Create(*report)
+		if err != nil {
+			return err
+		}
+		defer f.Close()
+		opts.Report = f
+	}
+	filer := &chat.Filer{Pool: pool, Provider: &chat.Provider{Settings: settings}, Storage: files, Now: time.Now}
+	summary, err := filer.Sort(ctx, opts)
+	fmt.Print(summary)
+	return err
+}
+
+// openServer opens the database and file storage of the server whose
+// environment the command runs in.
+func openServer(ctx context.Context) (*pgxpool.Pool, storage.Storage, error) {
+	cfg, err := config.Load()
+	if err != nil {
+		return nil, nil, err
+	}
+	files, err := storage.New(cfg.Storage)
+	if err != nil {
+		return nil, nil, err
+	}
+	pool, err := db.Open(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return nil, nil, err
+	}
+	return pool, files, nil
 }
 
 // syncWriter flushes the deleted links to disk before Recheck deletes them.

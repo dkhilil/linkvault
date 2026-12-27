@@ -343,7 +343,7 @@ func (h *Handler) suggestPage(w http.ResponseWriter, r *http.Request) {
 		title, text = text, ""
 	}
 
-	s, err := suggest(ctx, h.Pool, h.Provider, user.ID, 0, linkText{Name: title, URL: address, Description: text})
+	s, err := suggest(ctx, h.Pool, h.Provider, user.ID, 0, 0, linkText{Name: title, URL: address, Description: text})
 	if err != nil {
 		suggestFailed(w, r, err)
 		return
@@ -380,7 +380,7 @@ func (h *Handler) suggestLink(w http.ResponseWriter, r *http.Request) {
 		httpx.ServerError(w, r, err)
 		return
 	}
-	s, err := suggest(ctx, h.Pool, h.Provider, user.ID, linkID, l)
+	s, err := suggest(ctx, h.Pool, h.Provider, user.ID, linkID, 0, l)
 	if err != nil {
 		suggestFailed(w, r, err)
 		return
@@ -443,8 +443,10 @@ type FiledLink struct {
 }
 
 // recentlyFiled is GET /api/v1/autofile/recent: the user's links filed
-// automatically in the last two weeks and not undone or moved since, newest
-// first.
+// automatically out of Unorganized in the last two weeks and not undone or
+// moved since, newest first. Links a sort run filed out of another
+// collection keep their Undo in their details but aren't listed here,
+// under Unorganized.
 func (h *Handler) recentlyFiled(w http.ResponseWriter, r *http.Request) {
 	if !h.suggestionsEnabled(w) {
 		return
@@ -458,6 +460,7 @@ func (h *Handler) recentlyFiled(w http.ResponseWriter, r *http.Request) {
 		FROM "LinkSuggestion" g
 		JOIN "Link" l ON l.id = g."linkId"
 		JOIN "Collection" c ON c.id = l."collectionId"
+		JOIN "Collection" f ON f.id = g."filedFromId" AND f.name = 'Unorganized' AND f."parentId" IS NULL
 		WHERE g.status = $1 AND c."ownerId" = $2 AND g."updatedAt" > $3 AND l."collectionId" = g."collectionIds"[1]
 		ORDER BY g."updatedAt" DESC, l.id DESC
 		LIMIT 50`, statusFiled, user.ID, h.now().Add(-recentFiled))

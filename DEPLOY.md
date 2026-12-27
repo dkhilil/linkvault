@@ -127,6 +127,12 @@ The same provider files links. A link saved to Unorganized (from the Linkwarden 
 
 On Android, installing the web app (Chrome menu > Add to home screen > Install) puts LinkVault in every app's share menu: the shared page opens a Save screen with the suggested collection and the likely tags already chosen, so saving is one tap, or another collection is picked first. It needs the web app signed in.
 
+`linkvault-server links sort` does the same for a catch-all collection of older links, such as Unsorted (find its id in the address bar of its page). The collection itself is never suggested and its links don't vote. Each link whose suggestion is clear is moved, with the sure tags, and its details offer Undo; a link whose earlier filing was undone stays put. `--report` writes a Markdown list: the filed links by where they went, the rest by their best suggestion with the reason they stayed. `--dry-run` only reports.
+
+```bash
+ssh linkvault 'cd /opt/linkvault && docker compose --env-file .env -f deploy/compose.yaml exec linkvault linkvault-server links sort --collection 6 --report /tmp/sort.md'
+```
+
 Links saved without a reader view (an import with preservation off) are found by title and note only. `linkvault-server links recheck` fixes that for links saved since a date: it checks each one, deletes the dead ones (the domain no longer exists, HTTP 404 or 410, or the server refuses connections, on two checks three minutes apart), after writing them to a bookmarks file that Settings > Account > Import can read back, and queues the others for a reader view only. Pages that answer 403, 429, a server error or a timeout are kept: a browser may still get through.
 
 ```bash

@@ -4,7 +4,8 @@
 // `linkvault backup restore` restores a user's Google Drive backup (see
 // backup.go); `linkvault migrate` only applies the migrations (migrate.go);
 // `linkvault links recheck` deletes dead links and queues the rest for a
-// reader view (links.go).
+// reader view; `linkvault links sort` files a catch-all collection's links
+// where the chat model and their nearest links agree (links.go).
 package main
 
 import (
