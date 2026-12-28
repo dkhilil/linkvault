@@ -287,6 +287,17 @@ test.describe(
       // A search shows the match under its parents
       await page.keyboard.type(deepest.name);
       await expect(rows).toHaveText(path.map((c) => new RegExp(`^${c.name}`)));
+
+      // A match whose sub-collections don't match shows its branch closed
+      await page.keyboard.press("ControlOrMeta+A");
+      await page.keyboard.type(path[1].name);
+      await expect(rows).toHaveText(
+        path.slice(0, 2).map((c) => new RegExp(`^${c.name}`))
+      );
+      const branch = (collection: { name: string }) =>
+        row(collection).getByRole("button");
+      await expect(branch(path[0])).toHaveAttribute("aria-expanded", "true");
+      await expect(branch(path[1])).toHaveAttribute("aria-expanded", "false");
     });
 
     test("Renaming a sub-collection keeps it under its parent", async ({

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { ancestorIds, buildTree, visibleRows } from "./collectionTree";
+import {
+  ancestorIds,
+  buildTree,
+  searchOpenIds,
+  visibleRows,
+} from "./collectionTree";
 
 const item = (id: number, name: string, parentId: number | null = null) => ({
   id,
@@ -73,6 +78,16 @@ describe("collection tree", () => {
       "  3",
       "8",
     ]);
+  });
+
+  it("opens a branch while searching only when a match is below it", () => {
+    const open = searchOpenIds(visibleRows(tree, new Set(), " python"));
+
+    expect(open.has(6)).toBe(true);
+    expect(open.has(2)).toBe(true);
+    // A match whose sub-collection "tips" doesn't match.
+    expect(open.has(3)).toBe(false);
+    expect(open.has(8)).toBe(false);
   });
 
   it("finds the branch to open for a chosen collection", () => {

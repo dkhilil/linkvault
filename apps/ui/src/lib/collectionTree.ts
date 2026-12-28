@@ -119,3 +119,9 @@ export function visibleRows<T extends TreeItem>(
 
   return rows;
 }
+
+// The items whose branch shows open while searching: those with a match below
+// them. A match whose children don't match stays closed, so its arrow doesn't
+// promise sub-collections the list isn't showing.
+export const searchOpenIds = <T extends TreeItem>(rows: TreeNode<T>[]) =>
+  new Set(rows.map((row) => row.treeParentId));

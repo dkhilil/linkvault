@@ -27,6 +27,7 @@ import {
   ancestorIds,
   buildTree,
   matchesSearch,
+  searchOpenIds,
   TreeNode,
   visibleRows,
 } from "@/lib/collectionTree";
@@ -194,6 +195,11 @@ export default function CollectionSelection({
     [tree, expanded, search]
   );
 
+  const searchOpen = useMemo(
+    () => (searching ? searchOpenIds(options) : null),
+    [searching, options]
+  );
+
   const toggle = (id: number) =>
     setExpanded((open) => {
       const next = new Set(open);
@@ -231,7 +237,9 @@ export default function CollectionSelection({
     isFocused,
     isSelected,
   }: OptionProps<CollectionOption, false>) => {
-    const open = searching || (data.id !== undefined && expanded.has(data.id));
+    const open =
+      data.id !== undefined &&
+      (searchOpen ? searchOpen.has(data.id) : expanded.has(data.id));
 
     return (
       <div
