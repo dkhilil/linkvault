@@ -57,7 +57,6 @@ const CollectionListing = () => {
     if (collections.length > 0) {
       return buildTreeFromCollections(
         collections,
-        currentPath,
         t("view_all"),
         tree,
         user?.collectionOrder
@@ -68,6 +67,33 @@ const CollectionListing = () => {
   useEffect(() => {
     setTree(initialTree);
   }, [initialTree]);
+
+  const activeCollectionId = Number(
+    location.pathname.match(/^\/collections\/(\d+)/)?.[1]
+  );
+
+  // The open collection shows unfolded with every collection above it, also
+  // after moving to it from a link's collection or another page, not only when
+  // the app loads on it.
+  useEffect(() => {
+    if (!activeCollectionId) return;
+
+    setTree((current) => {
+      let next = current;
+      const visited = new Set<number>();
+      let id: number | null = activeCollectionId;
+
+      while (id && next?.items[id] && !visited.has(id)) {
+        visited.add(id);
+        const item: TreeItem = next.items[id];
+        if (item.hasChildren && !item.isExpanded)
+          next = mutateTree(next, id, { isExpanded: true });
+        id = (item.data as Collection).parentId ?? null;
+      }
+
+      return next;
+    });
+  }, [activeCollectionId, initialTree]);
 
   useEffect(() => {
     if (user?.username) {
@@ -394,7 +420,15 @@ const renderItem = (
                 ></i>
               )}
 
-              <p className="truncate w-full text-sm">{collection.name}</p>
+              <p
+                className={cn(
+                  "truncate w-full text-sm",
+                  currentPath === `/collections/${collection.id}` &&
+                    "font-semibold"
+                )}
+              >
+                {collection.name}
+              </p>
 
               {collection.isPublic && (
                 <i
@@ -441,7 +475,6 @@ const Dropdown = (
 
 const buildTreeFromCollections = (
   collections: CollectionIncludingMembersAndLinkCount[],
-  currentPath: string,
   viewAllLabel: string,
   tree?: TreeData,
   order?: number[]
@@ -514,24 +547,6 @@ const buildTreeFromCollections = (
     },
     {}
   );
-
-  const activeCollectionId = Number(currentPath.split("/collections/")[1]);
-
-  if (activeCollectionId) {
-    for (const item in items) {
-      const collection = items[item];
-      if (Number(item) === activeCollectionId && collection.data.parentId) {
-        // get all the parents of the active collection recursively until root and set isExpanded to true
-        let parentId = collection.data.parentId || null;
-        const visited = new Set<number>();
-        while (parentId && items[parentId] && !visited.has(parentId)) {
-          visited.add(parentId);
-          items[parentId].isExpanded = true;
-          parentId = items[parentId].data.parentId;
-        }
-      }
-    }
-  }
 
   collections.forEach((collection) => {
     const parentId = collection.parentId;

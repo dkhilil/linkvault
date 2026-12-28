@@ -189,6 +189,36 @@ test.describe(
       );
     });
 
+    test("Following a link's collection shows its path and unfolds it in the sidebar", async ({
+      page,
+      request,
+    }) => {
+      const owner = await createUser(request, "owner");
+      const a = await createNestedCollection(request, owner);
+      const b = await createNestedCollection(request, owner, a.id);
+      const c = await createNestedCollection(request, owner, b.id);
+      await createLink(request, owner, b.id);
+
+      await login(page, owner);
+
+      // The card names its collection by name and shows the full path on hover
+      const cardCollection = page.locator(`a[title="${a.name} / ${b.name}"]`);
+      await expect(cardCollection).toHaveText(b.name);
+      await cardCollection.click();
+      await expect(page).toHaveURL(`/collections/${b.id}`);
+
+      await expect(
+        page.getByRole("navigation", { name: "Collection path" })
+      ).toHaveText(`${a.name}/`);
+
+      // Moving there in the app, not loading it, still unfolds the sidebar down
+      // to the collection and the collection itself
+      await expect(
+        page.locator(".is-active p.font-semibold", { hasText: b.name })
+      ).toBeVisible();
+      await expect(sidebarEntry(page, c)).toBeVisible();
+    });
+
     test("The sidebar counts a link once after its collection moves under a newer one", async ({
       page,
       request,
