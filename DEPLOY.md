@@ -61,6 +61,19 @@ The site isn't on the Internet at all: Caddy serves it on the server's home netw
 
 The mobile app and the browser extension use the same address; on a phone, keep the VPN on (WireGuard's on-demand rules can do it outside the home Wi-Fi).
 
+### Other sites on the same Caddy
+
+Caddy holds ports 80 and 443, so other web apps on the server can be published through it with their own names and certificates instead of `http://server:port`. Put their site blocks in `*.caddy` files in a folder outside the checkout (the rsync with `--delete` would remove them from it) and name the folder in `.env`: `CADDY_SITES_DIR=/etc/linkvault-caddy/sites`. Without it, Caddy reads `deploy/caddy/sites`, which is empty. `import acme` gets a site's certificate the same way as LinkVault's, and `host.docker.internal` is the server itself:
+
+```caddyfile
+torrents.example.com {
+	import acme
+	reverse_proxy host.docker.internal:8080
+}
+```
+
+Each name needs a local DNS record like LinkVault's. After changing the files: `docker exec linkvault-caddy-1 caddy reload --config /etc/caddy/Caddyfile`. A reload refuses a broken file and keeps the running sites, but the next time the container starts that file would keep LinkVault's site down as well.
+
 ### Publishing through a Cloudflare Tunnel
 
 For a public instance on a host Cloudflare's proxy can't reach (the OpenStack VM got 522: something upstream dropped connections from Cloudflare's addresses), `cloudflared` connects out to Cloudflare instead and the host needs no open ports.
@@ -88,6 +101,10 @@ The database now runs `linkvault-postgres`, built from `deploy/postgres`: the sa
 The image now holds no Node: the Go server also runs the background jobs (preserving links with Chromium's headless shell and monolith, search indexing, RSS polling) and applies the database migrations itself when it starts, in place of `prisma migrate deploy`. Its migration records are Prisma's, so nothing changes in the database and `.env` stays as it is. Redeploy as above.
 
 If a migration ever fails at start, the server refuses to start until it is marked rolled back; the error message gives the SQL for that, since the image has no Prisma CLI.
+
+### Upgrading from a version without CADDY_SITES_DIR
+
+Nothing to do: the redeploy recreates the Caddy container with the extra folder (empty unless `CADDY_SITES_DIR` is set), and LinkVault's site is unchanged.
 
 ### Upgrading from a version where Caddy always ran
 

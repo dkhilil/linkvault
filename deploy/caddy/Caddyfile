@@ -1,6 +1,11 @@
-{$SITE_ADDRESS} {
-	# How Let's Encrypt checks the domain: acme-http.caddy or acme-cloudflare.caddy
+# How Let's Encrypt checks the domain: acme-http.caddy or acme-cloudflare.caddy.
+# A snippet, so the sites in CADDY_SITES_DIR (end of file) can use it too.
+(acme) {
 	import acme-{$CADDY_ACME:http}.caddy
+}
+
+{$SITE_ADDRESS} {
+	import acme
 
 	# SITE_ADDRESS may also list old addresses; with CANONICAL_HOST set, they
 	# redirect there, so old links and bookmarks keep working. API requests
@@ -16,3 +21,7 @@
 	encode zstd gzip
 	reverse_proxy linkvault:3000
 }
+
+# Other sites this Caddy publishes, such as other web apps on the same host
+# (see DEPLOY.md, "Other sites on the same Caddy"). None by default.
+import /etc/caddy-sites/*.caddy

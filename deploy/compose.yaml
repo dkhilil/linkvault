@@ -39,7 +39,9 @@ services:
         condition: service_healthy
 
   # Publishes the site on ports 80 and 443 of the host. Only the variables
-  # the Caddyfile reads are passed in, not .env.
+  # the Caddyfile reads are passed in, not .env. Site blocks in
+  # CADDY_SITES_DIR are published too (DEPLOY.md, "Other sites on the same
+  # Caddy"); host.docker.internal is the host, for apps running there.
   caddy:
     build: ./caddy
     image: linkvault-caddy:latest
@@ -54,8 +56,11 @@ services:
       - "80:80"
       - "443:443"
       - "443:443/udp"
+    extra_hosts:
+      - host.docker.internal:host-gateway
     volumes:
       - ./caddy:/etc/caddy:ro
+      - ${CADDY_SITES_DIR:-./caddy/sites}:/etc/caddy-sites:ro
       - caddy_data:/data
       - caddy_config:/config
     depends_on:
