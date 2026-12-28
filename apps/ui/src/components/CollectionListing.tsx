@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Tree, {
   mutateTree,
   moveItemOnTree,
@@ -94,6 +94,25 @@ const CollectionListing = () => {
       return next;
     });
   }, [activeCollectionId, initialTree]);
+
+  // Brings the open collection into view in the sidebar once it has unfolded,
+  // only once per collection so opening other branches doesn't scroll back.
+  const scrolledTo = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    if (!activeCollectionId) {
+      scrolledTo.current = undefined;
+      return;
+    }
+    if (scrolledTo.current === activeCollectionId) return;
+
+    const row = document.querySelector(
+      `[data-sidebar-collection="${activeCollectionId}"]`
+    );
+    if (!row) return;
+
+    scrolledTo.current = activeCollectionId;
+    row.scrollIntoView({ block: "nearest" });
+  }, [activeCollectionId, tree]);
 
   useEffect(() => {
     if (user?.username) {
@@ -386,6 +405,7 @@ const renderItem = (
         className="mb-1"
       >
         <div
+          data-sidebar-collection={collection.id}
           className={cn(
             currentPath === `/collections/${collection.id}`
               ? "bg-primary/10 is-active"
