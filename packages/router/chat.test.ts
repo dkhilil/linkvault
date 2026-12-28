@@ -155,6 +155,20 @@ describe("streamChat", () => {
     });
   });
 
+  it("sends the thread instead of a collection for an existing chat", async () => {
+    const fetchMock = vi.fn(async () =>
+      streamResponse([event({ type: "done", message: answer })])
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await streamChat({ threadId: 7, content: "And then?", collectionId: 4 });
+
+    expect(requestBody(fetchMock)).toEqual({
+      threadId: 7,
+      content: "And then?",
+    });
+  });
+
   it("rejects with the message of an error event", async () => {
     const { result, events } = await run(
       streamResponse([

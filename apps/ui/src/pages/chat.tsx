@@ -36,7 +36,14 @@ export default function Page() {
   const { data: collections = [], isSuccess: collectionsLoaded } =
     useCollections();
 
-  const [turns, setTurns] = useState<Turn[]>([]);
+  const idIsValid = params.id === undefined || /^[1-9]\d*$/.test(params.id);
+  const activeId =
+    params.id !== undefined && idIsValid ? Number(params.id) : null;
+
+  const chat = useChatStream();
+  const thread = useChatThread(enabled ? activeId : null);
+  const updateThread = useUpdateChatThread();
+
   const [input, setInput] = useState("");
   // The collection filter of the next new chat; an open chat has its own
   const [newCollectionId, setNewCollectionId] = useState<number | null>(null);
@@ -53,6 +60,28 @@ export default function Page() {
   const stickToBottom = useRef(true);
   const activeIdRef = useRef(activeId);
   activeIdRef.current = activeId;
+
+  const streaming = chat.exchange?.streaming ?? false;
+  const exchange =
+    chat.exchange && chat.exchange.threadId === activeId ? chat.exchange : null;
+  const loaded = useMemo(
+    () => (activeId !== null ? thread.data?.messages ?? [] : []),
+    [activeId, thread.data]
+  );
+  // The exchange shows until the thread's messages hold its question; while
+  // it streams, a refetch may already hold the stored question, shown here
+  // only once.
+  const pendingId = exchange?.userMessage?.id;
+  const showExchange =
+    exchange !== null &&
+    (exchange.streaming ||
+      pendingId === undefined ||
+      !loaded.some((message) => message.id === pendingId));
+  const messages =
+    showExchange && pendingId !== undefined
+      ? loaded.filter((message) => message.id !== pendingId)
+      : loaded;
+  const shownError = error && error.threadId === activeId ? error : null;
 
   const sortedCollections = useMemo(
     () =>
@@ -142,6 +171,25 @@ export default function Page() {
     send(input);
   };
 
+  const collectionValue =
+    activeId !== null
+      ? thread.data?.thread.collectionId ?? null
+      : newCollectionId;
+  // A chat's collection that was unshared or deleted since: shown as such,
+  // so picking "All collections" is a change
+  const collectionUnavailable =
+    collectionValue !== null &&
+    collectionsLoaded &&
+    !sortedCollections.some((collection) => collection.id === collectionValue);
+
+  const changeCollection = (collectionId: number | null) => {
+    if (activeId === null) return setNewCollectionId(collectionId);
+    updateThread.mutate(
+      { id: activeId, collectionId },
+      { onError: (e) => toast.error(e.message) }
+    );
+  };
+
   const statusLine = status
     ? t("chat_status", {
         indexed: status.indexed.toLocaleString(i18n.language),
@@ -199,14 +247,23 @@ export default function Page() {
                 updateThread.isPending ||
                 (activeId !== null && !thread.data)
               }
-            }}
-            disabled={streaming}
-            rows={2}
-            autoFocus
-            placeholder={t("chat_placeholder")}
-            className="flex-1 resize-none border rounded-md duration-100 bg-base-200 p-2 px-3 text-sm outline-none border-neutral-content focus:border-primary disabled:opacity-60"
-          />
-          {streaming ? (
+              onChange={(e) =>
+                changeCollection(e.target.value ? Number(e.target.value) : null)
+              }
+              className="select border border-neutral-content focus:outline-none focus:border-primary duration-100 bg-base-200 rounded-md min-h-0 h-9 leading-4 py-1 pl-3 text-sm max-w-[14rem]"
+            >
+              <option value="">{t("chat_all_collections")}</option>
+              {collectionUnavailable && (
+                <option value={String(collectionValue)} disabled>
+                  {t("chat_unavailable_collection")}
+                </option>
+              )}
+              {sortedCollections.map((collection) => (
+                <option key={collection.id} value={collection.id}>
+                  {collection.name}
+                </option>
+              ))}
+            </select>
             <Button
               variant="outline"
               className="h-9 md:hidden"
