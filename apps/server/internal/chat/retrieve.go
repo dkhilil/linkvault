@@ -77,6 +77,14 @@ func Retrieve(ctx context.Context, pool *pgxpool.Pool, collectionIDs []int, quer
 		if _, err := tx.Exec(ctx, `SET LOCAL hnsw.ef_search = 100`); err != nil {
 			return err
 		}
+		// With ef_search at 100 the planner prices the HNSW index above
+		// reading every passage, and chose a sequential scan computing all
+		// 24,000 distances: 1.7 s on the Raspberry Pi against 0.4 s through
+		// the index. Only this query is steered; the full-text one below
+		// plans freely again.
+		if _, err := tx.Exec(ctx, `SET LOCAL enable_seqscan = off`); err != nil {
+			return err
+		}
 		// relaxed_order may return rows slightly out of distance order; the
 		// fusion below ranks by position.
 		rows, err := tx.Query(ctx, `
@@ -91,6 +99,9 @@ func Retrieve(ctx context.Context, pool *pgxpool.Pool, collectionIDs []int, quer
 			return err
 		}
 		if nearest, err = pgx.CollectRows(rows, pgx.RowTo[int]); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `SET LOCAL enable_seqscan = on`); err != nil {
 			return err
 		}
 		// Any of the question's words (the longer ones also as prefixes, for
