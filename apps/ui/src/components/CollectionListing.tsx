@@ -111,7 +111,8 @@ const CollectionListing = () => {
     if (!row) return;
 
     scrolledTo.current = activeCollectionId;
-    row.scrollIntoView({ block: "nearest" });
+    // Centred rather than at an edge, where the sidebar's fade covers it.
+    row.scrollIntoView({ block: "center" });
   }, [activeCollectionId, tree]);
 
   useEffect(() => {
