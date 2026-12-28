@@ -20,11 +20,11 @@ import (
 // Restoring reads a backup file and the mirrored files from the user's
 // Drive through the connection the user made on this server. The backup
 // file is imported like an upload of it to the migration route (new ids,
-// tags by name, pins by URL); then the collections get back their nesting,
-// icons and visibility, the links their type, icon, color and preserved
-// files, copied to the paths of the new ids.
+// tags by name, pins by URL, chats pointing at the new rows); then the
+// collections get back their nesting, icons and visibility, the links their
+// type, icon, color and preserved files, copied to the paths of the new ids.
 //
-// Only an account without links or collections is restored into, so a
+// Only an account without links, collections or chats is restored into, so a
 // restore never doubles anything: a restore that stopped partway is run
 // again after deleting what it added (or the account).
 
@@ -63,6 +63,7 @@ type exportedBackup struct {
 	PinnedLinks     []struct {
 		ID int `json:"id"`
 	} `json:"pinnedLinks"`
+	Chats []struct{} `json:"chats"`
 }
 
 // linkFormat is a preserved format: its Link column and where its file is.
@@ -160,22 +161,24 @@ func (s *Service) Restore(ctx context.Context, opts RestoreOptions, out io.Write
 		}
 	}
 	fmt.Fprintf(out, "Backup %s from the Google Drive of %s, for %s (user %d):\n", export.Name, c.Email, username, userID)
-	fmt.Fprintf(out, "  %d collections, %d links, %d tags, %d pinned links\n", len(backup.Collections), links, len(tags), len(backup.PinnedLinks))
+	fmt.Fprintf(out, "  %d collections, %d links, %d tags, %d pinned links, %d chats\n", len(backup.Collections), links, len(tags),
+		len(backup.PinnedLinks), len(backup.Chats))
 	fmt.Fprintf(out, "  %d preserved files (%d bytes)", linkFiles, bytes)
 	if avatar != nil {
 		fmt.Fprint(out, " and an avatar")
 	}
 	fmt.Fprintln(out)
 
-	var haveLinks, haveCollections int
+	var haveLinks, haveCollections, haveChats int
 	if err := s.deps.Pool.QueryRow(ctx, `SELECT
 		(SELECT count(*) FROM "Link" l JOIN "Collection" c ON c.id = l."collectionId" WHERE c."ownerId" = $1 OR l."createdById" = $1),
-		(SELECT count(*) FROM "Collection" WHERE "ownerId" = $1)`, userID).Scan(&haveLinks, &haveCollections); err != nil {
+		(SELECT count(*) FROM "Collection" WHERE "ownerId" = $1),
+		(SELECT count(*) FROM "ChatThread" WHERE "userId" = $1)`, userID).Scan(&haveLinks, &haveCollections, &haveChats); err != nil {
 		return err
 	}
-	if haveLinks > 0 || haveCollections > 0 {
-		return fmt.Errorf("%s already has %d links and %d collections; a backup is only restored into an account without any (delete them, or restore into a new account)",
-			username, haveLinks, haveCollections)
+	if haveLinks > 0 || haveCollections > 0 || haveChats > 0 {
+		return fmt.Errorf("%s already has %d links, %d collections and %d chats; a backup is only restored into an account without any (delete them, or restore into a new account)",
+			username, haveLinks, haveCollections, haveChats)
 	}
 	if opts.DryRun {
 		fmt.Fprintln(out, "Dry run: nothing was changed.")

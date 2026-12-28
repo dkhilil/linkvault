@@ -20,24 +20,30 @@ const (
 	embedBatch = 64
 )
 
-// Indexer keeps every link's passages current.
+// Indexer keeps every link's passages current, and embeds chat summaries
+// that have no embedding.
 type Indexer struct {
 	Pool     *pgxpool.Pool
 	Provider *Provider
 	Now      func() time.Time
 }
 
-// Run indexes links until ctx is cancelled: newest first, without pausing
-// while there are more waiting, and after a failure (the provider being
-// down) again after the interval.
+// Run indexes links and summaries until ctx is cancelled: newest first,
+// without pausing while there are more waiting, and after a failure (the
+// provider being down) again after the interval.
 func (ix *Indexer) Run(ctx context.Context) {
 	slog.Info("starting chat indexing", "model", ix.Provider.Settings.EmbeddingModel)
 	for {
-		n, err := ix.indexBatch(ctx)
-		if err != nil && ctx.Err() == nil {
-			slog.Error("could not index links for the chat", "error", err)
+		links, linkErr := ix.indexBatch(ctx)
+		if linkErr != nil && ctx.Err() == nil {
+			slog.Error("could not index links for the chat", "error", linkErr)
 		}
-		if err == nil && n == indexTake && ctx.Err() == nil {
+		threads, threadErr := ix.embedSummaries(ctx)
+		if threadErr != nil && ctx.Err() == nil {
+			slog.Error("could not embed chat summaries", "error", threadErr)
+		}
+		more := (linkErr == nil && links == indexTake) || (threadErr == nil && threads == indexTake)
+		if more && ctx.Err() == nil {
 			continue
 		}
 		select {
@@ -132,6 +138,49 @@ func (ix *Indexer) indexBatch(ctx context.Context) (n int, err error) {
 		slog.Info("indexed " + plural(stored, "link") + " for the chat")
 	}
 	return len(links), nil
+}
+
+// embedSummaries embeds up to indexTake chat summaries that have no
+// embedding: those of chats imported from a backup, which leaves the
+// embeddings out (a summary written here gets its embedding with it). n is
+// how many it looked at.
+func (ix *Indexer) embedSummaries(ctx context.Context) (n int, err error) {
+	rows, err := ix.Pool.Query(ctx, `SELECT id, title, summary FROM "ChatThread"
+		WHERE summary <> '' AND "summaryEmbedding" IS NULL ORDER BY id DESC LIMIT $1`, indexTake)
+	if err != nil {
+		return 0, err
+	}
+	type pending struct {
+		id             int
+		title, summary string
+	}
+	threads, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (pending, error) {
+		var t pending
+		err := row.Scan(&t.id, &t.title, &t.summary)
+		return t, err
+	})
+	if err != nil || len(threads) == 0 {
+		return 0, err
+	}
+	inputs := make([]string, len(threads))
+	for i, t := range threads {
+		inputs[i] = summaryInput(t.title, t.summary)
+	}
+	vectors, err := ix.Provider.Embed(ctx, inputs)
+	if err != nil {
+		return 0, err
+	}
+	for i, t := range threads {
+		// Not over a summary written or a title given meanwhile: the
+		// thread is then read again, or already has its embedding.
+		if _, err := ix.Pool.Exec(ctx, `UPDATE "ChatThread" SET "summaryEmbedding" = $2::vector
+			WHERE id = $1 AND "summaryEmbedding" IS NULL AND title = $3 AND summary = $4`,
+			t.id, vectorLiteral(vectors[i]), t.title, t.summary); err != nil {
+			return 0, err
+		}
+	}
+	slog.Info("embedded chat summaries for recall", "count", len(threads))
+	return len(threads), nil
 }
 
 // store replaces the link's passages. A link deleted meanwhile is skipped.

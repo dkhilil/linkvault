@@ -15,8 +15,9 @@ import (
 
 // The backup is the user row as Prisma returned it (without id and
 // password), with the user's collections, their RSS subscriptions and links
-// (with tags, without the text and the preserved files' paths), and the
-// links the user pinned. Rows are listed by id.
+// (with tags, without the text and the preserved files' paths), the links
+// the user pinned, and the user's chats with their messages. Rows are
+// listed by id.
 
 type backup struct {
 	UUID                    string             `json:"uuid"`
@@ -51,6 +52,7 @@ type backup struct {
 	UpdatedAt               js.Time            `json:"updatedAt"`
 	Collections             []backupCollection `json:"collections"`
 	PinnedLinks             []pinnedLink       `json:"pinnedLinks"`
+	Chats                   []backupChat       `json:"chats"`
 }
 
 type backupCollection struct {
@@ -265,6 +267,9 @@ func exportData(ctx context.Context, q api.Querier, userID int) (*backup, error)
 	}
 	if b.PinnedLinks == nil {
 		b.PinnedLinks = []pinnedLink{}
+	}
+	if b.Chats, err = exportChats(ctx, q, userID); err != nil {
+		return nil, err
 	}
 	if b.Collections == nil {
 		b.Collections = []backupCollection{}

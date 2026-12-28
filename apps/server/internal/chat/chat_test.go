@@ -515,6 +515,42 @@ func TestChatRecall(t *testing.T) {
 	}
 }
 
+// A summary without an embedding, as a chat imported from a backup has,
+// gets one from the indexer, so the chat is recalled.
+func TestIndexerEmbedsSummaries(t *testing.T) {
+	e := newEnv(t)
+	u := e.User("chat-summary-embed")
+	imported := e.id(`INSERT INTO "ChatThread" ("userId", title, summary) VALUES ($1, 'Fresh pasta', 'The user asked: How long should I boil fresh pasta?')
+		RETURNING id`, u.ID)
+	e.Exec(`INSERT INTO "ChatMessage" ("threadId", role, content) VALUES ($1, 'assistant', 'Two minutes.')`, imported)
+	unsummarized := e.id(`INSERT INTO "ChatThread" ("userId", title) VALUES ($1, 'No summary') RETURNING id`, u.ID)
+
+	// Other tests' imported chats are in the same database.
+	for range 50 {
+		n, err := e.ix.embedSummaries(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if n == 0 {
+			break
+		}
+	}
+	embedded := func(id int) bool {
+		var ok bool
+		e.Deps.Pool.QueryRow(context.Background(), `SELECT "summaryEmbedding" IS NOT NULL FROM "ChatThread" WHERE id = $1`, id).Scan(&ok)
+		return ok
+	}
+	if !embedded(imported) || embedded(unsummarized) {
+		t.Fatalf("embedded: imported %v, without a summary %v", embedded(imported), embedded(unsummarized))
+	}
+
+	_, events, _ := e.ask(u.Token, question("How long should I boil fresh pasta in water?"))
+	recalled := events.find(t, "recalled").Threads
+	if len(recalled) != 1 || recalled[0].ID != imported {
+		t.Errorf("recalled %+v, want %d", recalled, imported)
+	}
+}
+
 // The model reads a thread's last 10 turns as they are, and its summary
 // only once there are turns before those.
 func TestChatSummaryWindow(t *testing.T) {

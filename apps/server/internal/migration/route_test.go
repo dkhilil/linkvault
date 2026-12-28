@@ -140,6 +140,7 @@ func TestExport(t *testing.T) {
 	pinned := body["pinnedLinks"].([]any)[0].(map[string]any)
 	equal(t, "pinned", []any{pinned["textContent"], pinned["image"]}, []any{"text", "archives/x.png"})
 	equal(t, "empty", collections[1].(map[string]any)["links"], any([]any{}))
+	equal(t, "chats", body["chats"], any([]any{}))
 }
 
 // The importers on databases that are often set up for small or pooled

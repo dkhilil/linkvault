@@ -238,7 +238,7 @@ func summarize(ctx context.Context, pool *pgxpool.Pool, provider *Provider, thre
 		}
 		return err
 	}
-	vectors, err := provider.Embed(ctx, []string{title + "\n" + summary})
+	vectors, err := provider.Embed(ctx, []string{summaryInput(title, summary)})
 	if err != nil {
 		return err
 	}
@@ -248,6 +248,9 @@ func summarize(ctx context.Context, pool *pgxpool.Pool, provider *Provider, thre
 		threadID, summary, vectorLiteral(vectors[0]), throughID)
 	return err
 }
+
+// summaryInput is what a thread's summary embedding is made from.
+func summaryInput(title, summary string) string { return title + "\n" + summary }
 
 func valueOr(p *int, fallback int) int {
 	if p == nil {

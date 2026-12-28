@@ -37,17 +37,13 @@ type ImportedIDs struct {
 	Links       map[int]int
 }
 
-func (ids *ImportedIDs) collection(row any, id int) {
-	if ids != nil {
-		record(ids.Collections, row, id)
-	}
+func newImportedIDs() *ImportedIDs {
+	return &ImportedIDs{Collections: map[int]int{}, Links: map[int]int{}}
 }
 
-func (ids *ImportedIDs) link(row any, id int) {
-	if ids != nil {
-		record(ids.Links, row, id)
-	}
-}
+func (ids *ImportedIDs) collection(row any, id int) { record(ids.Collections, row, id) }
+
+func (ids *ImportedIDs) link(row any, id int) { record(ids.Links, row, id) }
 
 func record(m map[int]int, row any, id int) {
 	old, _ := get(row, "id")
@@ -58,10 +54,10 @@ func record(m map[int]int, row any, id int) {
 
 // ImportBackup imports a backup file for userID exactly as POST
 // /api/v1/migration imports one (format 0): new collections and links, tags
-// by name, pins by URL. An import that stops partway keeps what it added and
-// returns the importer's message as the error.
+// by name, pins by URL, then chats. An import that stops partway keeps what
+// it added and returns the importer's message as the error.
 func (h *Handler) ImportBackup(ctx context.Context, userID int, file []byte) (*ImportedIDs, error) {
-	ids := &ImportedIDs{Collections: map[int]int{}, Links: map[int]int{}}
+	ids := newImportedIDs()
 	res, err := h.importLinkwarden(ctx, userID, decodeUTF8(file), ids)
 	if err != nil {
 		return ids, err

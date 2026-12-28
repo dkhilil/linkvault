@@ -53,12 +53,20 @@ func TestRestoreRoundTrip(t *testing.T) {
 		e.write(t, p, content)
 	}
 	e.Exec(`UPDATE "User" SET image = $2 WHERE id = $1`, user.ID, fmt.Sprintf("uploads/avatar/%d.jpg", user.ID))
+	var thread int
+	if err := e.Deps.Pool.QueryRow(ctx, `INSERT INTO "ChatThread" ("userId", title, "collectionId") VALUES ($1, 'Quokkas', $2) RETURNING id`,
+		user.ID, parent).Scan(&thread); err != nil {
+		t.Fatal(err)
+	}
+	e.Exec(`INSERT INTO "ChatMessage" ("threadId", role, content, sources) VALUES ($1, 'assistant', 'See [1].', $2::jsonb)`,
+		thread, fmt.Sprintf(`[{"n":1,"linkId":%d,"name":"Page","url":"https://example.com/page","collectionId":%d,"collectionName":"Research"}]`, page, parent))
 	e.connect(t, user)
 	if run := e.backup(t, user.ID); run.Status != "success" {
 		t.Fatalf("backup: %+v", run)
 	}
 
 	// The account loses everything.
+	e.Exec(`DELETE FROM "ChatThread" WHERE "userId" = $1`, user.ID)
 	e.Exec(`DELETE FROM "Collection" WHERE "ownerId" = $1`, user.ID)
 	e.Exec(`DELETE FROM "Tag" WHERE "ownerId" = $1`, user.ID)
 	e.Exec(`UPDATE "User" SET image = NULL, "collectionOrder" = '{}' WHERE id = $1`, user.ID)
@@ -72,7 +80,7 @@ func TestRestoreRoundTrip(t *testing.T) {
 	if err := e.s.Restore(ctx, RestoreOptions{User: user.Username, Export: "latest", DryRun: true}, &out); err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"2 collections, 3 links, 2 tags, 1 pinned links", "4 preserved files", "and an avatar", "Dry run"} {
+	for _, want := range []string{"2 collections, 3 links, 2 tags, 1 pinned links, 1 chats", "4 preserved files", "and an avatar", "Dry run"} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("dry run output lacks %q:\n%s", want, out.String())
 		}
@@ -188,9 +196,22 @@ func TestRestoreRoundTrip(t *testing.T) {
 		t.Errorf("pending link %+v", pend)
 	}
 
+	// The chat, pointing at the new collection and link.
+	var title, sourceLink, sourceCollection string
+	var chatCollection *int
+	if err := e.Deps.Pool.QueryRow(ctx, `SELECT t.title, t."collectionId", m.sources->0->>'linkId', m.sources->0->>'collectionId'
+		FROM "ChatThread" t JOIN "ChatMessage" m ON m."threadId" = t.id WHERE t."userId" = $1`, user.ID).
+		Scan(&title, &chatCollection, &sourceLink, &sourceCollection); err != nil {
+		t.Fatal(err)
+	}
+	if title != "Quokkas" || chatCollection == nil || *chatCollection != newParent.id ||
+		sourceLink != fmt.Sprint(p.id) || sourceCollection != fmt.Sprint(newParent.id) {
+		t.Errorf("chat %q in %v, source link %s in %s", title, chatCollection, sourceLink, sourceCollection)
+	}
+
 	// A second restore would double everything: refused.
 	err := e.s.Restore(ctx, RestoreOptions{User: user.Username, Export: "latest"}, io.Discard)
-	if err == nil || !strings.Contains(err.Error(), "already has 3 links and 2 collections") {
+	if err == nil || !strings.Contains(err.Error(), "already has 3 links, 2 collections and 1 chats") {
 		t.Errorf("restoring into a full account: %v", err)
 	}
 }

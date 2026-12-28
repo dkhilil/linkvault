@@ -9,8 +9,9 @@ import (
 // importLinkwarden is importFromLinkwarden.ts: a backup from GET
 // /api/v1/migration. Collections are created in the order the backup lists
 // them (without their nesting), then the links of all of them oldest first,
-// each collection numbering its links one step apart. ids, when not nil,
-// records which rows the backup's collections and links became.
+// each collection numbering its links one step apart, and then the chats a
+// LinkVault backup has. ids records which rows the backup's collections and
+// links became.
 func (h *Handler) importLinkwarden(ctx context.Context, userID int, raw any, ids *ImportedIDs) (result, error) {
 	data, err := parseJSON(jsString(raw))
 	if err != nil {
@@ -188,6 +189,9 @@ func (h *Handler) importLinkwarden(ctx context.Context, userID int, raw any, ids
 				break
 			}
 		}
+	}
+	if err := h.importChats(ctx, userID, data, ids); err != nil {
+		return stopped(err)
 	}
 	return success, nil
 }
