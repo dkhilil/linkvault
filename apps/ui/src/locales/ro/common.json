@@ -60,7 +60,7 @@
   "registration_disabled_desc": "Înregistrarea este dezactivată în acest caz, vă rugăm să contactați administratorul în caz de probleme.",
   "enter_details": "Introduceți detaliile dumneavoastră",
   "display_name": "Numele afișat",
-  "sign_up_agreement": "Înregistrându-te, ești de acord cu Termenii noștri de utilizare </0> și <1>Politica de confidențialitate</1>.",
+  "sign_up_agreement": "Înregistrându-te, ești de acord cu <0>Termenii noștri de utilizare</0> și <1>Politica de confidențialitate</1>.",
   "need_help": "Ai nevoie de ajutor?",
   "documentation": "Documentation",
   "already_registered": "Aveți deja un cont?",

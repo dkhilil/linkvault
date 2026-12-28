@@ -320,7 +320,7 @@
   "add_tags": "Добавить метки",
   "remove_previous_tags": "Удалить прошлые метки",
   "delete_links": "Удалить {{count}} ссылок",
-  "links_deletion_confirmation_message": "Удалить указанные ссылки?",
+  "links_deletion_confirmation_message": "Удалить указанные ссылки ({{count}})?",
   "warning_irreversible": "Осторожно: Это действие необратимо!",
   "shift_key_instruction": "Щёлкая на 'Удалить' с зажатым SHIFT, можно пропустить этот диалог подтверждения.",
   "link_selection_error": "У вас нет прав на редактирование или удаление этого элемента.",

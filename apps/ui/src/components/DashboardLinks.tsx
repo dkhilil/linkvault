@@ -18,6 +18,7 @@ import { useUser } from "@linkwarden/router/user";
 import { useLocation } from "react-router";
 import openLink from "@/lib/client/openLink";
 import LinkIcon from "./LinkViews/LinkComponents/LinkIcon";
+import LinkPlaceholder from "./LinkViews/LinkComponents/LinkPlaceholder";
 import LinkFormats from "./LinkViews/LinkComponents/LinkFormats";
 import LinkTypeBadge from "./LinkViews/LinkComponents/LinkTypeBadge";
 import LinkPin from "./LinkViews/LinkComponents/LinkPin";
@@ -158,7 +159,13 @@ export function Card({ link, editMode, dashboardType }: Props) {
           className="rounded-lg cursor-pointer h-full w-full flex flex-col justify-between"
           onClick={() =>
             !editMode &&
-            openLink(link, user, () => setLinkModal(true), setScriptWarningUrl)
+            openLink(
+              link,
+              user,
+              () => setLinkModal(true),
+              setScriptWarningUrl,
+              isPublicRoute
+            )
           }
           {...listeners}
           {...attributes}
@@ -182,7 +189,7 @@ export function Card({ link, editMode, dashboardType }: Props) {
                     loading="lazy"
                   />
                 ) : link.preview === "unavailable" ? (
-                  <div className={`bg-gray-50 h-40 bg-opacity-80`}></div>
+                  <LinkPlaceholder link={link} className="h-40" />
                 ) : (
                   <div
                     className={`h-40 bg-opacity-80 skeleton rounded-none`}

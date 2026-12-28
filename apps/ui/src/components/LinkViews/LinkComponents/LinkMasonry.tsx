@@ -91,7 +91,13 @@ function LinkMasonry({
           className="rounded-lg cursor-pointer"
           onClick={() =>
             !editMode &&
-            openLink(link, user, () => setLinkModal(true), setScriptWarningUrl)
+            openLink(
+              link,
+              user,
+              () => setLinkModal(true),
+              setScriptWarningUrl,
+              isPublicRoute
+            )
           }
           {...listeners}
           {...attributes}
@@ -152,7 +158,7 @@ function LinkMasonry({
             )}
 
             {show.description && link.description && (
-              <p className={clsx("hyphens-auto text-sm w-full")}>
+              <p className={clsx("break-words hyphens-auto text-sm w-full")}>
                 {unescapeString(link.description)}
               </p>
             )}

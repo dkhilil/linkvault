@@ -434,7 +434,7 @@
   "merge_count_tags": "合并 {{count}} 个标签",
   "rename_tag_instruction": "请为最后一个标签命名。",
   "merging": "合并中……",
-  "delete_tags": "删除 {{count}} 个链接",
+  "delete_tags": "删除 {{count}} 个标签",
   "tags_deletion_confirmation_message": "确定删除 {{count}} 个标签？这些标签将从所有链接被删除。",
   "create_your_first_tag": "创建您的第一个标签！",
   "create_your_first_tag_desc": "标签有助于您更容易地分类和找到您的链接。您可以根据主题、项目或为您服务的任何系统创建标签。",

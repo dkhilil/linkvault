@@ -6,7 +6,8 @@ const openLink = (
   link: LinkIncludingShortenedCollectionAndTags,
   user: any,
   openModal: () => void,
-  openScriptWarning: (url: string) => void
+  openScriptWarning: (url: string) => void,
+  isPublicRoute: boolean
 ) => {
   if (user.linksRouteTo === "DETAILS") {
     openModal();
@@ -19,7 +20,13 @@ const openLink = (
   });
 
   if (format !== null) {
-    window.open(`/preserved/${link?.id}?format=${format}`, "_blank");
+    // Only the public viewer works for visitors who aren't in the collection
+    window.open(
+      `${
+        isPublicRoute ? "/public" : ""
+      }/preserved/${link?.id}?format=${format}`,
+      "_blank"
+    );
     return;
   }
 

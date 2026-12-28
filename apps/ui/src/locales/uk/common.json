@@ -320,7 +320,7 @@
   "add_tags": "Додайте мітки",
   "remove_previous_tags": "Видалити попередні мітки",
   "delete_links": "Видалити {{count}} посилання",
-  "links_deletion_confirmation_message": "Ви впевнені, що хочете видалити ці посилання? ",
+  "links_deletion_confirmation_message": "Ви впевнені, що хочете видалити ці посилання ({{count}})?",
   "warning_irreversible": "Увага: Це незворотна дія!",
   "shift_key_instruction": "Утримуйте клавішу 'Shift' під час натискання 'Видалити', щоб обійти це підтвердження в майбутньому.",
   "link_selection_error": "У вас немає дозволу редагувати або видаляти цей елемент.",

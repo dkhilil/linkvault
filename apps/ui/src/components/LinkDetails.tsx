@@ -17,6 +17,7 @@ import { useUser } from "@linkwarden/router/user";
 import { handleLinkAnchorClick } from "@/lib/client/openLink";
 import { useUpdateLink, useUpdateFile } from "@linkwarden/router/links";
 import LinkIcon from "./LinkViews/LinkComponents/LinkIcon";
+import LinkPlaceholder from "./LinkViews/LinkComponents/LinkPlaceholder";
 import CopyButton from "./CopyButton";
 import Icon from "./Icon";
 import { IconWeight } from "@phosphor-icons/react";
@@ -202,7 +203,7 @@ export default function LinkDetails({
               loading="lazy"
             />
           ) : link.preview === "unavailable" ? (
-            <div className="bg-gray-50 duration-100 h-40"></div>
+            <LinkPlaceholder link={link} className="duration-100 h-40" />
           ) : (
             <div className="h-40 skeleton rounded-none"></div>
           )}

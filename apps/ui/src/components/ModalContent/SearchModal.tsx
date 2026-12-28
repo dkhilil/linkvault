@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import Modal from "@/components/Modal";
 import { Button } from "@/components/ui/button";
@@ -37,8 +37,14 @@ const setRecentSearches = (recents: RecentSearch[]) => {
 export default function SearchModal({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const [searchParams] = useSearchParams();
   const inputRef = useRef<HTMLInputElement>(null);
-  const [searchQuery, setSearchQuery] = useState("");
+  // On the search page, the box starts with what was searched, so it can be
+  // changed without typing it again
+  const [searchQuery, setSearchQuery] = useState(() =>
+    pathname === "/search" ? searchParams.get("q") ?? "" : ""
+  );
   const [recents, setRecents] = useState<RecentSearch[]>(getRecentSearches);
 
   useEffect(() => {
