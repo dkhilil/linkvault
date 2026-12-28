@@ -136,10 +136,10 @@ With a model provider configured, the sidebar gets a Chat page: questions are an
 CHAT_API_KEY=<the provider's API key>
 # optional: CHAT_API_URL (default https://api.deepinfra.com/v1/openai), CHAT_MODEL (default Qwen/Qwen4-35B-A3B),
 # CHAT_EMBEDDING_MODEL (default BAAI/bge-m3; it must make 1024-number vectors, and changing it indexes everything again),
-# CHAT_RERANK_MODEL (default Qwen/Qwen3-Reranker-4B, off to answer from the search's order), CHAT_RERANK_URL (default https://api.deepinfra.com/v1/inference)
+# CHAT_RERANK_MODEL (default Qwen/Qwen3-Reranker-0.6B, off to answer from the search's order), CHAT_RERANK_URL (default https://api.deepinfra.com/v1/inference)
 ```
 
-Before the model reads them, the 40 best passages the search found are scored against the question by the reranking model, with the same key; if it fails or takes over 5 seconds, the chat answers from the search's order. That is about 12,000 tokens a question, $0.0003 with the 4B model. `linkvault-server chat eval` measures whether it helps on your own links: `--make 100 --out questions.json` has the chat model write questions from random passages, `--questions questions.json` reports how often their links are found with and without the reranking, its latency and its cost.
+Before the model reads them, the 40 best passages the search found are scored against the question by the reranking model, with the same key; if it fails or takes over 5 seconds, the chat answers from the search's order. That is about 16,000 tokens a question, $0.00016 with the 0.6B model. On 100 questions about this instance's links it put the right link first for 84 instead of 44 (MRR 0.87 against 0.59), in about a second; the 4B model ranked the same but slower, and ran past the 5-second limit for 13 of them. `linkvault-server chat eval` measures whether it helps on your own links: `--make 100 --out questions.json` has the chat model write questions from random passages, `--questions questions.json` reports how often their links are found with and without the reranking, its latency and its cost.
 
 The passages and the questions go to the provider. Cost at DeepInfra's December 2026 prices: indexing 2,000 links with page text is about 10 million tokens of embeddings, $0.10; a question with its passages is about 5,000 tokens in and 300 out, a tenth of a cent. Links are indexed in the background once they are preserved, newest first, and again after an edit that changed what their passages are made from. The Chat page shows how many links are searchable by their page text.
 

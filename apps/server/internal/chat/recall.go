@@ -22,10 +22,12 @@ const (
 	recallLimit = 3
 	// recallMaxDistance is the farthest cosine distance between the
 	// question's embedding and an earlier thread's (title and summary) at
-	// which the thread is recalled. A first guess for bge-m3, whose
-	// distances bunch up: unrelated texts rarely come closer than about 0.55,
-	// texts on the same subject usually do. To be calibrated on real chats.
-	recallMaxDistance = 0.5
+	// which the thread is recalled. Measured with bge-m3 on sample chat
+	// summaries and questions in English and Russian: questions on a
+	// summary's subject came within 0.35–0.53 of it (a camera question to a
+	// lens chat, a Java REST question to a Spring chat), unrelated ones no
+	// closer than 0.65.
+	recallMaxDistance = 0.55
 	// generatedTitleLength is the longest title the model gives a thread,
 	// titleTimeout how long the model may take on it before the question
 	// becomes the title.

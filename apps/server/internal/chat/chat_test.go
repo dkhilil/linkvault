@@ -566,7 +566,7 @@ func TestChatDisabled(t *testing.T) {
 func TestRerankSettings(t *testing.T) {
 	env := func(vars map[string]string) func(string) string { return func(k string) string { return vars[k] } }
 	s := LoadSettings(env(nil))
-	if s.RerankModel != "Qwen/Qwen3-Reranker-4B" || s.RerankURL != "https://api.deepinfra.com/v1/inference" || !s.Reranks() {
+	if s.RerankModel != "Qwen/Qwen3-Reranker-0.6B" || s.RerankURL != "https://api.deepinfra.com/v1/inference" || !s.Reranks() {
 		t.Errorf("defaults %q %q", s.RerankModel, s.RerankURL)
 	}
 	if s := LoadSettings(env(map[string]string{"CHAT_RERANK_MODEL": "off"})); s.Reranks() {
