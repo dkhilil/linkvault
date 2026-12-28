@@ -1,8 +1,12 @@
 package chat
 
 import (
+	"cmp"
 	"context"
+	"log/slog"
+	"slices"
 	"sort"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -17,7 +21,32 @@ const (
 	// perLink is the most passages one link contributes, so one long page
 	// can't crowd out the others.
 	perLink = 2
+	// rerankTake is how many fused candidates the reranking model scores:
+	// enough that a passage both searches ranked low can still come first,
+	// few enough to keep the call short (passages average about 1,000
+	// characters, so some 12,000 tokens a question).
+	rerankTake = 40
 )
+
+// RetrieveOptions are how Retrieve orders what it found.
+type RetrieveOptions struct {
+	// Rerank orders the fused candidates with its reranking model, when its
+	// settings name one; nil keeps the fusion order.
+	Rerank *Provider
+	// Stats, when set, gets what the reranking cost.
+	Stats *RerankStats
+}
+
+// RerankStats are one reranking's cost.
+type RerankStats struct {
+	// Reranked is false when no reranking was asked for or there was
+	// nothing to rerank.
+	Reranked    bool
+	Duration    time.Duration
+	InputTokens int
+	// Err is the reranking's failure; the fusion order stood instead.
+	Err error
+}
 
 // Found is a passage given to the chat model, with its link.
 type Found struct {
@@ -29,18 +58,17 @@ type Found struct {
 }
 
 // Retrieve finds the passages of links in collectionIDs that best answer
-// query, at most limit: the nearest by embedding and the links that match its
-// words, merged by reciprocal rank fusion. Words matter for names, codes and
-// rare terms that embeddings blur.
-func Retrieve(ctx context.Context, pool *pgxpool.Pool, provider *Provider, collectionIDs []int, query string, limit int) ([]Found, error) {
-	vectors, err := provider.Embed(ctx, []string{query})
-	if err != nil {
-		return nil, err
-	}
-	q := vectorLiteral(vectors[0])
+// query, whose embedding the caller has, at most limit: the nearest by
+// embedding and the links that match its words, merged by reciprocal rank
+// fusion. Words matter for names, codes and rare terms that embeddings blur.
+// With a reranking model the best fused candidates are then ordered by how
+// well the model judges each answers the query, which reads the question
+// and the passage together where the searches only compare them.
+func Retrieve(ctx context.Context, pool *pgxpool.Pool, collectionIDs []int, query string, embedding []float32, limit int, opts RetrieveOptions) ([]Found, error) {
+	q := vectorLiteral(embedding)
 
 	var nearest, keyword []int
-	err = pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+	err := pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
 		// With a collection filter the index alone could return fewer than
 		// vectorTake rows; an iterative scan keeps looking.
 		if _, err := tx.Exec(ctx, `SET LOCAL hnsw.iterative_scan = relaxed_order`); err != nil {
@@ -98,7 +126,13 @@ func Retrieve(ctx context.Context, pool *pgxpool.Pool, provider *Provider, colle
 		return nil, err
 	}
 
-	ids := fuse(limit, nearest, keyword)
+	rerank := opts.Rerank != nil && opts.Rerank.Settings.Reranks()
+	// Room for the passages perLink drops.
+	take := limit * perLink
+	if rerank {
+		take = max(take, rerankTake)
+	}
+	ids := fuse(take, nearest, keyword)
 	if len(ids) == 0 {
 		return nil, nil
 	}
@@ -118,6 +152,12 @@ func Retrieve(ctx context.Context, pool *pgxpool.Pool, provider *Provider, colle
 	if err != nil {
 		return nil, err
 	}
+	if rerank {
+		stats := rerankFound(ctx, opts.Rerank, query, all)
+		if opts.Stats != nil {
+			*opts.Stats = stats
+		}
+	}
 	found := make([]Found, 0, limit)
 	taken := map[int]int{}
 	for _, f := range all {
@@ -132,9 +172,33 @@ func Retrieve(ctx context.Context, pool *pgxpool.Pool, provider *Provider, colle
 	return found, nil
 }
 
+// rerankFound orders found by the reranking model's scores, best first. A
+// failing reranker leaves the fusion order: the answer is a little less
+// focused rather than not given.
+func rerankFound(ctx context.Context, provider *Provider, query string, found []Found) RerankStats {
+	documents := make([]string, len(found))
+	for i, f := range found {
+		// The name places a passage cut from the middle of a page.
+		documents[i] = f.Name + "\n\n" + f.Content
+	}
+	start := time.Now()
+	scores, tokens, err := provider.Rerank(ctx, query, documents)
+	stats := RerankStats{Reranked: true, Duration: time.Since(start), InputTokens: tokens, Err: err}
+	if err != nil {
+		slog.Warn("reranking the chat's passages failed, keeping the search's order", "model", provider.Settings.RerankModel, "error", err)
+		return stats
+	}
+	score := make(map[int]float64, len(found))
+	for i, f := range found {
+		score[f.PassageID] = scores[i]
+	}
+	slices.SortStableFunc(found, func(a, b Found) int { return cmp.Compare(score[b.PassageID], score[a.PassageID]) })
+	return stats
+}
+
 // fuse merges ranked passage ids by reciprocal rank fusion, best first, at
-// most limit; perLink is applied later, when the links are known.
-func fuse(limit int, lists ...[]int) []int {
+// most take; perLink is applied later, when the links are known.
+func fuse(take int, lists ...[]int) []int {
 	score := map[int]float64{}
 	var order []int
 	for _, list := range lists {
@@ -146,6 +210,5 @@ func fuse(limit int, lists ...[]int) []int {
 		}
 	}
 	sort.SliceStable(order, func(i, j int) bool { return score[order[i]] > score[order[j]] })
-	// Room for the passages perLink drops.
-	return order[:min(len(order), limit*perLink)]
+	return order[:min(len(order), take)]
 }

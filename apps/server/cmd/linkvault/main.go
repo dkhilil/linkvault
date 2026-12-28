@@ -5,7 +5,9 @@
 // backup.go); `linkvault migrate` only applies the migrations (migrate.go);
 // `linkvault links recheck` deletes dead links and queues the rest for a
 // reader view; `linkvault links sort` files a catch-all collection's links
-// where the chat model and their nearest links agree (links.go).
+// where the chat model and their nearest links agree (links.go);
+// `linkvault chat eval` measures the chat's retrieval with and without its
+// reranking model (chat.go).
 package main
 
 import (
@@ -36,6 +38,13 @@ func main() {
 	}
 	if len(os.Args) > 1 && os.Args[1] == "links" {
 		if err := linksCommand(os.Args[2:]); err != nil {
+			fmt.Fprintln(os.Stderr, "error:", err)
+			os.Exit(1)
+		}
+		return
+	}
+	if len(os.Args) > 1 && os.Args[1] == "chat" {
+		if err := chatCommand(os.Args[2:]); err != nil {
 			fmt.Fprintln(os.Stderr, "error:", err)
 			os.Exit(1)
 		}

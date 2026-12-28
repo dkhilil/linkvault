@@ -80,6 +80,7 @@ export const UpdateUserSchema = () => {
     archiveAsReadable: z.boolean().optional(),
     archiveAsWaybackMachine: z.boolean().optional(),
     hideCookieBannersAndAds: z.boolean().optional(),
+    chatRecall: z.boolean().optional(),
     locale: z.string().max(20).optional(),
     preventDuplicateLinks: z.boolean().optional(),
     collectionOrder: z.array(z.number()).optional(),
@@ -320,3 +321,22 @@ export const UpdateDashboardLayoutSchema = z.array(
 export type UpdateDashboardLayoutSchemaType = z.infer<
   typeof UpdateDashboardLayoutSchema
 >;
+
+// A question to the chat: a new thread when threadId is left out, searching
+// collectionId (all accessible collections when null or left out); a
+// thread's own collection otherwise.
+export const PostChatSchema = z.object({
+  threadId: z.number().int().optional(),
+  content: z.string().trim().min(1).max(8000),
+  collectionId: z.number().int().nullish(),
+});
+
+export type PostChatSchemaType = z.infer<typeof PostChatSchema>;
+
+export const UpdateChatThreadSchema = z.object({
+  title: z.string().trim().min(1).max(120).optional(),
+  pinned: z.boolean().optional(),
+  collectionId: z.number().int().nullish(),
+});
+
+export type UpdateChatThreadSchemaType = z.infer<typeof UpdateChatThreadSchema>;

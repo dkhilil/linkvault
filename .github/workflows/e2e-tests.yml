@@ -4,7 +4,7 @@ on:
   workflow_call:
     inputs:
       suite:
-        description: e2e-web or e2e-email (see .github/scripts/test-areas.mjs).
+        description: e2e-web, e2e-email or e2e-chat (see .github/scripts/test-areas.mjs).
         type: string
         required: true
       areas:
@@ -82,6 +82,20 @@ jobs:
             echo "NEXT_PUBLIC_EMAIL_PROVIDER=true"
           } >> "$GITHUB_ENV"
 
+      - name: Start the model sink
+        if: inputs.suite == 'e2e-chat'
+        run: |
+          mkdir -p logs
+          node apps/web/e2e/support/model-sink.mjs 4010 > logs/model-sink.log 2>&1 &
+          # Read by the server (started next) and by the tests. AUTO_FILE=false
+          # keeps the filer from moving the tests' links.
+          {
+            echo "E2E_CHAT=true"
+            echo "CHAT_API_KEY=e2e"
+            echo "CHAT_API_URL=http://127.0.0.1:4010"
+            echo "AUTO_FILE=false"
+          } >> "$GITHUB_ENV"
+
       # The Go server serves the API and the web UI build on 3000.
       - name: Start LinkVault
         run: |
@@ -107,6 +121,7 @@ jobs:
           case "$SUITE" in
             e2e-web) e2e=(yarn workspace @linkwarden/web playwright test) ;;
             e2e-email) e2e=(yarn workspace @linkwarden/web playwright test --project="chromium email") ;;
+            e2e-chat) e2e=(yarn workspace @linkwarden/web playwright test --project="chromium chat") ;;
           esac
           node .github/scripts/test-areas.mjs "$SUITE" "$AREA" -- "${e2e[@]}" --reporter=list,html
 

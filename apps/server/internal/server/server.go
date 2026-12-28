@@ -39,8 +39,8 @@ var googleEndpoints = backup.Google
 
 // New builds the handler of the whole site and starts the nightly backups.
 // flush waits for the background work started by requests (analytics
-// events, password reset emails) and stops the backups; call it on
-// shutdown.
+// events, password reset emails, chat summaries) and stops the backups;
+// call it on shutdown.
 func New(cfg *config.Config, pool *pgxpool.Pool) (handler http.Handler, flush func(), err error) {
 	now := time.Now
 
@@ -102,7 +102,8 @@ func New(cfg *config.Config, pool *pgxpool.Pool) (handler http.Handler, flush fu
 	(&favicon.Handler{Fetch: safefetch.Default}).Register(mux)
 	(&worker.Handler{Deps: deps}).Register(mux)
 	(&migration.Handler{Deps: deps, Settings: migration.LoadSettings(os.Getenv)}).Register(mux)
-	(&chat.Handler{Deps: deps, Provider: &chat.Provider{Settings: chat.LoadSettings(os.Getenv)}, Fetch: safefetch.Default}).Register(mux)
+	chats := &chat.Handler{Deps: deps, Provider: &chat.Provider{Settings: chat.LoadSettings(os.Getenv)}, Fetch: safefetch.Default}
+	chats.Register(mux)
 	backups, err := backup.New(deps, cfg.Backup, googleEndpoints)
 	if err != nil {
 		return nil, nil, err
@@ -118,5 +119,5 @@ func New(cfg *config.Config, pool *pgxpool.Pool) (handler http.Handler, flush fu
 	mux.Handle("/", &spa.Handler{Dir: cfg.UIDir})
 
 	backups.Start()
-	return mux, func() { deps.Analytics.Wait(); email.Wait(); backups.Close() }, nil
+	return mux, func() { deps.Analytics.Wait(); email.Wait(); chats.Close(); backups.Close() }, nil
 }

@@ -3,7 +3,8 @@
 // and stores their embeddings with pgvector, and the Handler finds the
 // passages nearest a question and has a chat model answer from them, citing
 // its sources. Both models are reached through an OpenAI-compatible API
-// (DeepInfra by default).
+// (DeepInfra by default); a reranking model, through DeepInfra's inference
+// API, orders the passages found before the model reads them.
 package chat
 
 import (
@@ -37,6 +38,13 @@ type Settings struct {
 	// EmbeddingModel is CHAT_EMBEDDING_MODEL (BAAI/bge-m3), which must make
 	// vectors of Dimensions numbers. Changing it indexes every link again.
 	EmbeddingModel string
+	// RerankModel is CHAT_RERANK_MODEL (Qwen/Qwen3-Reranker-4B), empty when
+	// the variable is "off": then the passages keep the order of the search.
+	RerankModel string
+	// RerankURL is CHAT_RERANK_URL, the inference API the reranking model is
+	// called at, as RerankURL/RerankModel
+	// (https://api.deepinfra.com/v1/inference).
+	RerankURL string
 	// Interval is ARCHIVE_SCRIPT_INTERVAL seconds (10), the indexing's pause
 	// once every link is indexed.
 	Interval time.Duration
@@ -57,11 +65,17 @@ func LoadSettings(getenv func(string) string) Settings {
 	if n := js.Number(getenv("ARCHIVE_SCRIPT_INTERVAL")); n > 0 && n < 1e6 {
 		interval = n
 	}
+	rerankModel := or("CHAT_RERANK_MODEL", "Qwen/Qwen3-Reranker-4B")
+	if rerankModel == "off" {
+		rerankModel = ""
+	}
 	return Settings{
 		APIKey:         getenv("CHAT_API_KEY"),
 		BaseURL:        strings.TrimSuffix(or("CHAT_API_URL", "https://api.deepinfra.com/v1/openai"), "/"),
 		Model:          or("CHAT_MODEL", "Qwen/Qwen4-35B-A3B"),
 		EmbeddingModel: or("CHAT_EMBEDDING_MODEL", "BAAI/bge-m3"),
+		RerankModel:    rerankModel,
+		RerankURL:      strings.TrimSuffix(or("CHAT_RERANK_URL", "https://api.deepinfra.com/v1/inference"), "/"),
 		Interval:       time.Duration(interval * float64(time.Second)),
 		AutoFile:       getenv("AUTO_FILE") != "false",
 	}
@@ -69,6 +83,13 @@ func LoadSettings(getenv func(string) string) Settings {
 
 // Enabled reports whether a model provider is configured.
 func (s Settings) Enabled() bool { return s.APIKey != "" }
+
+// Reranks reports whether found passages are ordered by the reranking model.
+func (s Settings) Reranks() bool { return s.RerankModel != "" }
+
+// rerankTimeout bounds one reranking call: past it the chat answers from the
+// search's order rather than keep the user waiting.
+const rerankTimeout = 5 * time.Second
 
 // Provider calls the OpenAI-compatible API.
 type Provider struct {
@@ -101,12 +122,17 @@ func (e *ProviderError) Error() string {
 	return fmt.Sprintf("model provider answered %d: %s", e.Status, e.Message)
 }
 
+// post sends body to path of the OpenAI-compatible API.
 func (p *Provider) post(ctx context.Context, path string, body any) (*http.Response, error) {
+	return p.postURL(ctx, p.Settings.BaseURL+path, body)
+}
+
+func (p *Provider) postURL(ctx context.Context, url string, body any) (*http.Response, error) {
 	data, err := json.Marshal(body)
 	if err != nil {
 		return nil, err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, p.Settings.BaseURL+path, bytes.NewReader(data))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(data))
 	if err != nil {
 		return nil, err
 	}
@@ -155,6 +181,33 @@ func (p *Provider) Embed(ctx context.Context, inputs []string) ([][]float32, err
 		}
 	}
 	return vectors, nil
+}
+
+// Rerank scores how well each document answers query with the reranking
+// model, higher better, in the documents' order; inputTokens is what the
+// call is billed for.
+func (p *Provider) Rerank(ctx context.Context, query string, documents []string) (scores []float64, inputTokens int, err error) {
+	ctx, cancel := context.WithTimeout(ctx, rerankTimeout)
+	defer cancel()
+	resp, err := p.postURL(ctx, p.Settings.RerankURL+"/"+p.Settings.RerankModel, map[string]any{
+		// One query is paired with every document.
+		"queries": []string{query}, "documents": documents,
+	})
+	if err != nil {
+		return nil, 0, err
+	}
+	defer resp.Body.Close()
+	var out struct {
+		Scores      []float64 `json:"scores"`
+		InputTokens int       `json:"input_tokens"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+		return nil, 0, fmt.Errorf("reading the reranking: %w", err)
+	}
+	if len(out.Scores) != len(documents) {
+		return nil, 0, fmt.Errorf("the reranking has %d scores for %d documents", len(out.Scores), len(documents))
+	}
+	return out.Scores, out.InputTokens, nil
 }
 
 // Message is one turn of a conversation.

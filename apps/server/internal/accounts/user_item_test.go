@@ -38,6 +38,7 @@ var updateUserInputs = []string{
 	`{"username": "abc", "archiveAsScreenshot": "true"}`, `{"username": "abc", "archiveAsMonolith": null}`, `{"username": "abc", "archiveAsPDF": 1}`,
 	`{"username": "abc", "archiveAsReadable": "yes"}`, `{"username": "abc", "archiveAsWaybackMachine": 0}`, `{"username": "abc", "preventDuplicateLinks": null}`,
 	`{"username": "abc", "hideCookieBannersAndAds": false}`, `{"username": "abc", "hideCookieBannersAndAds": "no"}`,
+	`{"username": "abc", "chatRecall": false}`, `{"username": "abc", "chatRecall": null}`,
 	`{"username": "abc", "locale": "de"}`, `{"username": "abc", "locale": "` + strings.Repeat("l", 21) + `"}`, `{"username": "abc", "locale": null}`,
 	`{"username": "abc", "collectionOrder": [3, 1, 3, 2.5]}`, `{"username": "abc", "collectionOrder": ["1"]}`, `{"username": "abc", "collectionOrder": null}`,
 	`{"username": "abc", "collectionOrder": {}}`, `{"username": "abc", "linksRouteTo": "PDF"}`, `{"username": "abc", "linksRouteTo": "pdf"}`,
@@ -344,11 +345,12 @@ func TestUpdateUserByID(t *testing.T) {
 		u := e.User("put-save")
 		res := putUser(e, u, map[string]any{
 			"name": " Jane ", "locale": "de", "collectionOrder": []any{3, 1, 3, 2}, "linksRouteTo": "PDF",
-			"archiveAsPDF": false, "preventDuplicateLinks": true, "image": "https://example.com/a.png",
+			"archiveAsPDF": false, "preventDuplicateLinks": true, "image": "https://example.com/a.png", "chatRecall": false,
 		})
 		body := object(t, res)
 		if res.Code != 200 || body["name"] != "Jane" || body["locale"] != "de" || body["linksRouteTo"] != "PDF" ||
 			body["archiveAsPDF"] != false || body["preventDuplicateLinks"] != true || body["hasPassword"] != true ||
+			body["chatRecall"] != false ||
 			!strings.HasPrefix(body["image"].(string), "https://example.com/a.png?") {
 			t.Fatalf("got %d %s", res.Code, res.Body)
 		}

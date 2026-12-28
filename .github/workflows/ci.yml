@@ -55,11 +55,19 @@ jobs:
       suite: e2e-email
       areas: '["Verification and codes", "Pre-hijacking and sessions", "Delivery and upgrades"]'
 
+  e2e-chat:
+    name: E2E chat
+    needs: build
+    uses: ./.github/workflows/e2e-tests.yml
+    with:
+      suite: e2e-chat
+      areas: '["Saved chats"]'
+
   # The only check branch protection needs to require.
   required:
     name: Required
     if: ${{ !cancelled() }}
-    needs: [build, unit, integration, server, e2e-web, e2e-email]
+    needs: [build, unit, integration, server, e2e-web, e2e-email, e2e-chat]
     runs-on: ubuntu-latest
     steps:
       - name: Check that every job passed

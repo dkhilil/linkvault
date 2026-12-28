@@ -155,7 +155,7 @@ export default function Sidebar({
                 title={t("chat")}
                 href={`/chat`}
                 icon={"bi-chat-dots"}
-                active={active === `/chat`}
+                active={active === "/chat" || active.startsWith("/chat/")}
                 sidebarIsCollapsed={collapsed}
               />
             )}

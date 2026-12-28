@@ -40,6 +40,10 @@ model User {
   archiveAsReadable       Boolean               @default(true)
   archiveAsWaybackMachine Boolean               @default(false)
   hideCookieBannersAndAds Boolean               @default(true)
+  // "Use my earlier chats in answers": the chat recalls summaries of the
+  // user's other chat threads.
+  chatRecall              Boolean               @default(true)
+  chatThreads             ChatThread[]
   dashboardSections       DashboardSection[]
   lastPickedAt            DateTime?
   shareUsageAnalytics     Boolean               @default(true)
@@ -113,6 +117,7 @@ model Collection {
   createdById      Int?
   links            Link[]
   rssSubscriptions RssSubscription[]
+  chatThreads      ChatThread[]
   createdAt        DateTime              @default(now())
   updatedAt        DateTime              @default(now()) @updatedAt
   DashboardSection DashboardSection[]
@@ -230,6 +235,50 @@ model LinkSuggestion {
   updatedAt     DateTime @default(now()) @updatedAt
 
   @@index([status, updatedAt])
+}
+
+// A saved chat with the user's bookmarks (apps/server/internal/chat,
+// threads.go). summary is a running summary of the whole thread, written
+// after each answer, and summaryEmbedding the embedding of title + summary,
+// which the chat searches to recall the user's earlier chats.
+model ChatThread {
+  id                  Int                          @id @default(autoincrement())
+  user                User                         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId              Int
+  // "" until generated after the first answer.
+  title               String                       @default("")
+  pinned              Boolean                      @default(false)
+  // The chat's collection filter; null searches every accessible collection.
+  collection          Collection?                  @relation(fields: [collectionId], references: [id], onDelete: SetNull)
+  collectionId        Int?
+  summary             String                       @default("")
+  summaryEmbedding    Unsupported("vector(1024)")?
+  // The last ChatMessage the summary covers.
+  summarizedThroughId Int?
+  createdAt           DateTime                     @default(now())
+  // Last activity: set when a message is stored, not on rename or pin.
+  updatedAt           DateTime                     @default(now())
+  messages            ChatMessage[]
+
+  @@index([userId, updatedAt])
+}
+
+model ChatMessage {
+  id        Int        @id @default(autoincrement())
+  thread    ChatThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  threadId  Int
+  // user or assistant
+  role      String
+  content   String
+  // An answer's sources, as sent in its "sources" event.
+  sources   Json       @default("[]")
+  // The earlier threads recalled for an answer.
+  recalled  Json       @default("[]")
+  // A partial answer: stopped by the user or cut by an error.
+  stopped   Boolean    @default(false)
+  createdAt DateTime   @default(now())
+
+  @@index([threadId, id])
 }
 
 model Tag {

@@ -52,7 +52,9 @@ export const router = createBrowserRouter([
           { path: "/tags", lazy: page(() => import("@/pages/tags/tags")) },
           { path: "/tags/:id", lazy: page(() => import("@/pages/tags/tag")) },
           { path: "/search", lazy: page(() => import("@/pages/search")) },
-          { path: "/chat", lazy: page(() => import("@/pages/chat")) },
+          // One route for a new chat and an open one, so the page keeps the
+          // streaming answer when a new chat gets its URL
+          { path: "/chat/:id?", lazy: page(() => import("@/pages/chat")) },
         ],
       },
       { path: "/links/:id", lazy: page(() => import("@/pages/links/link")) },

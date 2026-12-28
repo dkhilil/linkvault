@@ -44,6 +44,7 @@ export default function Page() {
   const updateUser = useUpdateUser();
   const [archiveSubmitLoader, setArchiveSubmitLoader] = useState(false);
   const [linkSubmitLoader, setLinkSubmitLoader] = useState(false);
+  const [chatSubmitLoader, setChatSubmitLoader] = useState(false);
 
   const [preventDuplicateLinks, setPreventDuplicateLinks] = useState<boolean>(
     account.preventDuplicateLinks || false
@@ -63,6 +64,9 @@ export default function Page() {
   const [hideCookieBannersAndAds, setHideCookieBannersAndAds] =
     useState<boolean>(account.hideCookieBannersAndAds ?? true);
   const [linksRouteTo, setLinksRouteTo] = useState(account.linksRouteTo);
+  const [chatRecall, setChatRecall] = useState<boolean>(
+    account.chatRecall ?? true
+  );
   const [hasArchiveTagChanges, setHasArchiveTagChanges] = useState(false);
   const { data: config } = useConfig();
 
@@ -80,6 +84,7 @@ export default function Page() {
       setHideCookieBannersAndAds(account.hideCookieBannersAndAds ?? true);
       setLinksRouteTo(account.linksRouteTo);
       setPreventDuplicateLinks(account.preventDuplicateLinks ?? false);
+      setChatRecall(account.chatRecall ?? true);
     }
   }, [account]);
 
@@ -124,6 +129,9 @@ export default function Page() {
     !!account?.id &&
     (preventDuplicateLinks !== (account.preventDuplicateLinks ?? false) ||
       linksRouteTo !== account.linksRouteTo);
+
+  const hasChatChanges =
+    !!account?.id && chatRecall !== (account.chatRecall ?? true);
 
   const saveArchiveSection = async () => {
     if (!account?.id || !hasArchiveChanges) return;
@@ -183,6 +191,24 @@ export default function Page() {
       toast.error(error.message);
     } finally {
       setLinkSubmitLoader(false);
+      toast.dismiss(load);
+    }
+  };
+
+  const saveChatSection = async () => {
+    if (!account?.id || !hasChatChanges) return;
+
+    setChatSubmitLoader(true);
+    const load = toast.loading(t("applying_settings"));
+
+    try {
+      await updateUser.mutateAsync({ ...baseUserPayload(), chatRecall });
+
+      toast.success(t("settings_applied"));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : String(error));
+    } finally {
+      setChatSubmitLoader(false);
       toast.dismiss(load);
     }
   };
@@ -537,6 +563,36 @@ export default function Page() {
             {t("save_changes")}
           </Button>
         </div>
+
+        {config?.CHAT && (
+          <div>
+            <div className="flex items-center gap-2">
+              <i className="bi-chat-dots text-primary text-2xl"></i>
+              <p className="capitalize text-3xl font-semibold tracking-tight inline">
+                {t("chat_settings")}
+              </p>
+            </div>
+
+            <Separator className="my-3" />
+
+            <div className="mb-3">
+              <Checkbox
+                label={t("chat_recall")}
+                state={chatRecall}
+                onClick={() => setChatRecall(!chatRecall)}
+              />
+              <p className="text-neutral text-sm">{t("chat_recall_desc")}</p>
+            </div>
+            <Button
+              onClick={saveChatSection}
+              disabled={chatSubmitLoader || !hasChatChanges}
+              className="mt-2 w-full sm:w-fit"
+              variant="primary"
+            >
+              {t("save_changes")}
+            </Button>
+          </div>
+        )}
 
         {config?.POSTHOG_KEY && (
           <div>

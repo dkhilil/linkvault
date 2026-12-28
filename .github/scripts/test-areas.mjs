@@ -38,10 +38,13 @@ const suites = {
     },
   },
   // Every project in apps/web/playwright.config.ts except "chromium email"
+  // and "chromium chat"
   "e2e-web": {
     dir: "apps/web/e2e/",
     files: (path) =>
-      path.endsWith(".spec.ts") && !path.startsWith("tests/email/"),
+      path.endsWith(".spec.ts") &&
+      !path.startsWith("tests/email/") &&
+      !path.startsWith("tests/chat/"),
     areas: {
       Login: [
         "tests/public/login.spec.ts",
@@ -84,6 +87,13 @@ const suites = {
         "password-reset.spec.ts",
         "upgrade.spec.ts",
       ],
+    },
+  },
+  "e2e-chat": {
+    dir: "apps/web/e2e/tests/chat/",
+    files: (path) => path.endsWith(".spec.ts"),
+    areas: {
+      "Saved chats": ["threads.spec.ts", "recall-setting.spec.ts"],
     },
   },
 };

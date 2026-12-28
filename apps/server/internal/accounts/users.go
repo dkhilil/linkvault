@@ -60,6 +60,7 @@ type user struct {
 	ArchiveAsReadable       bool     `json:"archiveAsReadable"`
 	ArchiveAsWaybackMachine bool     `json:"archiveAsWaybackMachine"`
 	HideCookieBannersAndAds bool     `json:"hideCookieBannersAndAds"`
+	ChatRecall              bool     `json:"chatRecall"`
 	LastPickedAt            *js.Time `json:"lastPickedAt"`
 	ShareUsageAnalytics     bool     `json:"shareUsageAnalytics"`
 	SessionVersion          int      `json:"sessionVersion"`
@@ -72,8 +73,9 @@ type user struct {
 const userColumns = `id, uuid::text, name, username, email, "emailVerified", "unverifiedNewEmail", image, locale,
 	"collectionOrder", "linksRouteTo"::text, theme::text, "readableFontFamily", "readableFontSize", "readableLineHeight",
 	"readableLineWidth", "preventDuplicateLinks", "archiveAsScreenshot", "archiveAsMonolith", "archiveAsPDF",
-	"archiveAsReadable", "archiveAsWaybackMachine", "hideCookieBannersAndAds", "lastPickedAt", "shareUsageAnalytics",
-	"sessionVersion", "passwordRetries", "passwordRetryAt", "createdAt", "updatedAt", password IS NOT NULL`
+	"archiveAsReadable", "archiveAsWaybackMachine", "hideCookieBannersAndAds", "chatRecall", "lastPickedAt",
+	"shareUsageAnalytics", "sessionVersion", "passwordRetries", "passwordRetryAt", "createdAt", "updatedAt",
+	password IS NOT NULL`
 
 // scanUser reads userColumns and reports whether the user has a password.
 func scanUser(row pgx.Row) (user, bool, error) {
@@ -83,7 +85,7 @@ func scanUser(row pgx.Row) (user, bool, error) {
 		&u.Locale, &u.CollectionOrder, &u.LinksRouteTo, &u.Theme, &u.ReadableFontFamily, &u.ReadableFontSize,
 		&u.ReadableLineHeight, &u.ReadableLineWidth, &u.PreventDuplicateLinks, &u.ArchiveAsScreenshot,
 		&u.ArchiveAsMonolith, &u.ArchiveAsPDF, &u.ArchiveAsReadable, &u.ArchiveAsWaybackMachine, &u.HideCookieBannersAndAds,
-		&u.LastPickedAt,
+		&u.ChatRecall, &u.LastPickedAt,
 		&u.ShareUsageAnalytics, &u.SessionVersion, &u.PasswordRetries, &u.PasswordRetryAt, &u.CreatedAt, &u.UpdatedAt,
 		&hasPassword)
 	if u.CollectionOrder == nil {

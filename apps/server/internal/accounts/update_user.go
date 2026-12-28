@@ -48,6 +48,7 @@ func updateUserSchema(emailEnabled bool) validate.Schema {
 		validate.Field{Name: "archiveAsReadable", Schema: boolean()},
 		validate.Field{Name: "archiveAsWaybackMachine", Schema: boolean()},
 		validate.Field{Name: "hideCookieBannersAndAds", Schema: boolean()},
+		validate.Field{Name: "chatRecall", Schema: boolean()},
 		validate.Field{Name: "locale", Schema: validate.Optional(validate.String().Max(20))},
 		validate.Field{Name: "preventDuplicateLinks", Schema: boolean()},
 		validate.Field{Name: "collectionOrder", Schema: validate.Optional(validate.Array(validate.Number()))},
@@ -292,7 +293,7 @@ func (h *Handler) updateUserByID(ctx context.Context, userID int, body any) (int
 		locale = defaultLanguage
 	}
 	set.set("locale", locale)
-	for _, column := range []string{"archiveAsScreenshot", "archiveAsMonolith", "archiveAsPDF", "archiveAsReadable", "archiveAsWaybackMachine", "hideCookieBannersAndAds", "preventDuplicateLinks"} {
+	for _, column := range []string{"archiveAsScreenshot", "archiveAsMonolith", "archiveAsPDF", "archiveAsReadable", "archiveAsWaybackMachine", "hideCookieBannersAndAds", "chatRecall", "preventDuplicateLinks"} {
 		set.setPresent(data, column, `"`+column+`"`)
 	}
 	if route, ok := data["linksRouteTo"]; ok {
