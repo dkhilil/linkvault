@@ -2,7 +2,7 @@
 
 `deploy/compose.yaml` runs LinkVault and PostgreSQL on a single Linux host and publishes the site in one of two ways, chosen by `COMPOSE_PROFILES` in `.env`: `caddy` serves it on ports 80 and 443 with a Let's Encrypt certificate it gets on its own; `tunnel` serves it through a Cloudflare Tunnel, with no open ports. Full-text search runs in PostgreSQL. The image is built on the server from this checkout.
 
-Current instance: https://linkvault.mitrija.dev (until 2026-12-28 linkvault.mitrich.dev, which still answers), private: it runs on a Raspberry Pi 4 (8 GB, DietPi on Debian 12, arm64) on a home network and is reachable only from that network and through its WireGuard VPN (see Private instance below). SSH alias `linkvault` (user `root`). The app lives in `/opt/linkvault`, its data on the SD card. It is backed up every night at 03:30 UTC to the Oracle Cloud VM 203.0.113.10, and at 02:45 local time to the USB drive (`/media/crucial/linkvault-restic`; see Server backup). Until 2026-12-11 it ran on an OpenStack VM behind a Cloudflare Tunnel; that VM is stopped.
+Current instance: https://linkvault.mitrija.dev, private: it runs on a Raspberry Pi 4 (8 GB, DietPi on Debian 12, arm64) on a home network and is reachable only from that network and through its WireGuard VPN (see Private instance below). SSH alias `linkvault` (user `root`). The app lives in `/opt/linkvault`, its data on the SD card. It is backed up every night at 03:30 UTC to the Oracle Cloud VM 203.0.113.10, and at 02:45 local time to the USB drive (`/media/crucial/linkvault-restic`; see Server backup). Until 2026-12-11 it ran on an OpenStack VM behind a Cloudflare Tunnel; that VM is stopped.
 
 ## Requirements
 
