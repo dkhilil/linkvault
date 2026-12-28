@@ -87,6 +87,13 @@ const addThread = (id: number, title: string) =>
   });
 
 beforeAll(async () => {
+  // jsdom has none; the collection picker's virtual list measures its rows
+  // with one
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
   await i18n.use(initReactI18next).init({
     lng: "en",
     resources: { en: { common: en } },
@@ -347,19 +354,24 @@ describe("chat page", () => {
     collections = [{ id: 3, name: "Reading" }];
     await render("/chat/1");
 
-    const select = (await waitFor(() =>
-      document.querySelector<HTMLSelectElement>(
-        'select[aria-label="Search in"]:not([disabled])'
+    const input = (await waitFor(() =>
+      document.querySelector<HTMLInputElement>(
+        'input[aria-label="Search in"]:not([disabled])'
       )
-    )) as HTMLSelectElement;
-    await waitFor(
-      () => select.selectedOptions[0]?.textContent === "Unavailable collection"
-    );
+    )) as HTMLInputElement;
+    const shown = () =>
+      document.querySelector(".react-select__single-value")?.textContent;
+    await waitFor(() => shown() === "Unavailable collection");
 
+    // Opens the picker and picks its first choice, All collections
+    const key = (key: string) =>
+      input.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
     await act(async () => {
-      select.value = "";
-      select.dispatchEvent(new Event("change", { bubbles: true }));
+      input.focus();
+      key("ArrowDown");
     });
+    await act(async () => key("Home"));
+    await act(async () => key("Enter"));
     await waitFor(() =>
       fetchMock.mock.calls.some(([, init]) => init?.method === "PATCH")
     );
@@ -367,8 +379,6 @@ describe("chat page", () => {
       ([, init]) => init?.method === "PATCH"
     )!;
     expect(JSON.parse(String(patch[1]!.body))).toEqual({ collectionId: null });
-    await waitFor(
-      () => select.selectedOptions[0]?.textContent === "All collections"
-    );
+    await waitFor(() => shown() === "All collections");
   });
 });

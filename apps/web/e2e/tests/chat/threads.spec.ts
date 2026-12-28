@@ -1,5 +1,6 @@
 import { expect, test } from "../../index";
-import { auth, createUser } from "@/e2e/data/api";
+import { APIRequestContext } from "@playwright/test";
+import { auth, createUser, TestUser } from "@/e2e/data/api";
 import {
   ANSWER_WORD,
   answers,
@@ -11,6 +12,20 @@ import {
   threadIdOf,
   titleFor,
 } from "@/e2e/support/chat";
+
+async function createNamedCollection(
+  request: APIRequestContext,
+  user: TestUser,
+  name: string,
+  parentId?: number
+) {
+  const created = await request.post("/api/v1/collections", {
+    headers: auth(user),
+    data: { name, parentId },
+  });
+  expect(created.ok()).toBeTruthy();
+  return (await created.json()).response.id as number;
+}
 
 test.describe("Saved chats", () => {
   test("a first question makes a chat with its own URL and generated title, kept across reloads and follow-ups", async ({
@@ -173,5 +188,67 @@ test.describe("Saved chats", () => {
     await expect(page).toHaveURL(/\/chat$/);
     await expect(page.getByText("No chats yet.")).toBeVisible();
     await expect(answers(page)).toHaveCount(0);
+  });
+
+  test("the collection filter is searched as a tree, and All collections clears it", async ({
+    page,
+    request,
+  }) => {
+    const user = await createUser(request, "chat-scope");
+    const word = newTopic();
+    const parentName = `Parent ${word}`;
+    const childName = `Nested ${word}x`;
+    const parentId = await createNamedCollection(request, user, parentName);
+    const childId = await createNamedCollection(
+      request,
+      user,
+      childName,
+      parentId
+    );
+    const otherName = `Unrelated ${newTopic()}`;
+    await createNamedCollection(request, user, otherName);
+
+    await login(page, user);
+    await page.goto("/chat");
+
+    const picker = page.getByRole("combobox", { name: "Search in" });
+    await picker.click();
+    const menu = page.locator(".react-select__menu");
+    await expect(menu.getByText(otherName)).toBeVisible();
+
+    await picker.fill(`${word}x`);
+    // The match shows under its parent, the other collections are gone
+    await expect(menu.getByText("All collections")).toBeVisible();
+    await expect(menu.getByText(parentName)).toBeVisible();
+    await expect(menu.getByText(childName)).toBeVisible();
+    await expect(menu.getByText(otherName)).toHaveCount(0);
+    await menu.getByText(childName).click();
+
+    const sent = page.waitForRequest(
+      (req) => req.method() === "POST" && req.url().endsWith("/api/v1/chat")
+    );
+    await ask(page, `What did I save about ${word}?`);
+    expect((await sent).postDataJSON().collectionId).toBe(childId);
+    await expect(page).toHaveURL(/\/chat\/\d+$/);
+    const id = threadIdOf(page);
+
+    await picker.click();
+    const patched = page.waitForResponse(
+      (res) =>
+        res.request().method() === "PATCH" &&
+        res.url().endsWith(`/api/v1/chat/threads/${id}`)
+    );
+    await menu.getByText("All collections").click();
+    expect((await patched).request().postDataJSON().collectionId).toBeNull();
+
+    const res = await request.get(`/api/v1/chat/threads/${id}`, {
+      headers: auth(user),
+    });
+    expect((await res.json()).response.thread.collectionId).toBeNull();
+    await expect(
+      page.locator(".react-select__single-value", {
+        hasText: "All collections",
+      })
+    ).toBeVisible();
   });
 });

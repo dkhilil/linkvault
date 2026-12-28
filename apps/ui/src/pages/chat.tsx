@@ -12,6 +12,7 @@ import {
 } from "@linkwarden/router/chat";
 import PageHeader from "@/components/PageHeader";
 import Drawer from "@/components/Drawer";
+import CollectionSelection from "@/components/InputSelect/CollectionSelection";
 import ChatList from "@/components/Chat/ChatList";
 import ChatAnswer from "@/components/Chat/ChatAnswer";
 import { Button } from "@/components/ui/button";
@@ -82,14 +83,6 @@ export default function Page() {
       ? loaded.filter((message) => message.id !== pendingId)
       : loaded;
   const shownError = error && error.threadId === activeId ? error : null;
-
-  const sortedCollections = useMemo(
-    () =>
-      collections
-        .filter((collection) => collection.id !== undefined)
-        .sort((a, b) => a.name.localeCompare(b.name)),
-    [collections]
-  );
 
   // Opening another chat stops an answer streaming into this one
   useEffect(() => {
@@ -180,7 +173,7 @@ export default function Page() {
   const collectionUnavailable =
     collectionValue !== null &&
     collectionsLoaded &&
-    !sortedCollections.some((collection) => collection.id === collectionValue);
+    !collections.some((collection) => collection.id === collectionValue);
 
   const changeCollection = (collectionId: number | null) => {
     if (activeId === null) return setNewCollectionId(collectionId);
@@ -238,32 +231,30 @@ export default function Page() {
             />
           </div>
           <div className="flex items-center gap-2">
-            <select
-              aria-label={t("chat_scope")}
-              title={t("chat_scope")}
-              value={collectionValue ?? ""}
-              disabled={
+            <CollectionSelection
+              creatable={false}
+              allLabel={t("chat_all_collections")}
+              ariaLabel={t("chat_scope")}
+              value={
+                collectionValue === null
+                  ? null
+                  : {
+                      value: collectionValue,
+                      label: collectionUnavailable
+                        ? t("chat_unavailable_collection")
+                        : "",
+                    }
+              }
+              isDisabled={
                 streaming ||
                 updateThread.isPending ||
                 (activeId !== null && !thread.data)
               }
-              onChange={(e) =>
-                changeCollection(e.target.value ? Number(e.target.value) : null)
+              onChange={(option: { value?: number } | null) =>
+                changeCollection(option?.value ?? null)
               }
-              className="select border border-neutral-content focus:outline-none focus:border-primary duration-100 bg-base-200 rounded-md min-h-0 h-9 leading-4 py-1 pl-3 text-sm max-w-[14rem]"
-            >
-              <option value="">{t("chat_all_collections")}</option>
-              {collectionUnavailable && (
-                <option value={String(collectionValue)} disabled>
-                  {t("chat_unavailable_collection")}
-                </option>
-              )}
-              {sortedCollections.map((collection) => (
-                <option key={collection.id} value={collection.id}>
-                  {collection.name}
-                </option>
-              ))}
-            </select>
+              className="w-56 max-w-[60vw] text-sm"
+            />
             <Button
               variant="outline"
               className="h-9 md:hidden"

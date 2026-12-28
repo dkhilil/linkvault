@@ -116,6 +116,14 @@ type Props = {
   autoFocus?: boolean;
   onBlur?: any;
   className?: string;
+  // Adds a first choice with this label and no collection, e.g. "All
+  // collections"; it stays listed while searching.
+  allLabel?: string;
+  // Makes the choice follow the caller: null is the allLabel choice, a
+  // collection not in the list shows with the label given.
+  value?: { label: string; value?: number } | null;
+  isDisabled?: boolean;
+  ariaLabel?: string;
 };
 
 export default function CollectionSelection({
@@ -126,6 +134,10 @@ export default function CollectionSelection({
   autoFocus,
   onBlur,
   className,
+  allLabel,
+  value: controlledValue,
+  isDisabled,
+  ariaLabel,
 }: Props) {
   const { t } = useTranslation();
   const { data: collections = [] } = useCollections();
@@ -133,10 +145,15 @@ export default function CollectionSelection({
   const { id } = useParams();
 
   const collectionId = Number(id);
+  const controlled = controlledValue !== undefined;
 
-  const activeCollection = collections.find((e) => {
-    return e.id === collectionId;
-  });
+  // The route's collection is a default only for an uncontrolled picker: on
+  // other pages the id in the route isn't a collection's.
+  const activeCollection = controlled
+    ? undefined
+    : collections.find((e) => {
+        return e.id === collectionId;
+      });
 
   if (activeCollection && !defaultValue) {
     defaultValue = {
@@ -171,13 +188,22 @@ export default function CollectionSelection({
   const [search, setSearch] = useState("");
   const searching = search.trim() !== "";
 
+  const allOption = useMemo<CollectionOption | null>(
+    () => (allLabel !== undefined ? { label: allLabel } : null),
+    [allLabel]
+  );
+
+  const current = controlled ? controlledValue : selected;
   const selectedId =
-    typeof selected?.value === "number" ? selected.value : undefined;
+    typeof current?.value === "number" ? current.value : undefined;
 
   // The value as the list's own option, which is how react-select finds it to
   // highlight it when the menu opens.
   const value =
-    (selectedId !== undefined && tree.byId.get(selectedId)) || selected;
+    (selectedId !== undefined && tree.byId.get(selectedId)) ||
+    (current === null || (current.value === undefined && allOption)
+      ? allOption
+      : current);
 
   // The chosen collection's branch opens on its own, so the list shows where
   // it sits.
@@ -190,14 +216,19 @@ export default function CollectionSelection({
     );
   }, [tree, selectedId]);
 
-  const options = useMemo(
+  const rows = useMemo(
     () => visibleRows(tree, expanded, search),
     [tree, expanded, search]
   );
 
+  const options = useMemo<CollectionOption[]>(
+    () => (allOption ? [allOption, ...rows] : rows),
+    [allOption, rows]
+  );
+
   const searchOpen = useMemo(
-    () => (searching ? searchOpenIds(options) : null),
-    [searching, options]
+    () => (searching ? searchOpenIds(rows) : null),
+    [searching, rows]
   );
 
   const toggle = (id: number) =>
@@ -279,7 +310,10 @@ export default function CollectionSelection({
           className={clsx(
             "grow truncate",
             // Parents shown only to place a match.
-            searching && !matchesSearch(data.label, search) && "text-neutral"
+            searching &&
+              data !== allOption &&
+              !matchesSearch(data.label, search) &&
+              "text-neutral"
           )}
         >
           {data.label}
@@ -305,6 +339,8 @@ export default function CollectionSelection({
     styles: styles as StylesConfig<CollectionOption, false>,
     autoFocus,
     onBlur,
+    isDisabled,
+    "aria-label": ariaLabel,
     components: {
       Option: customOption,
       MenuList: VirtualMenuList,
