@@ -3,7 +3,26 @@ package browser
 import (
 	"strings"
 	"testing"
+	"time"
 )
+
+// Settle waits for what DOMContentLoaded doesn't: images still loading.
+func TestSettleWaitsForLoad(t *testing.T) {
+	e := newEnv(t)
+	m := e.manager(t, Settings{ExecutablePath: executable(t)})
+	ctx := testContext(t)
+	p := newPage(t, ctx, m)
+	if err := p.Goto(ctx, e.siteURL("/late")); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.Settle(ctx, 10*time.Second, 5*time.Second); err != nil {
+		t.Fatal(err)
+	}
+	var state string
+	if err := p.Evaluate(ctx, "document.readyState", &state); err != nil || state != "complete" {
+		t.Errorf("readyState %q after settling: %v", state, err)
+	}
+}
 
 // A frame from another site is reached from its page's session, in an
 // isolated world (the page's variables out of sight) or in its page world.

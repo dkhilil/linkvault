@@ -21,10 +21,12 @@ type Page struct {
 	session   string
 
 	mu sync.Mutex
-	// loader is the main frame's current document; dcl holds the
-	// documents that fired DOMContentLoaded.
+	// loader is the main frame's current document; dcl, loaded and idle
+	// hold the documents that fired DOMContentLoaded, load and networkIdle.
 	loader  string
 	dcl     map[string]bool
+	loaded  map[string]bool
+	idle    map[string]bool
 	changed chan struct{}
 	gone    chan struct{}
 	goneErr error
@@ -76,6 +78,8 @@ func (b *instance) newPage(ctx context.Context) (*Page, error) {
 		b:         b,
 		contextID: created.BrowserContextID,
 		dcl:       map[string]bool{},
+		loaded:    map[string]bool{},
+		idle:      map[string]bool{},
 		changed:   make(chan struct{}),
 		gone:      make(chan struct{}),
 	}
@@ -175,8 +179,16 @@ func (p *Page) event(method string, params json.RawMessage) {
 			LoaderID string `json:"loaderId"`
 			Name     string `json:"name"`
 		}
-		if json.Unmarshal(params, &ev) == nil && ev.FrameID == p.targetID && ev.Name == "DOMContentLoaded" {
+		if json.Unmarshal(params, &ev) != nil || ev.FrameID != p.targetID {
+			break
+		}
+		switch ev.Name {
+		case "DOMContentLoaded":
 			p.update(func() { p.dcl[ev.LoaderID] = true })
+		case "load":
+			p.update(func() { p.loaded[ev.LoaderID] = true })
+		case "networkIdle":
+			p.update(func() { p.idle[ev.LoaderID] = true })
 		}
 	case "Page.frameNavigated":
 		var ev struct {
@@ -264,6 +276,29 @@ func (p *Page) Goto(ctx context.Context, url string) error {
 	return p.waitFor(ctx, func() bool {
 		return p.dcl[nav.LoaderID] || p.loader != before && p.loader != nav.LoaderID && p.dcl[p.loader]
 	})
+}
+
+// Settle waits, at most loadTimeout, for the page's current document to
+// finish loading, then at most idleTimeout for its network to go quiet (no
+// connection for half a second): the HTML at DOMContentLoaded is often a
+// shell that scripts fill in later. Running out of time isn't an error; only
+// the page going away is.
+func (p *Page) Settle(ctx context.Context, loadTimeout, idleTimeout time.Duration) error {
+	for _, step := range []struct {
+		seen    map[string]bool
+		timeout time.Duration
+	}{{p.loaded, loadTimeout}, {p.idle, idleTimeout}} {
+		wctx, cancel := context.WithTimeout(ctx, step.timeout)
+		err := p.waitFor(wctx, func() bool { return step.seen[p.loader] })
+		cancel()
+		if err != nil && ctx.Err() == nil && wctx.Err() == nil {
+			return err
+		}
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+	}
+	return nil
 }
 
 // setContentJS is Playwright's setContent: document.open/write/close. The

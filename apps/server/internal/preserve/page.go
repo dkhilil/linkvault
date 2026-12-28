@@ -64,8 +64,8 @@ func (w *Worker) preserve(ctx context.Context, l *link, page Page) error {
 			w.Clean.Ads(ctx, page)
 		}
 	}
-	if clean {
-		w.Clean.CookieBanners(ctx, page)
+	if clean && w.Clean.CookieBanners(ctx, page) {
+		slog.Info("cleared a cookie banner", "linkId", l.ID)
 	}
 
 	if err := w.saveMetaDescription(ctx, l, page); err != nil {

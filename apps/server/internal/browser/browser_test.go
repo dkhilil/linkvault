@@ -107,6 +107,12 @@ func newEnv(t *testing.T) *env {
 		case "/framed":
 			fmt.Fprintf(w, `<!doctype html><html><body><p>outer</p><script>window.secret = "outer";</script>
 <iframe src="http://other.test:%s/inner"></iframe></body></html>`, e.sitePort)
+		case "/late":
+			fmt.Fprint(w, `<!doctype html><html><body><img src="/late.png"></body></html>`)
+		case "/late.png":
+			time.Sleep(500 * time.Millisecond)
+			w.Header().Set("Content-Type", "image/png")
+			w.Write(nil)
 		case "/inner":
 			fmt.Fprint(w, `<!doctype html><html><body><p id="inner">inner</p><script>window.secret = "inner";</script></body></html>`)
 		default:
