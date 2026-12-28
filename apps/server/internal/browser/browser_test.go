@@ -395,6 +395,42 @@ func TestPageContentEvaluateScreenshotPDF(t *testing.T) {
 	}
 }
 
+func TestPageVisibleContent(t *testing.T) {
+	path := executable(t)
+	e := newEnv(t)
+	m := e.manager(t, Settings{ExecutablePath: path})
+	ctx := testContext(t)
+	p := newPage(t, ctx, m)
+
+	article := strings.Repeat("The article people came to read. ", 10)
+	page := `<!DOCTYPE html><html><head><title>Story</title><style>.dismissed { display: none }</style></head><body>
+		<div class="dismissed"><p>We use cookies. Accept all?</p></div>
+		<article><p>` + article + `</p><div class="dismissed">a hidden ad</div></article></body></html>`
+	if err := p.SetContent(ctx, page); err != nil {
+		t.Fatal(err)
+	}
+	html, err := p.VisibleContent(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(html, "<!DOCTYPE html>") || !strings.Contains(html, "<title>Story</title>") || !strings.Contains(html, article) ||
+		strings.Contains(html, "cookies") || strings.Contains(html, "hidden ad") {
+		t.Errorf("VisibleContent() = %q, want the head and the article without the hidden elements", html)
+	}
+	if full, err := p.Content(ctx); err != nil || !strings.Contains(full, "cookies") {
+		t.Errorf("Content() after VisibleContent = %q, %v; want the page left as it was", full, err)
+	}
+
+	// A page whose text is all hidden (until a script that never ran shows
+	// it) gives nothing rather than an empty document.
+	if err := p.SetContent(ctx, `<html><body><main style="display: none">`+article+`</main></body></html>`); err != nil {
+		t.Fatal(err)
+	}
+	if html, err := p.VisibleContent(ctx); err != nil || html != "" {
+		t.Errorf("VisibleContent() of a hidden page = %q, %v; want \"\"", html, err)
+	}
+}
+
 func TestPagesAreIsolated(t *testing.T) {
 	path := executable(t)
 	e := newEnv(t)

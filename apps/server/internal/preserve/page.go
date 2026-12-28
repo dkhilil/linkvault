@@ -82,7 +82,17 @@ func (w *Worker) preserve(ctx context.Context, l *link, page Page) error {
 		}
 	}
 	if l.Archive.Readable && l.Readable == "" {
-		if err := w.saveReadability(ctx, l, content); err != nil {
+		// The reader view and the text the chat searches are what a reader
+		// sees: a dismissed cookie banner or a hidden ad stays in the DOM,
+		// and its text would otherwise end up in both.
+		visible, err := page.VisibleContent(ctx)
+		if err != nil {
+			return err
+		}
+		if visible == "" {
+			visible = content
+		}
+		if err := w.saveReadability(ctx, l, visible); err != nil {
 			return err
 		}
 	}

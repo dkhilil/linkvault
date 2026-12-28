@@ -33,7 +33,9 @@ import (
 // in the page is answered from that html.
 type fakePage struct {
 	html string
-	url  string
+	// visible is what VisibleContent answers, html when empty.
+	visible string
+	url     string
 	// onGoto runs when the page is opened.
 	onGoto     func()
 	calls      []string
@@ -62,6 +64,13 @@ func (p *fakePage) SetContent(_ context.Context, html string) error {
 }
 
 func (p *fakePage) Content(context.Context) (string, error) { return p.html, nil }
+
+func (p *fakePage) VisibleContent(context.Context) (string, error) {
+	if p.visible != "" {
+		return p.visible, nil
+	}
+	return p.html, nil
+}
 
 func (p *fakePage) Evaluate(_ context.Context, expr string, out any) error {
 	var result any
@@ -613,6 +622,22 @@ func TestArchiveCleansPages(t *testing.T) {
 	}
 	if want := []string{"goto", "setContent", "autoscroll", "screenshot full q0"}; !slices.Equal(f.browser.page.calls, want) {
 		t.Errorf("uploaded: page calls %v, want %v", f.browser.page.calls, want)
+	}
+}
+
+// The reader view is made from what the page displays, so the text of a
+// dismissed cookie banner doesn't reach it (nor the chat's index).
+func TestArchiveReadsVisibleContent(t *testing.T) {
+	article := strings.Repeat("The article people came to read. ", 10)
+	f := newFixture(t, `<html><head><title>Story</title></head><body><div id="cmp">We use cookies</div><article><p>`+article+`</p></article></body></html>`)
+	f.browser.page.visible = `<html><head><title>Story</title></head><body><article><p>` + article + `</p></article></body></html>`
+	l := f.link(linkOptions{archive: archiveSettings{Readable: true}, preview: &unavailable})
+	if err := f.w.archive(t.Context(), l); err != nil {
+		t.Fatal(err)
+	}
+	text := f.saved(l.ID).TextContent
+	if text == nil || !strings.Contains(*text, "The article people came to read.") || strings.Contains(*text, "cookies") {
+		t.Errorf("textContent %v, want the article without the banner", text)
 	}
 }
 

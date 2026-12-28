@@ -29,6 +29,9 @@ type Page interface {
 	SetContent(ctx context.Context, html string) error
 	// Content is the serialized DOM, like Playwright's page.content().
 	Content(ctx context.Context) (string, error)
+	// VisibleContent is Content without the elements that aren't displayed,
+	// "" when that would leave the page with next to no text.
+	VisibleContent(ctx context.Context) (string, error)
 	// Evaluate runs a JS expression, awaiting a Promise result, and
 	// JSON-decodes the result into out (null for undefined).
 	Evaluate(ctx context.Context, expr string, out any) error

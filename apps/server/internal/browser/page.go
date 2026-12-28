@@ -341,6 +341,43 @@ func (p *Page) Content(ctx context.Context) (string, error) {
 	return html, err
 }
 
+// visibleContentJS is contentJS without the body's elements whose style
+// says display: none, null when that would leave the body almost without
+// text (a page hidden until a script that never ran reveals it). The live
+// document is untouched: the hidden elements are taken out of a copy, found
+// by walking the live and copied bodies in the same document order.
+const visibleContentJS = `(() => {
+	const body = document.body;
+	if (!body || !document.documentElement) return null;
+	const root = document.documentElement.cloneNode(true);
+	const copyBody = root.querySelector("body");
+	if (!copyBody) return null;
+	const live = body.querySelectorAll("*");
+	const copy = copyBody.querySelectorAll("*");
+	if (live.length !== copy.length) return null;
+	for (let i = 0; i < live.length; i++) {
+		if (getComputedStyle(live[i]).display === "none") copy[i].remove();
+	}
+	const kept = copyBody.textContent.trim().length;
+	if (kept < 200 && kept < body.textContent.trim().length) return null;
+	let html = "";
+	if (document.doctype) html = new XMLSerializer().serializeToString(document.doctype);
+	return html + root.outerHTML;
+})()`
+
+// VisibleContent is Content without the elements that aren't displayed:
+// cookie banners a consent tool dismissed, hidden ads, closed menus and
+// dialogs. Readability already drops nodes hidden by their own style
+// attribute; this lets it drop those hidden by stylesheets too. It is ""
+// when hiding them would leave the page with next to no text.
+func (p *Page) VisibleContent(ctx context.Context) (string, error) {
+	var html *string
+	if err := p.evaluateIsolated(ctx, p.targetID, visibleContentJS, &html); err != nil || html == nil {
+		return "", err
+	}
+	return *html, nil
+}
+
 // Evaluate runs a JavaScript expression in the page, awaits it when it is a
 // promise and JSON-decodes its value into out (nil discards it). null and
 // undefined decode as JSON null.
