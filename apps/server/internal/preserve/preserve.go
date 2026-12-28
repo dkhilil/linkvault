@@ -48,6 +48,19 @@ type PDFOptions struct {
 	MarginTop, MarginBottom string
 }
 
+// Cleaner clears cookie banners and hides ads in a page before it's
+// preserved.
+type Cleaner interface {
+	// Prepare gets what cleaning needs (the ad lists), before a link's
+	// browser time starts so it doesn't count against it.
+	Prepare(ctx context.Context)
+	// CookieBanners clicks through or hides the page's cookie banners and
+	// reports whether it did.
+	CookieBanners(ctx context.Context, page Page) bool
+	// Ads hides the page's ads and takes the elements loading them out.
+	Ads(ctx context.Context, page Page)
+}
+
 // Browser opens pages.
 type Browser interface {
 	// NewPage opens a fresh isolated context (own cookies/cache, Desktop
@@ -154,6 +167,9 @@ type Worker struct {
 	// Fetch makes every server-side request of a user-supplied URL.
 	Fetch   *safefetch.Client
 	Browser Browser
+	// Clean clears cookie banners and hides ads for owners who want that;
+	// nil leaves pages as they are.
+	Clean Cleaner
 	// ProxyURL is the address of the SSRF-checking proxy monolith's
 	// requests go through, unless Fetch allows private network access.
 	ProxyURL func(ctx context.Context) (string, error)

@@ -19,6 +19,8 @@ type link struct {
 	URL                                     string
 	Image, PDF, Readable, Monolith, Preview string
 	Archive                                 archiveSettings
+	// HideCookieBannersAndAds is the owner's setting.
+	HideCookieBannersAndAds bool
 }
 
 // archiveSettings are the formats to keep: those of the link's archival
@@ -102,7 +104,8 @@ func loadLinks(ctx context.Context, q api.Querier, ids []int) ([]*link, error) {
 			CASE WHEN t.archival THEN t.monolith ELSE o."archiveAsMonolith" END,
 			CASE WHEN t.archival THEN t.pdf ELSE o."archiveAsPDF" END,
 			CASE WHEN t.archival THEN t.readable ELSE o."archiveAsReadable" END,
-			CASE WHEN t.archival THEN t.wayback ELSE o."archiveAsWaybackMachine" END
+			CASE WHEN t.archival THEN t.wayback ELSE o."archiveAsWaybackMachine" END,
+			o."hideCookieBannersAndAds"
 		FROM "Link" l
 		JOIN "Collection" c ON c.id = l."collectionId"
 		JOIN "User" o ON o.id = c."ownerId"
@@ -126,7 +129,7 @@ func loadLinks(ctx context.Context, q api.Querier, ids []int) ([]*link, error) {
 		var l link
 		a := &l.Archive
 		err := row.Scan(&l.ID, &l.CollectionID, &l.OwnerID, &l.URL, &l.Image, &l.PDF, &l.Readable, &l.Monolith, &l.Preview,
-			&a.Screenshot, &a.Monolith, &a.PDF, &a.Readable, &a.Wayback)
+			&a.Screenshot, &a.Monolith, &a.PDF, &a.Readable, &a.Wayback, &l.HideCookieBannersAndAds)
 		return &l, err
 	})
 }

@@ -44,6 +44,9 @@ func (w *Worker) archive(ctx context.Context, l *link) error {
 		return err
 	}
 
+	if w.Clean != nil && l.HideCookieBannersAndAds {
+		w.Clean.Prepare(ctx)
+	}
 	timeout := w.Settings.BrowserTimeout
 	actx, cancel := context.WithTimeoutCause(ctx, timeout, fmt.Errorf("the browser has been open for more than %v", timeout))
 	defer cancel()

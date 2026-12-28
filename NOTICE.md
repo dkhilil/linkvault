@@ -18,3 +18,7 @@ Starting 2026-12-06, LinkVault modifies Linkwarden as follows:
 - Removed SSO and OAuth sign-in, including the mobile Google and Apple sign-in endpoints. Sign-in is username and password only.
 - Removed the in-app announcement banner, which loaded release news from linkwarden.app.
 - Added a database migration that drops the tables, columns and enums used only by the removed features.
+
+## Third-party code
+
+- `apps/server/internal/pageclean/autoconsent/`: DuckDuckGo's autoconsent 18.7.0 (its Playwright build and rules), Mozilla Public License 2.0, see the `LICENSE` file there.

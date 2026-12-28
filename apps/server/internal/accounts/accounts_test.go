@@ -171,8 +171,8 @@ func TestTokenErrors(t *testing.T) {
 var fullUserKeys = []string{"id", "uuid", "name", "username", "email", "emailVerified", "unverifiedNewEmail", "image",
 	"locale", "collectionOrder", "linksRouteTo", "theme", "readableFontFamily", "readableFontSize", "readableLineHeight",
 	"readableLineWidth", "preventDuplicateLinks", "archiveAsScreenshot", "archiveAsMonolith", "archiveAsPDF",
-	"archiveAsReadable", "archiveAsWaybackMachine", "lastPickedAt", "shareUsageAnalytics", "sessionVersion",
-	"passwordRetries", "passwordRetryAt", "createdAt", "updatedAt"}
+	"archiveAsReadable", "archiveAsWaybackMachine", "hideCookieBannersAndAds", "lastPickedAt", "shareUsageAnalytics",
+	"sessionVersion", "passwordRetries", "passwordRetryAt", "createdAt", "updatedAt"}
 
 // Ported from usageAnalytics.integration.test.ts (POST /api/v1/users).
 func TestSignUp(t *testing.T) {

@@ -44,17 +44,34 @@ func (w *Worker) preserve(ctx context.Context, l *link, page Page) error {
 		return err
 	}
 	// A page uploaded beforehand is preserved instead of the live one.
+	showingUpload := false
 	if strings.HasSuffix(l.Monolith, ".html") {
 		if html, ok := w.readStored(ctx, l.Monolith); ok {
 			if err := page.SetContent(ctx, html); err != nil {
 				return err
 			}
+			showingUpload = true
 		}
+	}
+
+	// Cookie banners are cleared and ads hidden if the owner wants that,
+	// except on a page the user uploaded, which is kept as they saved it.
+	// Ads are hidden again before each capture, since pages keep adding them
+	// as they load and scroll.
+	clean := w.Clean != nil && l.HideCookieBannersAndAds && !showingUpload
+	hideAds := func() {
+		if clean {
+			w.Clean.Ads(ctx, page)
+		}
+	}
+	if clean {
+		w.Clean.CookieBanners(ctx, page)
 	}
 
 	if err := w.saveMetaDescription(ctx, l, page); err != nil {
 		return err
 	}
+	hideAds()
 	content, err := page.Content(ctx)
 	if err != nil {
 		return err
@@ -70,7 +87,7 @@ func (w *Worker) preserve(ctx context.Context, l *link, page Page) error {
 		}
 	}
 	if l.Archive.Screenshot && l.Image == "" || l.Archive.PDF && l.PDF == "" {
-		if err := w.saveScreenshotAndPDF(ctx, l, page); err != nil {
+		if err := w.saveScreenshotAndPDF(ctx, l, page, hideAds); err != nil {
 			return err
 		}
 	}
@@ -206,13 +223,14 @@ const autoScroll = `(async (seconds) => {
 // saveScreenshotAndPDF is handleScreenshotAndPdf: after scrolling through
 // the page, a full-page screenshot and a PDF, as the settings ask, unless
 // the link was deleted meanwhile. A failing format is logged; the other is
-// still kept.
-func (w *Worker) saveScreenshotAndPDF(ctx context.Context, l *link, page Page) error {
+// still kept. hideAds runs after the scrolling, which loads more of them.
+func (w *Worker) saveScreenshotAndPDF(ctx context.Context, l *link, page Page, hideAds func()) error {
 	scroll := autoScroll + "(" + strconv.FormatFloat(w.Settings.AutoscrollTimeout.Seconds(), 'f', -1, 64) + ")"
 	var ignored any
 	if err := page.Evaluate(ctx, scroll, &ignored); err != nil {
 		return err
 	}
+	hideAds()
 	collectionID, exists, err := w.collectionOf(ctx, l.ID)
 	if err != nil || !exists {
 		return err

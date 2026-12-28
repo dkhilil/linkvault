@@ -33,9 +33,16 @@ func findExecutable(path string) (string, error) {
 	return "", fmt.Errorf("browser: none of %s found on PATH; set PLAYWRIGHT_LAUNCH_OPTIONS_EXECUTABLE_PATH", strings.Join(executableNames, ", "))
 }
 
-// disabledFeatures are Playwright's (chromiumSwitches.ts): they keep
-// headless pages deterministic and stop background downloads.
-var disabledFeatures = []string{
+// siteIsolationFeatures put frames from other sites in their own processes,
+// out of reach of their page's session. Cookie banners are often in a
+// consent tool's frame, so they're off: each page is a throwaway context
+// with no signed-in sites, which site isolation exists to protect.
+var siteIsolationFeatures = []string{"IsolateOrigins", "site-per-process"}
+
+// disabledFeatures are Playwright's (chromiumSwitches.ts), which keep
+// headless pages deterministic and stop background downloads, and
+// siteIsolationFeatures.
+var disabledFeatures = append([]string{
 	"AcceptCHFrame",
 	"AvoidUnnecessaryBeforeUnloadCheckSync",
 	"DestroyProfileOnBrowserClose",
@@ -51,7 +58,7 @@ var disabledFeatures = []string{
 	"AutoDeElevate",
 	"RenderDocument",
 	"OptimizationHints",
-}
+}, siteIsolationFeatures...)
 
 // launchArgs are the Chromium switches of Playwright's chromium.launch()
 // with its defaults (headless, chromiumSandbox: false), plus the ones that
@@ -127,6 +134,10 @@ func launchArgs(proxyURL, userDataDir string) []string {
 		// Network error logging and domain reliability reports would be
 		// uploaded by the browser on its own.
 		"--disable-domain-reliability",
+
+		// Frames from other sites stay in their page's process, where the
+		// page's session reaches them (see siteIsolationFeatures).
+		"--disable-site-isolation-trials",
 	}
 }
 

@@ -104,6 +104,11 @@ func newEnv(t *testing.T) *env {
 			fmt.Fprint(w, slowPage)
 		case "/redirect-internal":
 			http.Redirect(w, r, "http://127.0.0.1:"+e.internalPort+"/", http.StatusFound)
+		case "/framed":
+			fmt.Fprintf(w, `<!doctype html><html><body><p>outer</p><script>window.secret = "outer";</script>
+<iframe src="http://other.test:%s/inner"></iframe></body></html>`, e.sitePort)
+		case "/inner":
+			fmt.Fprint(w, `<!doctype html><html><body><p id="inner">inner</p><script>window.secret = "inner";</script></body></html>`)
 		default:
 			fmt.Fprint(w, "<!doctype html><html><head><title>site</title></head><body>site</body></html>")
 		}
@@ -120,7 +125,7 @@ func newEnv(t *testing.T) *env {
 	_, e.sitePort, _ = net.SplitHostPort(e.site.Listener.Addr().String())
 	_, e.internalPort, _ = net.SplitHostPort(e.internal.Listener.Addr().String())
 
-	c := &safefetch.Client{Resolver: staticResolver{"site.test": publicIP, "internal.test": "10.0.0.5"}}
+	c := &safefetch.Client{Resolver: staticResolver{"site.test": publicIP, "other.test": publicIP, "internal.test": "10.0.0.5"}}
 	c.Dial = func(ctx context.Context, network, address string) (net.Conn, error) {
 		e.mu.Lock()
 		e.dialed = append(e.dialed, address)

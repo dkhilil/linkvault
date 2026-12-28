@@ -51,12 +51,17 @@ const suites = {
       Permissions: [
         "tests/public/archive-upload-permissions.spec.ts",
         "tests/public/collection-parents.spec.ts",
+        "tests/public/drawer-dropdowns.spec.ts",
         "tests/public/link-update-permissions.spec.ts",
         "tests/public/session-revocation.spec.ts",
       ],
       "Search and no-email": [
+        "tests/public/archive-settings.spec.ts",
+        "tests/public/link-card-placeholders.spec.ts",
+        "tests/public/masonry-description-wrap.spec.ts",
         "tests/public/no-email.spec.ts",
         "tests/public/public-collection-links.spec.ts",
+        "tests/public/public-preserved-formats.spec.ts",
         "tests/public/search-query.spec.ts",
         "tests/public/usage-analytics.spec.ts",
         "tests/public/usage-analytics-privacy.spec.ts",

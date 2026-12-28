@@ -40,6 +40,7 @@ type backup struct {
 	ArchiveAsPDF            bool               `json:"archiveAsPDF"`
 	ArchiveAsReadable       bool               `json:"archiveAsReadable"`
 	ArchiveAsWaybackMachine bool               `json:"archiveAsWaybackMachine"`
+	HideCookieBannersAndAds bool               `json:"hideCookieBannersAndAds"`
 	LastPickedAt            *js.Time           `json:"lastPickedAt"`
 	ShareUsageAnalytics     bool               `json:"shareUsageAnalytics"`
 	SessionVersion          int                `json:"sessionVersion"`
@@ -144,12 +145,13 @@ func exportData(ctx context.Context, q api.Querier, userID int) (*backup, error)
 	err := q.QueryRow(ctx, `SELECT uuid::text, name, username, email, "emailVerified", "unverifiedNewEmail", image, locale,
 		"collectionOrder", "linksRouteTo"::text, theme::text, "readableFontFamily", "readableFontSize", "readableLineHeight",
 		"readableLineWidth", "preventDuplicateLinks", "archiveAsScreenshot", "archiveAsMonolith", "archiveAsPDF",
-		"archiveAsReadable", "archiveAsWaybackMachine", "lastPickedAt", "shareUsageAnalytics", "sessionVersion",
-		"passwordRetries", "passwordRetryAt", "createdAt", "updatedAt"
+		"archiveAsReadable", "archiveAsWaybackMachine", "hideCookieBannersAndAds", "lastPickedAt", "shareUsageAnalytics",
+		"sessionVersion", "passwordRetries", "passwordRetryAt", "createdAt", "updatedAt"
 		FROM "User" WHERE id = $1`, userID).Scan(&b.UUID, &b.Name, &b.Username, &b.Email, &b.EmailVerified,
 		&b.UnverifiedNewEmail, &b.Image, &b.Locale, &b.CollectionOrder, &b.LinksRouteTo, &b.Theme, &b.ReadableFontFamily,
 		&b.ReadableFontSize, &b.ReadableLineHeight, &b.ReadableLineWidth, &b.PreventDuplicateLinks, &b.ArchiveAsScreenshot,
-		&b.ArchiveAsMonolith, &b.ArchiveAsPDF, &b.ArchiveAsReadable, &b.ArchiveAsWaybackMachine, &b.LastPickedAt,
+		&b.ArchiveAsMonolith, &b.ArchiveAsPDF, &b.ArchiveAsReadable, &b.ArchiveAsWaybackMachine, &b.HideCookieBannersAndAds,
+		&b.LastPickedAt,
 		&b.ShareUsageAnalytics, &b.SessionVersion, &b.PasswordRetries, &b.PasswordRetryAt, &b.CreatedAt, &b.UpdatedAt)
 	if err != nil {
 		return nil, err

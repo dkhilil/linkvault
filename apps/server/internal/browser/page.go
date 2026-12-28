@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -27,6 +28,9 @@ type Page struct {
 	changed chan struct{}
 	gone    chan struct{}
 	goneErr error
+
+	// watch is the running DocumentWatch, if any.
+	watch atomic.Pointer[DocumentWatch]
 
 	closeOnce sync.Once
 	closeErr  error
@@ -185,6 +189,10 @@ func (p *Page) event(method string, params json.RawMessage) {
 		if json.Unmarshal(params, &ev) == nil && ev.Frame.ParentID == "" {
 			p.update(func() { p.loader = ev.Frame.LoaderID })
 		}
+	case "Runtime.executionContextCreated", "Runtime.executionContextDestroyed", "Runtime.executionContextsCleared":
+		if w := p.watch.Load(); w != nil {
+			w.event(method, params)
+		}
 	case "Inspector.targetCrashed":
 		p.end(errors.New("browser: page crashed"))
 	default:
@@ -279,7 +287,7 @@ func (p *Page) SetContent(ctx context.Context, html string) error {
 	if err != nil {
 		return err
 	}
-	return p.evaluate(ctx, true, "("+setContentJS+")("+string(arg)+")", nil)
+	return p.evaluateIsolated(ctx, p.targetID, "("+setContentJS+")("+string(arg)+")", nil)
 }
 
 // contentJS is Playwright's page.content(): the doctype and the root
@@ -294,7 +302,7 @@ const contentJS = `(() => {
 // Content returns the serialized DOM as it is now (after scripts ran).
 func (p *Page) Content(ctx context.Context) (string, error) {
 	var html string
-	err := p.evaluate(ctx, true, contentJS, &html)
+	err := p.evaluateIsolated(ctx, p.targetID, contentJS, &html)
 	return html, err
 }
 
@@ -302,26 +310,34 @@ func (p *Page) Content(ctx context.Context) (string, error) {
 // promise and JSON-decodes its value into out (nil discards it). null and
 // undefined decode as JSON null.
 func (p *Page) Evaluate(ctx context.Context, expr string, out any) error {
-	return p.evaluate(ctx, false, expr, out)
+	return p.evaluate(ctx, 0, expr, out)
 }
 
-func (p *Page) evaluate(ctx context.Context, isolated bool, expr string, out any) error {
+// evaluateIsolated is evaluate in a new isolated world of the frame, where
+// the page's scripts can't interfere.
+func (p *Page) evaluateIsolated(ctx context.Context, frameID, expr string, out any) error {
+	var world struct {
+		ExecutionContextID int `json:"executionContextId"`
+	}
+	if err := p.call(ctx, "Page.createIsolatedWorld", map[string]any{
+		"frameId":   frameID,
+		"worldName": "linkvault",
+	}, &world); err != nil {
+		return err
+	}
+	return p.evaluate(ctx, world.ExecutionContextID, expr, out)
+}
+
+// evaluate runs expr in the execution context contextID, 0 being the main
+// frame's page world.
+func (p *Page) evaluate(ctx context.Context, contextID int, expr string, out any) error {
 	params := map[string]any{
 		"expression":    expr,
 		"returnByValue": true,
 		"awaitPromise":  true,
 	}
-	if isolated {
-		var world struct {
-			ExecutionContextID int `json:"executionContextId"`
-		}
-		if err := p.call(ctx, "Page.createIsolatedWorld", map[string]any{
-			"frameId":   p.targetID,
-			"worldName": "linkvault",
-		}, &world); err != nil {
-			return err
-		}
-		params["contextId"] = world.ExecutionContextID
+	if contextID != 0 {
+		params["contextId"] = contextID
 	}
 	var res struct {
 		Result struct {
@@ -384,7 +400,7 @@ func (p *Page) Screenshot(ctx context.Context, fullPage bool, quality int) ([]by
 	}
 	if fullPage {
 		var size *struct{ Width, Height float64 }
-		if err := p.evaluate(ctx, true, fullPageSizeJS, &size); err != nil {
+		if err := p.evaluateIsolated(ctx, p.targetID, fullPageSizeJS, &size); err != nil {
 			return nil, err
 		}
 		if size != nil {

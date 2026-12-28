@@ -37,6 +37,7 @@ var updateUserInputs = []string{
 	`{"username": "abc", "archiveAsScreenshot": true, "archiveAsMonolith": false, "archiveAsPDF": true, "archiveAsReadable": false, "archiveAsWaybackMachine": true, "preventDuplicateLinks": true}`,
 	`{"username": "abc", "archiveAsScreenshot": "true"}`, `{"username": "abc", "archiveAsMonolith": null}`, `{"username": "abc", "archiveAsPDF": 1}`,
 	`{"username": "abc", "archiveAsReadable": "yes"}`, `{"username": "abc", "archiveAsWaybackMachine": 0}`, `{"username": "abc", "preventDuplicateLinks": null}`,
+	`{"username": "abc", "hideCookieBannersAndAds": false}`, `{"username": "abc", "hideCookieBannersAndAds": "no"}`,
 	`{"username": "abc", "locale": "de"}`, `{"username": "abc", "locale": "` + strings.Repeat("l", 21) + `"}`, `{"username": "abc", "locale": null}`,
 	`{"username": "abc", "collectionOrder": [3, 1, 3, 2.5]}`, `{"username": "abc", "collectionOrder": ["1"]}`, `{"username": "abc", "collectionOrder": null}`,
 	`{"username": "abc", "collectionOrder": {}}`, `{"username": "abc", "linksRouteTo": "PDF"}`, `{"username": "abc", "linksRouteTo": "pdf"}`,

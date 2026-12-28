@@ -553,6 +553,69 @@ func TestArchiveUploadedPage(t *testing.T) {
 	}
 }
 
+// fakeCleaner notes its calls among the page's.
+type fakeCleaner struct{ prepared int }
+
+func (c *fakeCleaner) Prepare(context.Context) { c.prepared++ }
+
+func (c *fakeCleaner) CookieBanners(_ context.Context, p Page) bool {
+	p.(*fakePage).calls = append(p.(*fakePage).calls, "cookie banners")
+	return true
+}
+
+func (c *fakeCleaner) Ads(_ context.Context, p Page) {
+	p.(*fakePage).calls = append(p.(*fakePage).calls, "ads")
+}
+
+// Cookie banners are cleared once the page is open, and ads hidden before
+// the page's HTML is read and again after scrolling, before the screenshot
+// and PDF; not for owners who turned it off, or on an uploaded page.
+func TestArchiveCleansPages(t *testing.T) {
+	f := newFixture(t, `<html><body><p>Article</p></body></html>`)
+	cleaner := &fakeCleaner{}
+	f.w.Clean = cleaner
+	l := f.link(linkOptions{archive: archiveSettings{Screenshot: true, PDF: true}, preview: &unavailable})
+	if !l.HideCookieBannersAndAds {
+		t.Fatal("the setting isn't on by default")
+	}
+	if err := f.w.archive(t.Context(), l); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"goto", "cookie banners", "ads", "autoscroll", "ads", "screenshot full q0", "pdf"}; !slices.Equal(f.browser.page.calls, want) {
+		t.Errorf("page calls %v, want %v", f.browser.page.calls, want)
+	}
+	if cleaner.prepared != 1 {
+		t.Errorf("prepared %d times", cleaner.prepared)
+	}
+
+	off := f.link(linkOptions{archive: archiveSettings{Screenshot: true}, preview: &unavailable})
+	f.Exec(`UPDATE "User" SET "hideCookieBannersAndAds" = false WHERE id = $1`, off.OwnerID)
+	links, err := loadLinks(t.Context(), f.Deps.Pool, []int{off.ID})
+	if err != nil || len(links) != 1 || links[0].HideCookieBannersAndAds {
+		t.Fatalf("links %v, %v", links, err)
+	}
+	f.browser.page.calls = nil
+	if err := f.w.archive(t.Context(), links[0]); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"goto", "autoscroll", "screenshot full q0"}; !slices.Equal(f.browser.page.calls, want) {
+		t.Errorf("turned off: page calls %v, want %v", f.browser.page.calls, want)
+	}
+
+	uploaded := f.link(linkOptions{archive: archiveSettings{Screenshot: true}, preview: &unavailable})
+	uploaded.Monolith = fmt.Sprintf("archives/%d/%d.html", uploaded.CollectionID, uploaded.ID)
+	if err := f.Deps.Storage.Write(t.Context(), uploaded.Monolith, []byte(`<html><body>uploaded</body></html>`)); err != nil {
+		t.Fatal(err)
+	}
+	f.browser.page.calls = nil
+	if err := f.w.archive(t.Context(), uploaded); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"goto", "setContent", "autoscroll", "screenshot full q0"}; !slices.Equal(f.browser.page.calls, want) {
+		t.Errorf("uploaded: page calls %v, want %v", f.browser.page.calls, want)
+	}
+}
+
 // A link deleted while it's being preserved leaves no files behind.
 func TestArchiveDeletedMeanwhile(t *testing.T) {
 	f := newFixture(t, `<html><body><p>Article</p></body></html>`)

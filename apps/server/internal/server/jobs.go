@@ -8,11 +8,13 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/dkhilil/linkvault/apps/server/internal/adblock"
 	"github.com/dkhilil/linkvault/apps/server/internal/api"
 	"github.com/dkhilil/linkvault/apps/server/internal/archives"
 	"github.com/dkhilil/linkvault/apps/server/internal/browser"
 	"github.com/dkhilil/linkvault/apps/server/internal/chat"
 	"github.com/dkhilil/linkvault/apps/server/internal/config"
+	"github.com/dkhilil/linkvault/apps/server/internal/pageclean"
 	"github.com/dkhilil/linkvault/apps/server/internal/preserve"
 	"github.com/dkhilil/linkvault/apps/server/internal/preview"
 	"github.com/dkhilil/linkvault/apps/server/internal/rss"
@@ -41,8 +43,11 @@ func StartJobs(cfg *config.Config, pool *pgxpool.Pool) (stop func(), err error) 
 		Previews: preview.Generator{
 			DB: pool, Storage: files, MaxMB: archives.LoadSettings(os.Getenv).PreviewMaxMB, Now: now,
 		},
-		Fetch:    safefetch.Default,
-		Browser:  browserPages{pages},
+		Fetch:   safefetch.Default,
+		Browser: browserPages{pages},
+		Clean: pageCleaner{&pageclean.Cleaner{
+			Lists: &adblock.Loader{Fetch: safefetch.Default, URLs: adblock.Lists, Now: now},
+		}},
 		ProxyURL: proxy.URL,
 		Settings: preserve.LoadSettings(os.Getenv),
 		Now:      now,
@@ -90,3 +95,14 @@ type page struct{ *browser.Page }
 func (p page) PDF(ctx context.Context, o preserve.PDFOptions) ([]byte, error) {
 	return p.Page.PDF(ctx, browser.PDFOptions(o))
 }
+
+// pageCleaner cleans the browser pages browserPages hands out.
+type pageCleaner struct{ c *pageclean.Cleaner }
+
+func (c pageCleaner) Prepare(ctx context.Context) { c.c.Prepare(ctx) }
+
+func (c pageCleaner) CookieBanners(ctx context.Context, p preserve.Page) bool {
+	return c.c.CookieBanners(ctx, p.(page).Page)
+}
+
+func (c pageCleaner) Ads(ctx context.Context, p preserve.Page) { c.c.Ads(ctx, p.(page).Page) }

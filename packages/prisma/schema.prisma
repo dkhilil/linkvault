@@ -39,6 +39,7 @@ model User {
   archiveAsPDF            Boolean               @default(true)
   archiveAsReadable       Boolean               @default(true)
   archiveAsWaybackMachine Boolean               @default(false)
+  hideCookieBannersAndAds Boolean               @default(true)
   dashboardSections       DashboardSection[]
   lastPickedAt            DateTime?
   shareUsageAnalytics     Boolean               @default(true)
