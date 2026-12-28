@@ -3,8 +3,14 @@
 	import acme-{$CADDY_ACME:http}.caddy
 
 	# SITE_ADDRESS may also list old addresses; with CANONICAL_HOST set, they
-	# redirect there, so old links and bookmarks keep working.
-	@old expression `"{$CANONICAL_HOST}" != "" && {host} != "{$CANONICAL_HOST}"`
+	# redirect there, so old links and bookmarks keep working. API requests
+	# are served on the old address instead: clients drop the Authorization
+	# header when redirected to another host, so the mobile app and the
+	# extension keep working until they're pointed at the new one.
+	@old {
+		expression `"{$CANONICAL_HOST}" != "" && {host} != "{$CANONICAL_HOST}"`
+		not path /api/*
+	}
 	redir @old https://{$CANONICAL_HOST}{uri} permanent
 
 	encode zstd gzip
