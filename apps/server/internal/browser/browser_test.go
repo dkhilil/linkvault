@@ -434,6 +434,17 @@ func exited(b *instance) bool {
 	}
 }
 
+// cleanedUp reports whether b's process has been stopped and its profile
+// removed, which happens after the process exits.
+func cleanedUp(b *instance) bool {
+	select {
+	case <-b.cleaned:
+		return true
+	default:
+		return false
+	}
+}
+
 func TestOnDemandClosesIdleBrowserAndRelaunchesAfterCrash(t *testing.T) {
 	path := executable(t)
 	e := newEnv(t)
@@ -446,7 +457,10 @@ func TestOnDemandClosesIdleBrowserAndRelaunchesAfterCrash(t *testing.T) {
 	}
 	first := m.current()
 	p.Close()
-	waitUntil(t, "the idle browser to close", func() bool { return m.current() == nil && exited(first) })
+	// An idle close clears the current browser before it shuts down, and the
+	// profile goes only after the process has exited, so wait for the cleanup
+	// rather than for the exit.
+	waitUntil(t, "the idle browser to be cleaned up", func() bool { return m.current() == nil && cleanedUp(first) })
 	if _, err := os.Stat(first.proc.dir); !os.IsNotExist(err) {
 		t.Errorf("profile %s left behind: %v", first.proc.dir, err)
 	}
