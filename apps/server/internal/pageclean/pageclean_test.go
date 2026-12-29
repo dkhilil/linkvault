@@ -196,9 +196,9 @@ func TestCookieBanners(t *testing.T) {
 		},
 		{
 			// The current Cookiebot dialog, whose "Allow all" autoconsent's
-			// Cookiebot code doesn't know: it reports an accept it didn't
-			// make.
-			name: "accepts a Cookiebot dialog autoconsent's clicks miss", url: "http://news.test/",
+			// Cookiebot code doesn't know: it would report an accept it
+			// didn't make.
+			name: "accepts a Cookiebot dialog through its API", url: "http://news.test/",
 			page: cookiebot(`c.hasResponse = true; window.choice = "accepted " + [p, s, m];`),
 			want: "accepted true,true,true",
 		},

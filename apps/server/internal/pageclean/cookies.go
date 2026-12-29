@@ -448,6 +448,13 @@ func (r *cookieRun) handle(ctx context.Context, id int, d *document, raw json.Ra
 		}
 		d.status = acting
 		r.mu.Unlock()
+		if accept, ok := apiAccepts[cmp]; ok {
+			if r.acceptByAPI(ctx, id, d, accept) {
+				return
+			}
+			r.optOut(ctx, id, d)
+			return
+		}
 		// An error means no result is coming to fall back from.
 		if !(r.a.canAccept(cmp) && r.send(ctx, id, map[string]string{"type": "optIn"})) {
 			r.optOut(ctx, id, d)
@@ -457,16 +464,6 @@ func (r *cookieRun) handle(ctx context.Context, id int, d *document, raw json.Ra
 	case "optInResult":
 		var result bool
 		if json.Unmarshal(msg.Result, &result) != nil || d.status != acting {
-			break
-		}
-		var cmp string
-		json.Unmarshal(msg.Cmp, &cmp)
-		r.mu.Unlock()
-		if result {
-			result = r.confirmAccepted(ctx, id, cmp)
-		}
-		r.mu.Lock()
-		if !r.current(id, d) || d.status != acting {
 			break
 		}
 		if result {
@@ -499,18 +496,22 @@ func (r *cookieRun) handle(ctx context.Context, id int, d *document, raw json.Ra
 	r.mu.Unlock()
 }
 
-// acceptChecks confirm an accept autoconsent reports without checking it.
-// Its Cookiebot optIn (18.7.0, unchanged in 19.6.0) clicks the accept
-// buttons of an older dialog and reports success whether they were there or
-// not; the current dialog's "Allow all" has another id. Where the clicks
-// missed, Cookiebot's own API accepts every category and closes the dialog
-// (submitting alone leaves it open), and its hasResponse says whether a
-// choice is recorded. A page without the API passes, as there's nothing to
-// check against.
-var acceptChecks = map[string]string{
+// apiAccepts accept a banner through its consent tool's own API instead of
+// autoconsent's clicks, each script resolving to whether a choice is now
+// recorded; where it isn't, the banner is rejected.
+//
+// Cookiebot: autoconsent's optIn (18.7.0, unchanged in 19.6.0) clicks every
+// unchecked toggle of the dialog, then the accept buttons of an older
+// dialog, and reports success whether they were there or not. The current
+// dialog's "Allow all" has another id, and with a consent framework's
+// vendor toggles (over a thousand on Delfi) the clicking alone outlasts the
+// time a banner gets on the Raspberry Pi. The API accepts every category
+// and closes the dialog (submitting alone leaves it open), and hasResponse
+// says whether a choice is recorded.
+var apiAccepts = map[string]string{
 	"Cybotcookiebot": `new Promise((resolve) => {
 	const c = window.Cookiebot;
-	if (!c || c.hasResponse) return resolve(true);
+	if (!c) return resolve(false);
 	try {
 		c.submitCustomConsent(true, true, true);
 		c.hide();
@@ -521,15 +522,20 @@ var acceptChecks = map[string]string{
 })`,
 }
 
-// confirmAccepted tells whether a reported accept took, for consent tools
-// whose report can't be trusted.
-func (r *cookieRun) confirmAccepted(ctx context.Context, id int, cmp string) bool {
-	check, ok := acceptChecks[cmp]
-	if !ok {
-		return true
-	}
+// acceptByAPI runs one of apiAccepts in the document and reports whether
+// the banner is accepted, which ends the document's part.
+func (r *cookieRun) acceptByAPI(ctx context.Context, id int, d *document, script string) bool {
 	var accepted bool
-	return r.evaluate(ctx, id, check, &accepted) == nil && accepted
+	if r.evaluate(ctx, id, script, &accepted) != nil || !accepted {
+		return false
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.current(id, d) && d.status == acting {
+		r.cleared = true
+		d.status = finished
+	}
+	return true
 }
 
 // optOut rejects or hides the banner, where accepting it isn't possible or
