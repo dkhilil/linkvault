@@ -63,8 +63,11 @@ const (
 	// detectTimeout: a document that finds a consent tool but no banner
 	// gives no sign that it's done, so this is how long it gets.
 	detectTimeout = 3 * time.Second
-	// actionTimeout is how long clicking through a banner may take.
-	actionTimeout = 10 * time.Second
+	// actionTimeout is how long clicking through a banner may take. Opening
+	// a consent tool's second layer to accept or reject takes several
+	// clicks with waits in between: Cookiebot's on Delfi took 6 s on a
+	// laptop, longer on the Raspberry Pi.
+	actionTimeout = 20 * time.Second
 	// maxFrameInjections is how many frame documents get the script, since
 	// ad-heavy pages open and reload frames all the time.
 	maxFrameInjections = 30
@@ -352,13 +355,22 @@ func (r *cookieRun) evaluate(ctx context.Context, id int, expr string, out any) 
 
 // send hands autoconsent a message and reports whether the document took it
 // without an error. Nothing comes back from the page, whatever it has put in
-// autoconsent's place.
+// autoconsent's place. It doesn't wait for what the message starts: the
+// promise of an optIn or optOut settles only once every click is done,
+// which can take longer than one call into the document may, and the result
+// comes through the outbox anyway. A failure past the first step comes
+// through the outbox too, as a failed result.
 func (r *cookieRun) send(ctx context.Context, id int, message any) bool {
 	data, err := json.Marshal(message)
 	if err != nil {
 		return false
 	}
-	return r.evaluate(ctx, id, `(async (message) => { await window.autoconsentReceiveMessage?.(message); })(`+string(data)+`)`, nil) == nil
+	return r.evaluate(ctx, id, `((message) => {
+	const result = window.autoconsentReceiveMessage?.(message);
+	if (message.type === "optIn" || message.type === "optOut") {
+		Promise.resolve(result).catch(() => window.autoconsentSendMessage?.({ type: message.type + "Result", result: false }));
+	}
+})(`+string(data)+`)`, nil) == nil
 }
 
 // poll collects a document's waiting messages and handles them in order.
@@ -447,6 +459,16 @@ func (r *cookieRun) handle(ctx context.Context, id int, d *document, raw json.Ra
 		if json.Unmarshal(msg.Result, &result) != nil || d.status != acting {
 			break
 		}
+		var cmp string
+		json.Unmarshal(msg.Cmp, &cmp)
+		r.mu.Unlock()
+		if result {
+			result = r.confirmAccepted(ctx, id, cmp)
+		}
+		r.mu.Lock()
+		if !r.current(id, d) || d.status != acting {
+			break
+		}
 		if result {
 			r.cleared = true
 			d.status = finished
@@ -466,10 +488,48 @@ func (r *cookieRun) handle(ctx context.Context, id int, d *document, raw json.Ra
 		d.status = finished
 
 	case "autoconsentDone":
+		// A rejection's result is what ends it: this may still be the done
+		// of an accept that turned out not to have taken.
+		if d.optingOut && d.status == acting {
+			break
+		}
 		r.cleared = true
 		d.status = finished
 	}
 	r.mu.Unlock()
+}
+
+// acceptChecks confirm an accept autoconsent reports without checking it.
+// Its Cookiebot optIn (18.7.0, unchanged in 19.6.0) clicks the accept
+// buttons of an older dialog and reports success whether they were there or
+// not; the current dialog's "Allow all" has another id. Where the clicks
+// missed, Cookiebot's own API accepts every category and closes the dialog
+// (submitting alone leaves it open), and its hasResponse says whether a
+// choice is recorded. A page without the API passes, as there's nothing to
+// check against.
+var acceptChecks = map[string]string{
+	"Cybotcookiebot": `new Promise((resolve) => {
+	const c = window.Cookiebot;
+	if (!c || c.hasResponse) return resolve(true);
+	try {
+		c.submitCustomConsent(true, true, true);
+		c.hide();
+	} catch {
+		return resolve(false);
+	}
+	setTimeout(() => resolve(c.hasResponse === true), 1000);
+})`,
+}
+
+// confirmAccepted tells whether a reported accept took, for consent tools
+// whose report can't be trusted.
+func (r *cookieRun) confirmAccepted(ctx context.Context, id int, cmp string) bool {
+	check, ok := acceptChecks[cmp]
+	if !ok {
+		return true
+	}
+	var accepted bool
+	return r.evaluate(ctx, id, check, &accepted) == nil && accepted
 }
 
 // optOut rejects or hides the banner, where accepting it isn't possible or

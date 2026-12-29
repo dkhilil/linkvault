@@ -125,6 +125,25 @@ func unknownBanner(buttons ...string) string {
 	return b.String()
 }
 
+// cookiebot is a page with Cookiebot's dialog and API, whose
+// submitCustomConsent(p, s, m) runs submit.
+func cookiebot(submit string) string {
+	return `<p>An article</p>
+		<div id="CybotCookiebotDialog" style="position: fixed; bottom: 0; left: 0; right: 0; padding: 24px; background: white">
+			<p>We use cookies</p>
+			<button id="CybotCookiebotDialogBodyLevelButtonLevelOptinAllowAll" onclick="choose('accepted', '#CybotCookiebotDialog')">Allow all</button>
+			<button id="CybotCookiebotDialogBodyLevelButtonLevelOptinDeclineAll" onclick="choose('refused', '#CybotCookiebotDialog')">Decline</button>
+		</div>` + choose + `<script>
+		const c = window.Cookiebot = {
+			hasResponse: false,
+			dialog: { visible: true },
+			submitCustomConsent(p, s, m) { ` + submit + ` },
+			hide() { document.querySelector("#CybotCookiebotDialog")?.remove(); c.dialog.visible = false; },
+			withdraw() {},
+		};
+	</script>`
+}
+
 func choice(t *testing.T, ctx context.Context, p *browser.Page) string {
 	t.Helper()
 	var c *string
@@ -173,6 +192,19 @@ func TestCookieBanners(t *testing.T) {
 					<p>Cookies</p>
 					<button class="no" onclick="choose('refused', '#drupalorg-crosssite-gdpr')">No</button>
 				</div>` + choose,
+			want: "refused",
+		},
+		{
+			// The current Cookiebot dialog, whose "Allow all" autoconsent's
+			// Cookiebot code doesn't know: it reports an accept it didn't
+			// make.
+			name: "accepts a Cookiebot dialog autoconsent's clicks miss", url: "http://news.test/",
+			page: cookiebot(`c.hasResponse = true; window.choice = "accepted " + [p, s, m];`),
+			want: "accepted true,true,true",
+		},
+		{
+			name: "rejects a Cookiebot dialog that can't be accepted", url: "http://news.test/",
+			page: cookiebot(`throw new Error("no custom consent");`),
 			want: "refused",
 		},
 		{
