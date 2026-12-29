@@ -29,6 +29,9 @@ type fakeProvider struct {
 	// chats are the messages of each chat request, streamed those of the
 	// streamed ones (the answers).
 	chats, streamed [][]Message
+	// models are the models of the chat requests (JSON and streamed) and
+	// rerankModels those of the reranking calls, in order.
+	models, rerankModels []string
 	// fail makes every request answer 500, failStream the streamed ones
 	// and failJSON those for a JSON object.
 	fail, failStream, failJSON bool
@@ -120,8 +123,9 @@ func (f *fakeProvider) serve(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
 	failStream, failJSON, cut, hold, failRerank := f.failStream, f.failJSON, f.cut, f.hold, f.failRerank
 	f.mu.Unlock()
-	switch r.URL.Path {
-	case "/inference/rerank-model":
+	rerankModel, reranking := strings.CutPrefix(r.URL.Path, "/inference/")
+	switch {
+	case reranking:
 		var req struct {
 			Queries   []string `json:"queries"`
 			Documents []string `json:"documents"`
@@ -129,6 +133,7 @@ func (f *fakeProvider) serve(w http.ResponseWriter, r *http.Request) {
 		json.NewDecoder(r.Body).Decode(&req)
 		f.mu.Lock()
 		f.reranked++
+		f.rerankModels = append(f.rerankModels, rerankModel)
 		f.mu.Unlock()
 		if failRerank {
 			http.Error(w, `{"error":"down"}`, http.StatusInternalServerError)
@@ -141,7 +146,7 @@ func (f *fakeProvider) serve(w http.ResponseWriter, r *http.Request) {
 			tokens += len(words(req.Queries[0])) + len(words(d))
 		}
 		json.NewEncoder(w).Encode(map[string]any{"scores": scores, "input_tokens": tokens})
-	case "/embeddings":
+	case r.URL.Path == "/embeddings":
 		var req struct {
 			Model string   `json:"model"`
 			Input []string `json:"input"`
@@ -155,14 +160,16 @@ func (f *fakeProvider) serve(w http.ResponseWriter, r *http.Request) {
 		f.embedded += len(req.Input)
 		f.mu.Unlock()
 		json.NewEncoder(w).Encode(map[string]any{"data": data})
-	case "/chat/completions":
+	case r.URL.Path == "/chat/completions":
 		var req struct {
+			Model    string    `json:"model"`
 			Messages []Message `json:"messages"`
 			Stream   bool      `json:"stream"`
 		}
 		json.NewDecoder(r.Body).Decode(&req)
 		f.mu.Lock()
 		f.chats = append(f.chats, req.Messages)
+		f.models = append(f.models, req.Model)
 		if req.Stream {
 			f.streamed = append(f.streamed, req.Messages)
 		}

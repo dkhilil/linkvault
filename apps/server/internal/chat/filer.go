@@ -46,7 +46,7 @@ type Filer struct {
 
 // Run makes suggestions until ctx is cancelled, pausing like the Indexer.
 func (f *Filer) Run(ctx context.Context) {
-	slog.Info("starting link suggestions", "model", f.Provider.Settings.Model, "file automatically", f.Move)
+	slog.Info("starting link suggestions", "model", f.Provider.Model(ctx), "file automatically", f.Move)
 	for {
 		n, err := f.fileBatch(ctx)
 		if err != nil && ctx.Err() == nil {
@@ -137,7 +137,7 @@ func (f *Filer) file(ctx context.Context, now time.Time, w waiting) error {
 		INSERT INTO "LinkSuggestion" ("linkId", "collectionIds", "tagIds", status, "filedFromId", "addedTagIds", model, "createdAt", "updatedAt")
 		SELECT $1, $2, $3, $4, $5, $6, $7, $8, $8 WHERE EXISTS (SELECT 1 FROM "Link" WHERE id = $1)
 		ON CONFLICT ("linkId") DO NOTHING`,
-		w.ID, collectionIDs(s), tagIDs(s), status, from, nonNil(added), f.Provider.Settings.Model, now)
+		w.ID, collectionIDs(s), tagIDs(s), status, from, nonNil(added), f.Provider.Model(ctx), now)
 	return err
 }
 
@@ -157,10 +157,11 @@ func tagIDs(s Suggestion) []int {
 	return ids
 }
 
-// nonNil keeps an int[] column an empty array rather than NULL.
-func nonNil(ids []int) []int {
-	if ids == nil {
-		return []int{}
+// nonNil keeps a list an empty array rather than NULL in a column, or null
+// in JSON.
+func nonNil[T any](s []T) []T {
+	if s == nil {
+		return []T{}
 	}
-	return ids
+	return s
 }

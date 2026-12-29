@@ -61,11 +61,14 @@ export default defineConfig({
         ]
       : []),
     // Needs an instance with CHAT_API_KEY set and CHAT_API_URL pointing at
-    // e2e/support/model-sink.mjs (see e2e/support/chat.ts)
+    // e2e/support/model-sink.mjs (see e2e/support/chat.ts). "setup public"
+    // creates TEST_USERNAME first, so on a new database it is user 1, the
+    // administrator.
     ...(process.env.E2E_CHAT === "true"
       ? [
           {
             name: "chromium chat",
+            dependencies: ["setup public"],
             testMatch: "chat/*.spec.ts",
             use: { ...devices["Desktop Chrome"] },
           },

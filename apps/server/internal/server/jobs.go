@@ -64,9 +64,10 @@ func StartJobs(cfg *config.Config, pool *pgxpool.Pool) (stop func(), err error) 
 	wg.Go(func() { searchindex.Run(ctx, pool, searchindex.LoadSettings(os.Getenv)) })
 	wg.Go(func() { feeds.Run(ctx) })
 	if s := chat.LoadSettings(os.Getenv); s.Enabled() {
-		indexer := &chat.Indexer{Pool: pool, Provider: &chat.Provider{Settings: s}, Now: now}
+		provider := &chat.Provider{Settings: s, Choice: &chat.ModelChoice{Pool: pool, Now: now}}
+		indexer := &chat.Indexer{Pool: pool, Provider: provider, Now: now}
 		wg.Go(func() { indexer.Run(ctx) })
-		filer := &chat.Filer{Pool: pool, Provider: &chat.Provider{Settings: s}, Storage: files, Move: s.AutoFile, Now: now}
+		filer := &chat.Filer{Pool: pool, Provider: provider, Storage: files, Move: s.AutoFile, Now: now}
 		wg.Go(func() { filer.Run(ctx) })
 	}
 

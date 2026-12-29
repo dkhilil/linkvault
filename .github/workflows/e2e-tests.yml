@@ -93,6 +93,7 @@ jobs:
             echo "E2E_CHAT=true"
             echo "CHAT_API_KEY=e2e"
             echo "CHAT_API_URL=http://127.0.0.1:4010"
+            echo "CHAT_MODELS_URL=http://127.0.0.1:4010/models/list"
             echo "AUTO_FILE=false"
           } >> "$GITHUB_ENV"
 

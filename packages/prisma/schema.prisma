@@ -375,6 +375,15 @@ enum AppMigrationStatus {
   FAILED
 }
 
+// A server-wide setting the administrator changes in the web UI, by key: the
+// chat's models, "chatModel" and "chatRerankModel" (apps/server/internal/chat).
+// Without a row the environment's default applies.
+model InstanceSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @default(now()) @updatedAt
+}
+
 // A user's Google Drive, where the Go server's backup (apps/server/internal/backup)
 // copies the user's data every night.
 model BackupConnection {

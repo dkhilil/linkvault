@@ -33,7 +33,8 @@ type Settings struct {
 	// BaseURL is CHAT_API_URL, the OpenAI-compatible API
 	// (https://api.deepinfra.com/v1/openai).
 	BaseURL string
-	// Model is CHAT_MODEL, the model that answers (Qwen/Qwen4-35B-A3B).
+	// Model is CHAT_MODEL, the model that answers (Qwen/Qwen4-35B-A3B)
+	// unless the administrator chose another (ModelChoice).
 	Model string
 	// EmbeddingModel is CHAT_EMBEDDING_MODEL (BAAI/bge-m3), which must make
 	// vectors of Dimensions numbers. Changing it indexes every link again.
@@ -43,12 +44,16 @@ type Settings struct {
 	// On 100 questions about real bookmarks the 0.6B model ranked as well as
 	// the 4B one (MRR 0.87 against 0.59 without reranking) at about 1 s
 	// instead of 1.4 s (p90 1.4 s against 3.1 s), and never ran past the
-	// timeout, which the 4B model did for 13 of them.
+	// timeout, which the 4B model did for 13 of them. The administrator's
+	// choice (ModelChoice) overrides it.
 	RerankModel string
 	// RerankURL is CHAT_RERANK_URL, the inference API the reranking model is
 	// called at, as RerankURL/RerankModel
 	// (https://api.deepinfra.com/v1/inference).
 	RerankURL string
+	// ModelsURL is CHAT_MODELS_URL, DeepInfra's list of models the
+	// administrator chooses from (https://api.deepinfra.com/models/list).
+	ModelsURL string
 	// Interval is ARCHIVE_SCRIPT_INTERVAL seconds (10), the indexing's pause
 	// once every link is indexed.
 	Interval time.Duration
@@ -80,6 +85,7 @@ func LoadSettings(getenv func(string) string) Settings {
 		EmbeddingModel: or("CHAT_EMBEDDING_MODEL", "BAAI/bge-m3"),
 		RerankModel:    rerankModel,
 		RerankURL:      strings.TrimSuffix(or("CHAT_RERANK_URL", "https://api.deepinfra.com/v1/inference"), "/"),
+		ModelsURL:      or("CHAT_MODELS_URL", "https://api.deepinfra.com/models/list"),
 		Interval:       time.Duration(interval * float64(time.Second)),
 		AutoFile:       getenv("AUTO_FILE") != "false",
 	}
@@ -88,7 +94,8 @@ func LoadSettings(getenv func(string) string) Settings {
 // Enabled reports whether a model provider is configured.
 func (s Settings) Enabled() bool { return s.APIKey != "" }
 
-// Reranks reports whether found passages are ordered by the reranking model.
+// Reranks reports whether found passages are ordered by the reranking model
+// of the environment.
 func (s Settings) Reranks() bool { return s.RerankModel != "" }
 
 // rerankTimeout bounds one reranking call: past it the chat answers from the
@@ -101,6 +108,30 @@ type Provider struct {
 	// HTTP makes the requests; nil means a client whose only limit is the
 	// time to the response headers (answers stream for as long as they take).
 	HTTP *http.Client
+	// Choice is the administrator's choice of models; nil uses Settings'.
+	Choice *ModelChoice
+}
+
+// Model is the model that answers: the administrator's choice, else
+// CHAT_MODEL.
+func (p *Provider) Model(ctx context.Context) string {
+	if p.Choice != nil {
+		if model, _ := p.Choice.get(ctx); model != "" {
+			return model
+		}
+	}
+	return p.Settings.Model
+}
+
+// RerankModel is the model that orders found passages: the administrator's
+// choice, else CHAT_RERANK_MODEL; "" when reranking is off.
+func (p *Provider) RerankModel(ctx context.Context) string {
+	if p.Choice != nil {
+		if _, rerank := p.Choice.get(ctx); rerank != "" {
+			return rerank
+		}
+	}
+	return p.Settings.RerankModel
 }
 
 var defaultHTTP = &http.Client{Transport: &http.Transport{
@@ -188,12 +219,12 @@ func (p *Provider) Embed(ctx context.Context, inputs []string) ([][]float32, err
 }
 
 // Rerank scores how well each document answers query with the reranking
-// model, higher better, in the documents' order; inputTokens is what the
-// call is billed for.
-func (p *Provider) Rerank(ctx context.Context, query string, documents []string) (scores []float64, inputTokens int, err error) {
+// model given, higher better, in the documents' order; inputTokens is what
+// the call is billed for.
+func (p *Provider) Rerank(ctx context.Context, model, query string, documents []string) (scores []float64, inputTokens int, err error) {
 	ctx, cancel := context.WithTimeout(ctx, rerankTimeout)
 	defer cancel()
-	resp, err := p.postURL(ctx, p.Settings.RerankURL+"/"+p.Settings.RerankModel, map[string]any{
+	resp, err := p.postURL(ctx, p.Settings.RerankURL+"/"+model, map[string]any{
 		// One query is paired with every document.
 		"queries": []string{query}, "documents": documents,
 	})
@@ -228,7 +259,7 @@ var ErrBadAnswer = errors.New("the model's answer is not the JSON asked for")
 // decoded into out.
 func (p *Provider) CompleteJSON(ctx context.Context, messages []Message, maxTokens int, out any) error {
 	resp, err := p.post(ctx, "/chat/completions", map[string]any{
-		"model":            p.Settings.Model,
+		"model":            p.Model(ctx),
 		"messages":         messages,
 		"response_format":  map[string]string{"type": "json_object"},
 		"reasoning_effort": "none",
@@ -268,7 +299,7 @@ func (p *Provider) CompleteJSON(ctx context.Context, messages []Message, maxToke
 // answer to onDelta as it arrives.
 func (p *Provider) Stream(ctx context.Context, messages []Message, onDelta func(string) error) error {
 	resp, err := p.post(ctx, "/chat/completions", map[string]any{
-		"model":    p.Settings.Model,
+		"model":    p.Model(ctx),
 		"messages": messages,
 		"stream":   true,
 		// Answers start at once instead of after a hidden reasoning pass;

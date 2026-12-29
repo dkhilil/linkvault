@@ -182,7 +182,7 @@ func (f *Filer) sortOne(ctx context.Context, owner int, opts SortOptions, l *sor
 		ON CONFLICT ("linkId") DO UPDATE SET "collectionIds" = EXCLUDED."collectionIds", "tagIds" = EXCLUDED."tagIds",
 			status = EXCLUDED.status, "filedFromId" = EXCLUDED."filedFromId", "addedTagIds" = EXCLUDED."addedTagIds",
 			model = EXCLUDED.model, "updatedAt" = EXCLUDED."updatedAt"`,
-		l.id, collectionIDs(s), tagIDs(s), statusFiled, opts.Collection, nonNil(added), f.Provider.Settings.Model, now)
+		l.id, collectionIDs(s), tagIDs(s), statusFiled, opts.Collection, nonNil(added), f.Provider.Model(ctx), now)
 	return err
 }
 

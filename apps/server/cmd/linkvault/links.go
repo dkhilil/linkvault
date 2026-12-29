@@ -166,7 +166,9 @@ func sortCommand(args []string) error {
 		defer f.Close()
 		opts.Report = f
 	}
-	filer := &chat.Filer{Pool: pool, Provider: &chat.Provider{Settings: settings}, Storage: files, Now: time.Now}
+	// Sorted with the model the administrator chose, as the server files.
+	provider := &chat.Provider{Settings: settings, Choice: &chat.ModelChoice{Pool: pool, Now: time.Now}}
+	filer := &chat.Filer{Pool: pool, Provider: provider, Storage: files, Now: time.Now}
 	summary, err := filer.Sort(ctx, opts)
 	fmt.Print(summary)
 	return err

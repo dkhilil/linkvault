@@ -137,7 +137,11 @@ func Retrieve(ctx context.Context, pool *pgxpool.Pool, collectionIDs []int, quer
 		return nil, err
 	}
 
-	rerank := opts.Rerank != nil && opts.Rerank.Settings.Reranks()
+	rerankModel := ""
+	if opts.Rerank != nil {
+		rerankModel = opts.Rerank.RerankModel(ctx)
+	}
+	rerank := rerankModel != ""
 	// Room for the passages perLink drops.
 	take := limit * perLink
 	if rerank {
@@ -164,7 +168,7 @@ func Retrieve(ctx context.Context, pool *pgxpool.Pool, collectionIDs []int, quer
 		return nil, err
 	}
 	if rerank {
-		stats := rerankFound(ctx, opts.Rerank, query, all)
+		stats := rerankFound(ctx, opts.Rerank, rerankModel, query, all)
 		if opts.Stats != nil {
 			*opts.Stats = stats
 		}
@@ -186,17 +190,17 @@ func Retrieve(ctx context.Context, pool *pgxpool.Pool, collectionIDs []int, quer
 // rerankFound orders found by the reranking model's scores, best first. A
 // failing reranker leaves the fusion order: the answer is a little less
 // focused rather than not given.
-func rerankFound(ctx context.Context, provider *Provider, query string, found []Found) RerankStats {
+func rerankFound(ctx context.Context, provider *Provider, model, query string, found []Found) RerankStats {
 	documents := make([]string, len(found))
 	for i, f := range found {
 		// The name places a passage cut from the middle of a page.
 		documents[i] = f.Name + "\n\n" + f.Content
 	}
 	start := time.Now()
-	scores, tokens, err := provider.Rerank(ctx, query, documents)
+	scores, tokens, err := provider.Rerank(ctx, model, query, documents)
 	stats := RerankStats{Reranked: true, Duration: time.Since(start), InputTokens: tokens, Err: err}
 	if err != nil {
-		slog.Warn("reranking the chat's passages failed, keeping the search's order", "model", provider.Settings.RerankModel, "error", err)
+		slog.Warn("reranking the chat's passages failed, keeping the search's order", "model", model, "error", err)
 		return stats
 	}
 	score := make(map[int]float64, len(found))

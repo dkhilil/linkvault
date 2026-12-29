@@ -125,6 +125,10 @@ export const router = createBrowserRouter([
             path: "/admin/background-jobs",
             lazy: page(() => import("@/pages/admin/background-jobs")),
           },
+          {
+            path: "/admin/chat-models",
+            lazy: page(() => import("@/pages/admin/chat-models")),
+          },
         ],
       },
       {

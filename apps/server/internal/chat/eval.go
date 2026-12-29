@@ -224,7 +224,7 @@ type EvalReport struct {
 // collectionIDs. Questions run one after another so the reranking's latency
 // is that of a single chat. Progress goes to log.
 func Evaluate(ctx context.Context, pool *pgxpool.Pool, provider *Provider, collectionIDs []int, questions []EvalQuestion, log io.Writer) (EvalReport, error) {
-	report := EvalReport{Model: provider.Settings.RerankModel, Names: map[int]string{}}
+	report := EvalReport{Model: provider.RerankModel(ctx), Names: map[int]string{}}
 	var expected []int
 	for _, q := range questions {
 		expected = append(expected, q.Expected()...)

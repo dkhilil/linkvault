@@ -591,7 +591,8 @@ func TestChatDisabled(t *testing.T) {
 		t.Errorf("chat: %d", code)
 	}
 	for _, r := range []struct{ method, path string }{{"GET", "/api/v1/chat/status"}, {"GET", "/api/v1/chat/threads"},
-		{"GET", "/api/v1/chat/threads/1"}, {"PATCH", "/api/v1/chat/threads/1"}, {"DELETE", "/api/v1/chat/threads/1"}} {
+		{"GET", "/api/v1/chat/threads/1"}, {"PATCH", "/api/v1/chat/threads/1"}, {"DELETE", "/api/v1/chat/threads/1"},
+		{"GET", "/api/v1/chat/models"}, {"PUT", "/api/v1/chat/models"}} {
 		if res := e.Request(r.method, r.path, nil, u.Token); res.Code != http.StatusNotFound ||
 			!strings.Contains(string(res.Body), "Chat is not configured on this server.") {
 			t.Errorf("%s %s: %d", r.method, r.path, res.Code)

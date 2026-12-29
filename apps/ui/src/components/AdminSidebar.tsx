@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import SecondarySidebar from "@/components/SecondarySidebar";
+import { useConfig } from "@linkwarden/router/config";
 
 export default function AdminSidebar({
   className,
@@ -11,6 +12,7 @@ export default function AdminSidebar({
   sidebarIsCollapsed?: boolean;
 }) {
   const { t } = useTranslation();
+  const { data: config } = useConfig();
 
   return (
     <SecondarySidebar
@@ -28,6 +30,15 @@ export default function AdminSidebar({
           href: "/admin/background-jobs",
           icon: "bi-gear-wide-connected",
         },
+        ...(config?.CHAT
+          ? [
+              {
+                title: t("chat_models"),
+                href: "/admin/chat-models",
+                icon: "bi-cpu",
+              },
+            ]
+          : []),
       ]}
     />
   );

@@ -340,3 +340,12 @@ export const UpdateChatThreadSchema = z.object({
 });
 
 export type UpdateChatThreadSchemaType = z.infer<typeof UpdateChatThreadSchema>;
+
+// The administrator's choice of the chat's answering ("chat") or reranking
+// ("rerank") model; null goes back to the server's environment default.
+export const UpdateChatModelSchema = z.object({
+  kind: z.enum(["chat", "rerank"]),
+  model: z.string().trim().min(1).max(200).nullable(),
+});
+
+export type UpdateChatModelSchemaType = z.infer<typeof UpdateChatModelSchema>;

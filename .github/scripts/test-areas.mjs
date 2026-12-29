@@ -93,7 +93,11 @@ const suites = {
     dir: "apps/web/e2e/tests/chat/",
     files: (path) => path.endsWith(".spec.ts"),
     areas: {
-      "Saved chats": ["threads.spec.ts", "recall-setting.spec.ts"],
+      "Saved chats": [
+        "threads.spec.ts",
+        "recall-setting.spec.ts",
+        "model-picker.spec.ts",
+      ],
     },
   },
 };

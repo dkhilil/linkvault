@@ -40,6 +40,8 @@ const (
 type Handler struct {
 	*api.Deps
 	Provider *Provider
+	// Catalog lists the models the administrator chooses from.
+	Catalog *Catalog
 	// Fetch fetches the title of a page shared to the web app.
 	Fetch *safefetch.Client
 	// background tracks the summaries written after answers.
@@ -51,6 +53,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	api.Handle(mux, "/api/v1/chat/status", api.Methods{"GET": h.status})
 	api.Handle(mux, "/api/v1/chat/threads", api.Methods{"GET": h.listThreads})
 	api.Handle(mux, "/api/v1/chat/threads/{id}", api.Methods{"GET": h.getThread, "PATCH": h.updateThread, "DELETE": h.deleteThread})
+	api.Handle(mux, "/api/v1/chat/models", api.Methods{"GET": h.models, "PUT": h.setModel})
 	h.registerSuggestions(mux)
 }
 

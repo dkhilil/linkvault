@@ -7,14 +7,24 @@
 //   filing suggestions): one object holding every field those read. The title
 //   is "Notes on <topic>" for the first "topic..." word in the conversation,
 //   so a test can tell it from the server's fallback (the question itself).
+// - GET /models/list: DeepInfra's model list, the part recorded for the Go
+//   tests (apps/server/internal/chat/testdata/deepinfra-models.json).
 //
 // Usage: node apps/web/e2e/support/model-sink.mjs <port>
-// Point the server at it with CHAT_API_URL=http://127.0.0.1:<port> and any
-// CHAT_API_KEY.
+// Point the server at it with CHAT_API_URL=http://127.0.0.1:<port>,
+// CHAT_MODELS_URL=http://127.0.0.1:<port>/models/list and any CHAT_API_KEY.
+import { readFileSync } from "node:fs";
 import http from "node:http";
 
 const port = Number(process.argv[2] || 4010);
 const DIMENSIONS = 1024;
+
+const MODEL_LIST = readFileSync(
+  new URL(
+    "../../../server/internal/chat/testdata/deepinfra-models.json",
+    import.meta.url
+  )
+);
 
 // Cites [1] so a stored source shows as a citation; "quokka" is a word only
 // the answer has, for searching chats by their messages (support/chat.ts).
@@ -69,6 +79,12 @@ const json = (res, status, value) => {
 
 http
   .createServer(async (req, res) => {
+    // Public, like DeepInfra's: no key.
+    if (req.method === "GET" && req.url === "/models/list") {
+      res.writeHead(200, { "Content-Type": "application/json" });
+      return res.end(MODEL_LIST);
+    }
+
     if (req.method !== "POST" || !req.headers.authorization)
       return json(res, 401, { error: { message: "no key" } });
 

@@ -6,6 +6,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { useSession } from "./session";
+import { UpdateChatModelSchemaType } from "@linkwarden/lib/schemaValidation";
 
 export type ChatStatus = {
   links: number;
@@ -61,6 +62,33 @@ export type UpdateChatThread = {
   title?: string;
   pinned?: boolean;
   collectionId?: number | null;
+};
+
+// A model of DeepInfra's list. Prices are US dollars per million tokens,
+// null when not charged that way (rerankers have no output); context is in
+// tokens, 0 when unknown.
+export type ChatModel = {
+  id: string;
+  inputPrice: number | null;
+  outputPrice: number | null;
+  context: number;
+  tags: string[];
+  // Whether LinkVault can use it in this role (a chat model: JSON output and
+  // reasoning that can be turned off)
+  compatible: boolean;
+};
+
+export type ChatModelPicker = {
+  models: ChatModel[];
+  // The administrator's choice; null for the server's default
+  selected: string | null;
+  // The server's environment default; null when reranking is off
+  default: string | null;
+};
+
+export type ChatModels = {
+  chat: ChatModelPicker;
+  rerank: ChatModelPicker;
 };
 
 type ChatEvent =
@@ -167,6 +195,34 @@ const useDeleteChatThread = () => {
       queryClient.removeQueries({ queryKey: ["chatThread", id] });
       queryClient.invalidateQueries({ queryKey: ["chatThreads"] });
     },
+  });
+};
+
+// The administrator's choice of the chat's answering and reranking models.
+const useChatModels = ({ enabled = true }: { enabled?: boolean } = {}) => {
+  const { status } = useSession();
+
+  return useQuery({
+    queryKey: ["chatModels"],
+    queryFn: async () =>
+      readResponse<ChatModels>(await fetch("/api/v1/chat/models")),
+    enabled: enabled && status === "authenticated",
+  });
+};
+
+const useUpdateChatModel = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (update: UpdateChatModelSchemaType) =>
+      readResponse<ChatModels>(
+        await fetch("/api/v1/chat/models", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(update),
+        })
+      ),
+    onSuccess: (models) => queryClient.setQueryData(["chatModels"], models),
   });
 };
 
@@ -640,6 +696,8 @@ export {
   useChatThread,
   useUpdateChatThread,
   useDeleteChatThread,
+  useChatModels,
+  useUpdateChatModel,
   useChatStream,
   streamChat,
 };
