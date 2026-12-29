@@ -61,12 +61,15 @@ const autoconsentConfig = `{
 
 const (
 	// detectTimeout: a document that finds a consent tool but no banner
-	// gives no sign that it's done, so this is how long it gets.
+	// gives no sign that it's done, so this is how long it gets after
+	// finding the tool.
 	detectTimeout = 3 * time.Second
-	// actionTimeout is how long clicking through a banner may take. Opening
-	// a consent tool's second layer to accept or reject takes several
-	// clicks with waits in between: Cookiebot's on Delfi took 6 s on a
-	// laptop, longer on the Raspberry Pi.
+	// actionTimeout is how long clearing a page's banners may take in all.
+	// A document still looking for a consent tool is waited for until then:
+	// on a busy Raspberry Pi, autoconsent took over 6 s to set up its rules
+	// and look, where a laptop takes a fifth of a second. Opening a consent
+	// tool's second layer to accept or reject takes several clicks with
+	// waits in between, too.
 	actionTimeout = 20 * time.Second
 	// maxFrameInjections is how many frame documents get the script, since
 	// ad-heavy pages open and reload frames all the time.
@@ -217,6 +220,8 @@ type document struct {
 	// autoconsent asks for its rules once, and is told to reject or hide a
 	// banner once, however many times the page asks.
 	initialized, optingOut bool
+	// detectedAt is when it found a consent tool.
+	detectedAt time.Time
 }
 
 type cookieRun struct {
@@ -275,15 +280,19 @@ func ClearCookieBanners(ctx context.Context, page *browser.Page) bool {
 		}
 
 		r.mu.Lock()
-		done, clicking := true, false
+		waiting := false
 		for _, d := range r.docs {
-			done = done && (d.status == nothing || d.status == finished)
-			clicking = clicking || d.status == acting
+			switch d.status {
+			case started, acting:
+				waiting = true
+			case detected:
+				waiting = waiting || time.Since(d.detectedAt) < detectTimeout
+			}
 		}
 		r.mu.Unlock()
-		// Every document found nothing or is done with its banner, or those
-		// still looking have had their time and none is clicking.
-		if done || time.Since(start) > detectTimeout && !clicking {
+		// Every document found nothing, is done with its banner, or found a
+		// consent tool whose banner hasn't shown in its time.
+		if !waiting {
 			break
 		}
 	}
@@ -439,6 +448,7 @@ func (r *cookieRun) handle(ctx context.Context, id int, d *document, raw json.Ra
 	case "cmpDetected":
 		if d.status == started || d.status == nothing {
 			d.status = detected
+			d.detectedAt = time.Now()
 		}
 
 	case "popupFound":
