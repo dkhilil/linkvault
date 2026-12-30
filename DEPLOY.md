@@ -164,6 +164,12 @@ ssh linkvault 'cd /opt/linkvault && docker compose --env-file .env -f deploy/com
 
 Copy the files out of the container with `docker cp linkvault-linkvault-1:/tmp/deleted.html .` before it's recreated.
 
+A preserved web page (the single-file HTML) keeps one image per `<picture>` and srcset, the one a 1280-pixel window shows, and stores an image its styles repeat only once; news sites offer five to ten sizes of each photo, and inlining all of them made pages of 70–95 MB. `linkvault-server links slim` does the same to pages saved before, writing only those that get at least 32 KiB smaller (`--dry-run` only reports):
+
+```bash
+ssh linkvault 'cd /opt/linkvault && docker compose --env-file .env -f deploy/compose.yaml exec linkvault linkvault-server links slim --dry-run'
+```
+
 ## Google Drive backup (optional)
 
 Each user can connect their own Google Drive in Settings > Backup. Every night the server puts the user's backup file (the JSON of Export Data in Settings > Account) into a "LinkVault backup" folder on that Drive, keeping the newest `BACKUP_KEEP`, and mirrors the user's preserved files and avatar into its "files" folder, uploading only new and changed files. A file deleted in LinkVault stays on Drive for `BACKUP_KEEP` days. Users can also start a backup by hand. The app asks only for the `drive.file` scope: it sees nothing on the Drive but the files it created.

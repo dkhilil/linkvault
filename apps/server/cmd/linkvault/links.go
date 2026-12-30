@@ -23,6 +23,7 @@ import (
 
 const linksUsage = `usage: linkvault-server links recheck --since <YYYY-MM-DD> [--before <YYYY-MM-DD>] [--user <username|id>] [--deleted <file>] [--report <file>] [--dry-run]
        linkvault-server links sort --collection <id> [--report <file>] [--dry-run] [--concurrency <n>]
+       linkvault-server links slim [--dry-run]
 
 recheck checks every link saved on or after --since and, with --before, before that
 day (by its import date when it has one) that has no reader view yet:
@@ -42,7 +43,12 @@ Unorganized do; each keeps an Undo in its details. --report gets the links
 in Markdown: the filed ones by where they went, the others by their best
 suggestion.
 
-Run either from the server's directory with its environment.`
+slim rewrites the preserved web pages (the HTML format) the way new ones
+are now saved: one image per <picture> and srcset, the one a desktop window
+shows, and images the page's styles repeat stored once. Only pages that get
+at least 32 KiB smaller are written; --dry-run only reports.
+
+Run any of them from the server's directory with its environment.`
 
 func linksCommand(args []string) error {
 	if len(args) > 0 {
@@ -51,6 +57,8 @@ func linksCommand(args []string) error {
 			return recheckCommand(args[1:])
 		case "sort":
 			return sortCommand(args[1:])
+		case "slim":
+			return slimCommand(args[1:])
 		}
 	}
 	return errors.New(linksUsage)

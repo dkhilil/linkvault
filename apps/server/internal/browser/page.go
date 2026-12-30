@@ -13,6 +13,13 @@ import (
 	"time"
 )
 
+// The window pages are captured in: Playwright's devices["Desktop Chrome"].
+// The preserved page's images are chosen for it too.
+const (
+	ViewportWidth  = 1280
+	ViewportHeight = 720
+)
+
 // Page is one tab in its own browser context.
 type Page struct {
 	b         *instance
@@ -116,9 +123,8 @@ func (p *Page) open(ctx context.Context, pc *pageContext) error {
 		{"Inspector.enable", nil},
 		{"Page.enable", nil},
 		{"Page.setLifecycleEventsEnabled", map[string]any{"enabled": true}},
-		// Playwright's devices["Desktop Chrome"].
 		{"Emulation.setDeviceMetricsOverride", map[string]any{
-			"width": 1280, "height": 720, "deviceScaleFactor": 1, "mobile": false,
+			"width": ViewportWidth, "height": ViewportHeight, "deviceScaleFactor": 1, "mobile": false,
 			"screenWidth": 1920, "screenHeight": 1080,
 			"screenOrientation": map[string]any{"angle": 0, "type": "landscapePrimary"},
 		}},

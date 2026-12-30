@@ -24,8 +24,8 @@ const (
 
 // saveMonolith is handleMonolith: the page's HTML, stripped of references
 // to internal addresses, made a single file by monolith, which fetches the
-// resources through the SSRF-checking proxy. monolith is killed when ctx
-// ends.
+// resources through the SSRF-checking proxy, then slimmed (SlimPage).
+// monolith is killed when ctx ends.
 func (w *Worker) saveMonolith(ctx context.Context, l *link, content string) error {
 	page := w.sanitizeForMonolith(ctx, content, l.URL)
 
@@ -64,7 +64,7 @@ func (w *Worker) saveMonolith(ctx context.Context, l *link, content string) erro
 	case len(out.data) == 0:
 		return errors.New("monolith produced an empty file")
 	}
-	return w.store(ctx, l.ID, "monolith", fmt.Sprintf("archives/%d/%d.html", l.CollectionID, l.ID), out.data)
+	return w.store(ctx, l.ID, "monolith", fmt.Sprintf("archives/%d/%d.html", l.CollectionID, l.ID), SlimPage(out.data))
 }
 
 // cappedBuffer keeps what is written up to max bytes (NaN: no limit) and

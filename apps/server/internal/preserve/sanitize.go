@@ -60,6 +60,9 @@ func (w *Worker) sanitizeForMonolith(ctx context.Context, page, pageURL string) 
 	}
 	s := &monolithSanitizer{ctx: ctx, fetch: w.Fetch, base: base, safe: map[string]bool{}}
 	s.walk(doc)
+	// After the checks, so only a safe image can be picked, and before
+	// monolith, which would fetch every size and density offered.
+	pickImages(doc)
 	var b strings.Builder
 	if err := html.Render(&b, doc); err != nil {
 		return page

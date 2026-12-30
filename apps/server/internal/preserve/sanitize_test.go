@@ -68,8 +68,9 @@ func TestSanitizeForMonolith(t *testing.T) {
 		`<img src="data:image/png;base64,AAAA">`:     `<img src="data:image/png;base64,AAAA"/>`,
 		`<a href="http://127.0.0.1/">local</a>`:      `<a href="http://127.0.0.1/">local</a>`,
 		`<img src="https://public.example.com/%zz">`: `<img/>`,
-		// srcset keeps its safe candidates.
-		`<img srcset="http://127.0.0.1/a.png 1x, https://cdn.example.com/b.png 2x">`: `<img srcset="https://cdn.example.com/b.png 2x"/>`,
+		// srcset keeps its safe candidates, of which the image shown
+		// becomes the src.
+		`<img srcset="http://127.0.0.1/a.png 1x, https://cdn.example.com/b.png 2x">`: `<img src="https://cdn.example.com/b.png"/>`,
 		`<source srcset="http://10.0.0.1/a.png 1x">`:                                 `<source/>`,
 		// SVG resources, plain and namespaced.
 		`<svg><image href="http://127.0.0.1/a.svg"></image><use xlink:href="http://10.0.0.1/s.svg#i"></use><image href="https://cdn.example.com/ok.svg"></image></svg>`: `<svg><image></image><use></use><image href="https://cdn.example.com/ok.svg"></image></svg>`,
